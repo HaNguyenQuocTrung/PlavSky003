@@ -1,1 +1,114 @@
-.plavsky-logo-link{display:inline-flex;flex:none;text-decoration:none}.plavsky-logo{display:inline-flex;align-items:center;gap:9px;color:#0E2A6E;line-height:1}.plavsky-emblem{display:block;width:31px;height:34px;flex:none}.plavsky-wordmark{font-family:Sora,Manrope,Arial,sans-serif;font-size:17px;font-weight:600;letter-spacing:.16em;margin-right:-.16em;white-space:nowrap}.plavsky-logo.compact{gap:7px}.plavsky-logo.compact .plavsky-emblem{width:25px;height:28px}.plavsky-logo.compact .plavsky-wordmark{font-size:14px}.plavsky-logo.icon .plavsky-wordmark{display:none}.plavsky-logo.white{color:#fff}.public-header .plavsky-logo{margin:0}.sidebar .plavsky-logo-link{margin:0 10px 42px}.sidebar .plavsky-logo{gap:8px}.sidebar .plavsky-emblem{width:28px;height:31px}.sidebar .plavsky-wordmark{font-size:15px}.mobile-brand .plavsky-emblem{width:23px;height:26px}.mobile-brand .plavsky-wordmark{font-size:13px}.auth-page>.plavsky-logo-link{display:inline-flex}.auth-logo .plavsky-emblem{width:29px;height:32px}.auth-logo .plavsky-wordmark{font-size:16px}.auth-lockup{position:relative;margin-bottom:38px}.auth-lockup .plavsky-emblem{width:37px;height:41px}.auth-lockup .plavsky-wordmark{font-size:20px}footer .plavsky-logo-link{align-self:center}footer .plavsky-emblem{width:28px;height:31px}footer .plavsky-wordmark{font-size:15px}@media(max-width:620px){.public-header .plavsky-emblem{width:25px;height:28px}.public-header .plavsky-wordmark{font-size:14px}.sidebar .plavsky-logo-link{margin:0}.auth-page>.plavsky-logo-link{margin-bottom:10px}.auth-lockup{margin-bottom:26px}}
+.plavsky-logo-link {
+  display: inline-flex;
+  flex: none;
+  text-decoration: none;
+}
+.plavsky-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #0e2a6e;
+  line-height: 1;
+}
+.plavsky-emblem {
+  display: block;
+  width: 31px;
+  height: 34px;
+  flex: none;
+}
+.plavsky-wordmark {
+  font-family: Sora, Manrope, Arial, sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  margin-right: -0.16em;
+  white-space: nowrap;
+}
+.plavsky-logo.compact {
+  gap: 7px;
+}
+.plavsky-logo.compact .plavsky-emblem {
+  width: 25px;
+  height: 28px;
+}
+.plavsky-logo.compact .plavsky-wordmark {
+  font-size: 14px;
+}
+.plavsky-logo.icon .plavsky-wordmark {
+  display: none;
+}
+.plavsky-logo.white {
+  color: #fff;
+}
+.public-header .plavsky-logo {
+  margin: 0;
+}
+.sidebar .plavsky-logo-link {
+  margin: 0 10px 42px;
+}
+.sidebar .plavsky-logo {
+  gap: 8px;
+}
+.sidebar .plavsky-emblem {
+  width: 28px;
+  height: 31px;
+}
+.sidebar .plavsky-wordmark {
+  font-size: 15px;
+}
+.mobile-brand .plavsky-emblem {
+  width: 23px;
+  height: 26px;
+}
+.mobile-brand .plavsky-wordmark {
+  font-size: 13px;
+}
+.auth-page > .plavsky-logo-link {
+  display: inline-flex;
+}
+.auth-logo .plavsky-emblem {
+  width: 29px;
+  height: 32px;
+}
+.auth-logo .plavsky-wordmark {
+  font-size: 16px;
+}
+.auth-lockup {
+  position: relative;
+  margin-bottom: 38px;
+}
+.auth-lockup .plavsky-emblem {
+  width: 37px;
+  height: 41px;
+}
+.auth-lockup .plavsky-wordmark {
+  font-size: 20px;
+}
+footer .plavsky-logo-link {
+  align-self: center;
+}
+footer .plavsky-emblem {
+  width: 28px;
+  height: 31px;
+}
+footer .plavsky-wordmark {
+  font-size: 15px;
+}
+@media (max-width: 620px) {
+  .public-header .plavsky-emblem {
+    width: 25px;
+    height: 28px;
+  }
+  .public-header .plavsky-wordmark {
+    font-size: 14px;
+  }
+  .sidebar .plavsky-logo-link {
+    margin: 0;
+  }
+  .auth-page > .plavsky-logo-link {
+    margin-bottom: 10px;
+  }
+  .auth-lockup {
+    margin-bottom: 26px;
+  }
+}

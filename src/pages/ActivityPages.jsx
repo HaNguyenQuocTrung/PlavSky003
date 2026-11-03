@@ -1,13 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, ProgressBar, Badge, Empty } from "../components/UI";
-import { practiceQuestions, quizzes, findPath, paths, pathIcon } from "../data/learningData";
+import {
+  practiceQuestions,
+  quizzes,
+  findPath,
+  paths,
+  pathIcon,
+} from "../data/learningData";
 import { useDemo, pathPercent } from "../context/DemoContext";
 
 function isTypingTarget() {
   const el = document.activeElement;
   const tag = el?.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el?.isContentEditable;
+  return (
+    tag === "INPUT" ||
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    el?.isContentEditable
+  );
 }
 
 function choiceIndexFromKey(e, choiceCount) {
@@ -15,7 +26,8 @@ function choiceIndexFromKey(e, choiceCount) {
   if (isTypingTarget()) return -1;
   let idx = -1;
   if (e.key >= "1" && e.key <= "4") idx = parseInt(e.key, 10) - 1;
-  else if (e.key.length === 1 && /[a-dA-D]/.test(e.key)) idx = e.key.toUpperCase().charCodeAt(0) - 65;
+  else if (e.key.length === 1 && /[a-dA-D]/.test(e.key))
+    idx = e.key.toUpperCase().charCodeAt(0) - 65;
   return idx >= 0 && idx < choiceCount ? idx : -1;
 }
 export function Practice() {
@@ -28,7 +40,10 @@ export function Practice() {
   useEffect(() => {
     if (done && !recorded.current) {
       recorded.current = true;
-      addActivity('Practice session completed', `${practiceQuestions.length} questions`);
+      addActivity(
+        "Practice session completed",
+        `${practiceQuestions.length} questions`,
+      );
     }
   }, [done]);
   const q = practiceQuestions[index];

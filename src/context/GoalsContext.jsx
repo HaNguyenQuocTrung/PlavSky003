@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 const GoalsContext = createContext();
-const STORAGE_KEY = 'plavsky-goals';
+const STORAGE_KEY = "plavsky-goals";
 
 const blank = [];
 
@@ -24,7 +24,7 @@ export function GoalsProvider({ children }) {
   }, [goals]);
 
   const addGoal = (goal) =>
-    setGoals(g => [
+    setGoals((g) => [
       {
         id: Date.now().toString(),
         createdAt: new Date().toISOString(),
@@ -35,17 +35,21 @@ export function GoalsProvider({ children }) {
     ]);
 
   const updateGoal = (id, updates) =>
-    setGoals(g => g.map(item => (item.id === id ? { ...item, ...updates } : item)));
+    setGoals((g) =>
+      g.map((item) => (item.id === id ? { ...item, ...updates } : item)),
+    );
 
   const deleteGoal = (id) =>
-    setGoals(g => g.filter(item => item.id !== id));
+    setGoals((g) => g.filter((item) => item.id !== id));
 
   const value = useMemo(
     () => ({ goals, addGoal, updateGoal, deleteGoal }),
-    [goals]
+    [goals],
   );
 
-  return <GoalsContext.Provider value={value}>{children}</GoalsContext.Provider>;
+  return (
+    <GoalsContext.Provider value={value}>{children}</GoalsContext.Provider>
+  );
 }
 
 export const useGoals = () => useContext(GoalsContext);

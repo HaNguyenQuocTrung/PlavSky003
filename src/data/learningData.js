@@ -233,7 +233,8 @@ export const paths = [
           question: "Which method is the starting point of a Java application?",
           choices: ["start()", "main()", "run()"],
           answer: 1,
-          explanation: "The JVM looks for public static void main(String[] args).",
+          explanation:
+            "The JVM looks for public static void main(String[] args).",
         },
       },
       {
@@ -245,7 +246,11 @@ export const paths = [
         code: 'int lessons = 4;\nboolean ready = true;\nString title = "Java Fundamentals";',
         check: {
           question: "Which declaration stores a whole number?",
-          choices: ["String count = \"4\";", "boolean count = true;", "int count = 4;"],
+          choices: [
+            'String count = "4";',
+            "boolean count = true;",
+            "int count = 4;",
+          ],
           answer: 2,
           explanation: "int holds integer values.",
         },
@@ -351,7 +356,8 @@ export const paths = [
             "Only printing the score",
           ],
           answer: 1,
-          explanation: "A game loop repeatedly handles input, updates state, and renders.",
+          explanation:
+            "A game loop repeatedly handles input, updates state, and renders.",
         },
       },
     ],
@@ -429,15 +435,13 @@ export const quizzes = paths.map((path, index) => ({
   pathId: path.id,
   title: `${path.title} Checkpoint`,
   difficulty: "Beginner",
-  questions: path.lessons
-    .slice(0, 3)
-    .map((lesson, i) => ({
-      id: `q${index}${i}`,
-      question: lesson.check.question,
-      choices: lesson.check.choices,
-      answer: lesson.check.answer,
-      explanation: lesson.check.explanation,
-    })),
+  questions: path.lessons.slice(0, 3).map((lesson, i) => ({
+    id: `q${index}${i}`,
+    question: lesson.check.question,
+    choices: lesson.check.choices,
+    answer: lesson.check.answer,
+    explanation: lesson.check.explanation,
+  })),
 }));
 export const findPath = (id) => paths.find((p) => p.id === id);
 export const findLesson = (pathId, lessonId) =>

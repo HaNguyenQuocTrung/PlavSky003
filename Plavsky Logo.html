@@ -1,116 +1,267 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<title>PLAVSKY — Logo</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --blue:#0E2A6E;
-    --silver:#9AA3B2;
-    --ink:#0B0D12;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%;background:#fff}
-  body{
-    display:grid;grid-template-rows:1fr auto;min-height:100vh;
-    font-family:'Sora',sans-serif;color:var(--ink);
-  }
-  .hero{display:grid;place-items:center;padding:8vh 6vw}
-  .lockup{display:flex;align-items:center;gap:clamp(12px,1.6vw,24px)}
-  .lockup svg{width:clamp(88px,11vw,150px);height:auto;display:block}
-  .wordmark{
-    font-weight:600;font-size:clamp(44px,6.2vw,88px);
-    letter-spacing:.16em;margin-right:-.16em;line-height:1;color:var(--blue);
-    font-feature-settings:"ss01";
-  }
+  <head>
+    <meta charset="utf-8" />
+    <title>PLAVSKY — Logo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=JetBrains+Mono:wght@400&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --blue: #0e2a6e;
+        --silver: #9aa3b2;
+        --ink: #0b0d12;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        background: #fff;
+      }
+      body {
+        display: grid;
+        grid-template-rows: 1fr auto;
+        min-height: 100vh;
+        font-family: "Sora", sans-serif;
+        color: var(--ink);
+      }
+      .hero {
+        display: grid;
+        place-items: center;
+        padding: 8vh 6vw;
+      }
+      .lockup {
+        display: flex;
+        align-items: center;
+        gap: clamp(12px, 1.6vw, 24px);
+      }
+      .lockup svg {
+        width: clamp(88px, 11vw, 150px);
+        height: auto;
+        display: block;
+      }
+      .wordmark {
+        font-weight: 600;
+        font-size: clamp(44px, 6.2vw, 88px);
+        letter-spacing: 0.16em;
+        margin-right: -0.16em;
+        line-height: 1;
+        color: var(--blue);
+        font-feature-settings: "ss01";
+      }
 
-  .variants{
-    display:grid;grid-template-columns:repeat(5,1fr);
-    border-top:1px solid #ECEEF2;
-  }
-  .v{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px 12px 22px;border-right:1px solid #ECEEF2}
-  .v:last-child{border-right:0}
-  .v .row{display:flex;align-items:center;gap:12px;height:56px}
-  .v .row svg{height:52px;width:auto}
-  .v .wm{font-weight:600;font-size:20px;letter-spacing:.16em;margin-right:-.16em}
-  .v label{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.06em;color:#8A90A0;text-transform:uppercase}
-  .dark{background:var(--blue)}
-  .dark label{color:#8FA0C8}
-  .black{background:#fff}
-  .tile{width:52px;height:52px;border-radius:12px;background:var(--blue);display:grid;place-items:center}
-  .tile svg{height:38px!important}
-  .fav{display:flex;align-items:flex-end;gap:14px}
-</style>
-</head>
-<body>
-
-
-<main class="hero" data-screen-label="Primary lockup">
-  <div class="lockup">
-    <svg viewBox="8 2 100 108" aria-label="Plavsky emblem" data-mark data-body="var(--blue)" data-energy="var(--silver)" data-kind="p-energy"></svg>
-    <div class="wordmark">PLAVSKY</div>
-  </div>
-</main>
-
-<section class="variants">
-  <div class="v">
-    <div class="row">
-      <svg viewBox="8 2 100 108" data-mark data-body="#000" data-energy="#000" data-kind="p-energy"></svg>
-      <span class="wm" style="color:#000">PLAVSKY</span>
-    </div>
-    <label>Solid black</label>
-  </div>
-  <div class="v dark">
-    <div class="row">
-      <svg viewBox="8 2 100 108" data-mark data-body="#fff" data-energy="#fff" data-kind="p-energy"></svg>
-      <span class="wm" style="color:#fff">PLAVSKY</span>
-    </div>
-    <label>Solid white</label>
-  </div>
-  <div class="v">
-    <div class="row">
-      <svg viewBox="8 2 100 108" data-mark data-body="var(--blue)" data-energy="var(--blue)" data-kind="p-energy"></svg>
-      <span class="wm" style="color:var(--blue)">PLAVSKY</span>
-    </div>
-    <label>Single colour</label>
-  </div>
-  <div class="v">
-    <div class="row">
-      <div class="tile">
-        <svg viewBox="8 2 100 108" data-mark data-body="#fff" data-energy="var(--silver)" data-kind="p-energy"></svg>
+      .variants {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        border-top: 1px solid #eceef2;
+      }
+      .v {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding: 30px 12px 22px;
+        border-right: 1px solid #eceef2;
+      }
+      .v:last-child {
+        border-right: 0;
+      }
+      .v .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 56px;
+      }
+      .v .row svg {
+        height: 52px;
+        width: auto;
+      }
+      .v .wm {
+        font-weight: 600;
+        font-size: 20px;
+        letter-spacing: 0.16em;
+        margin-right: -0.16em;
+      }
+      .v label {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        color: #8a90a0;
+        text-transform: uppercase;
+      }
+      .dark {
+        background: var(--blue);
+      }
+      .dark label {
+        color: #8fa0c8;
+      }
+      .black {
+        background: #fff;
+      }
+      .tile {
+        width: 52px;
+        height: 52px;
+        border-radius: 12px;
+        background: var(--blue);
+        display: grid;
+        place-items: center;
+      }
+      .tile svg {
+        height: 38px !important;
+      }
+      .fav {
+        display: flex;
+        align-items: flex-end;
+        gap: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="hero" data-screen-label="Primary lockup">
+      <div class="lockup">
+        <svg
+          viewBox="8 2 100 108"
+          aria-label="Plavsky emblem"
+          data-mark
+          data-body="var(--blue)"
+          data-energy="var(--silver)"
+          data-kind="p-energy"
+        ></svg>
+        <div class="wordmark">PLAVSKY</div>
       </div>
-    </div>
-    <label>App icon</label>
-  </div>
-  <div class="v">
-    <div class="row fav">
-      <svg viewBox="8 2 100 108" style="height:32px" data-mark data-body="var(--blue)" data-energy="var(--silver)" data-kind="p-energy-small"></svg>
-      <svg viewBox="8 2 100 108" style="height:16px" data-mark data-body="var(--blue)" data-energy="var(--blue)" data-kind="p-energy-small"></svg>
-    </div>
-    <label>Favicon 32 / 16</label>
-  </div>
-</section>
+    </main>
 
-<script>
-(function(){
-  const css = getComputedStyle(document.documentElement);
-  const col = v => v.startsWith('var(') ? css.getPropertyValue(v.slice(4,-1)).trim() : v;
-  const body = c => '<rect x="24" y="16" width="16" height="88" fill="'+c+'"/>'+
-    '<path d="M32 24 H60 A22 22 0 0 1 71 26.95" fill="none" stroke="'+c+'" stroke-width="16"/>'+
-    '<path d="M79.94 36.70 A22 22 0 0 1 60 68 H32" fill="none" stroke="'+c+'" stroke-width="16"/>';
-  const energy = c => '<circle cx="60" cy="46" r="5.5" fill="'+c+'"/>'+
-    '<g stroke="'+c+'" stroke-width="4.5"><line x1="66.6" y1="39.9" x2="98.3" y2="10.8"/>'+
-    '<line x1="78" y1="14.8" x2="82" y2="7.9"/><line x1="92.6" y1="30.8" x2="99.9" y2="27.4"/></g>';
-  const small = c => '<circle cx="60" cy="46" r="7" fill="'+c+'"/>'+
-    '<line x1="67" y1="39.6" x2="96" y2="13" stroke="'+c+'" stroke-width="7"/>';
-  document.querySelectorAll('svg[data-mark]').forEach(s=>{
-    const b=col(s.dataset.body), e=col(s.dataset.energy);
-    s.innerHTML = body(b) + (s.dataset.kind==='p-energy-small'?small(e):energy(e));
-  });
-})();
-</script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
-</body>
+    <section class="variants">
+      <div class="v">
+        <div class="row">
+          <svg
+            viewBox="8 2 100 108"
+            data-mark
+            data-body="#000"
+            data-energy="#000"
+            data-kind="p-energy"
+          ></svg>
+          <span class="wm" style="color: #000">PLAVSKY</span>
+        </div>
+        <label>Solid black</label>
+      </div>
+      <div class="v dark">
+        <div class="row">
+          <svg
+            viewBox="8 2 100 108"
+            data-mark
+            data-body="#fff"
+            data-energy="#fff"
+            data-kind="p-energy"
+          ></svg>
+          <span class="wm" style="color: #fff">PLAVSKY</span>
+        </div>
+        <label>Solid white</label>
+      </div>
+      <div class="v">
+        <div class="row">
+          <svg
+            viewBox="8 2 100 108"
+            data-mark
+            data-body="var(--blue)"
+            data-energy="var(--blue)"
+            data-kind="p-energy"
+          ></svg>
+          <span class="wm" style="color: var(--blue)">PLAVSKY</span>
+        </div>
+        <label>Single colour</label>
+      </div>
+      <div class="v">
+        <div class="row">
+          <div class="tile">
+            <svg
+              viewBox="8 2 100 108"
+              data-mark
+              data-body="#fff"
+              data-energy="var(--silver)"
+              data-kind="p-energy"
+            ></svg>
+          </div>
+        </div>
+        <label>App icon</label>
+      </div>
+      <div class="v">
+        <div class="row fav">
+          <svg
+            viewBox="8 2 100 108"
+            style="height: 32px"
+            data-mark
+            data-body="var(--blue)"
+            data-energy="var(--silver)"
+            data-kind="p-energy-small"
+          ></svg>
+          <svg
+            viewBox="8 2 100 108"
+            style="height: 16px"
+            data-mark
+            data-body="var(--blue)"
+            data-energy="var(--blue)"
+            data-kind="p-energy-small"
+          ></svg>
+        </div>
+        <label>Favicon 32 / 16</label>
+      </div>
+    </section>
+
+    <script>
+      (function () {
+        const css = getComputedStyle(document.documentElement);
+        const col = (v) =>
+          v.startsWith("var(")
+            ? css.getPropertyValue(v.slice(4, -1)).trim()
+            : v;
+        const body = (c) =>
+          '<rect x="24" y="16" width="16" height="88" fill="' +
+          c +
+          '"/>' +
+          '<path d="M32 24 H60 A22 22 0 0 1 71 26.95" fill="none" stroke="' +
+          c +
+          '" stroke-width="16"/>' +
+          '<path d="M79.94 36.70 A22 22 0 0 1 60 68 H32" fill="none" stroke="' +
+          c +
+          '" stroke-width="16"/>';
+        const energy = (c) =>
+          '<circle cx="60" cy="46" r="5.5" fill="' +
+          c +
+          '"/>' +
+          '<g stroke="' +
+          c +
+          '" stroke-width="4.5"><line x1="66.6" y1="39.9" x2="98.3" y2="10.8"/>' +
+          '<line x1="78" y1="14.8" x2="82" y2="7.9"/><line x1="92.6" y1="30.8" x2="99.9" y2="27.4"/></g>';
+        const small = (c) =>
+          '<circle cx="60" cy="46" r="7" fill="' +
+          c +
+          '"/>' +
+          '<line x1="67" y1="39.6" x2="96" y2="13" stroke="' +
+          c +
+          '" stroke-width="7"/>';
+        document.querySelectorAll("svg[data-mark]").forEach((s) => {
+          const b = col(s.dataset.body),
+            e = col(s.dataset.energy);
+          s.innerHTML =
+            body(b) +
+            (s.dataset.kind === "p-energy-small" ? small(e) : energy(e));
+        });
+      })();
+    </script>
+    <script
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+      integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw=="
+      data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}'
+      crossorigin="anonymous"
+    ></script>
+  </body>
 </html>
