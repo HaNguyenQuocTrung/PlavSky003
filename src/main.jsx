@@ -1,0 +1,17 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import { DemoProvider } from './context/DemoContext';
+import { MejinProvider } from './context/MejinContext';
+import { GoalsProvider } from './context/GoalsContext';
+import App from './App';
+import './styles/global.css';
+import './styles/layout.css';
+import './styles/components.css';
+import './styles/pages.css';
+import './styles/app.css';
+import './styles/mejin.css';
+import './styles/brand.css';
+import './styles/sidebar-collapse.css';
+import './styles/goals.css';
+createRoot(document.getElementById('root')).render(<React.StrictMode><BrowserRouter><DemoProvider><MejinProvider><GoalsProvider><App /></GoalsProvider></MejinProvider></DemoProvider></BrowserRouter></React.StrictMode>);
