@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, ProgressBar, Badge, Empty } from "../components/UI";
+import { StudentIdDisplay } from "../components/StudentIdDisplay";
 import {
   practiceQuestions,
   quizzes,
@@ -416,41 +417,74 @@ export function Progress() {
   );
 }
 export function History() {
-  const { state } = useDemo();
+  const { state, deleteActivities, persistenceStatus } = useDemo();
   const [nameFilter, setNameFilter] = useState("");
   const [topicFilter, setTopicFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
-
+  const [activityFilter, setActivityFilter] = useState("all");
+  const [selectedActivities, setSelectedActivities] = useState(() => new Set());
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const topics = [...new Set(practiceQuestions.map((question) => question.topic))];
-
-  const filteredHistory = state.history.filter((item) => {
-    const nameMatch =
-      !nameFilter ||
-      item.label.toLowerCase().includes(nameFilter.toLowerCase());
-    const detailText = (item.detail || "").toLowerCase();
-    const relatedPath = paths.find((path) =>
-      path.lessons.some(
-        (lesson) => lesson.title.toLowerCase() === detailText,
-      ),
-    );
-    const topicText = [
-      item.topic,
-      relatedPath?.title,
-      item.detail,
-      item.label,
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
-    const topicMatch =
-      !topicFilter || topicText.includes(topicFilter.toLowerCase());
-    const dateMatch =
-      !dateFilter ||
-      String(item.date || "").slice(0, 10) === dateFilter;
-
-    return nameMatch && topicMatch && dateMatch;
-  });
-
+  const activityTypes = [...new Set(state.history.map((item) => item.label))];
+  const filteredActivities = state.history
+    .map((activity, index) => ({ activity, index }))
+    .filter(({ activity }) => {
+      const nameMatch =
+        !nameFilter ||
+        activity.label.toLowerCase().includes(nameFilter.toLowerCase()) ||
+        (activity.detail || "").toLowerCase().includes(nameFilter.toLowerCase());
+      const detailText = (activity.detail || "").toLowerCase();
+      const relatedPath = paths.find((path) =>
+        path.lessons.some(
+          (lesson) => lesson.title.toLowerCase() === detailText,
+        ),
+      );
+      const topicText = [
+        activity.topic,
+        relatedPath?.title,
+        activity.detail,
+        activity.label,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      const topicMatch =
+        !topicFilter || topicText.includes(topicFilter.toLowerCase());
+      const dateMatch =
+        !dateFilter ||
+        String(activity.date || "").slice(0, 10) === dateFilter;
+      const activityMatch =
+        activityFilter === "all" || activity.label === activityFilter;
+      return nameMatch && topicMatch && dateMatch && activityMatch;
+    });
+  const allFilteredSelected =
+    filteredActivities.length > 0 &&
+    filteredActivities.every(({ activity }) => selectedActivities.has(activity));
+  const toggleSelection = (activity) => {
+    setSelectedActivities((current) => {
+      const next = new Set(current);
+      if (next.has(activity)) next.delete(activity);
+      else next.add(activity);
+      return next;
+    });
+    setConfirmDelete(false);
+  };
+  const toggleFilteredSelection = () => {
+    setSelectedActivities((current) => {
+      const next = new Set(current);
+      for (const { activity } of filteredActivities) {
+        if (allFilteredSelected) next.delete(activity);
+        else next.add(activity);
+      }
+      return next;
+    });
+    setConfirmDelete(false);
+  };
+  const removeSelected = () => {
+    deleteActivities([...selectedActivities]);
+    setSelectedActivities(new Set());
+    setConfirmDelete(false);
+  };
   const clearFilters = () => {
     setNameFilter("");
     setTopicFilter("");
@@ -466,25 +500,29 @@ export function History() {
           <p>A chronological record of your work in this demo workspace.</p>
         </div>
       </div>
-
-      {state.history.length ? (
+      {persistenceStatus === "initializing" ? (
+        <Empty title="Loading your history">
+          Please wait while your data loads.
+        </Empty>
+      ) : state.history.length ? (
         <>
           <div className="history-filters">
             <input
-              type="text"
+              type="search"
               value={nameFilter}
-              onChange={(e) => setNameFilter(e.target.value)}
-              placeholder="Search by name"
+              onChange={(event) => setNameFilter(event.target.value)}
+              placeholder="Search by activity or detail"
+              aria-label="Search history by activity or detail"
             />
             <input
               type="date"
               value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
+              onChange={(event) => setDateFilter(event.target.value)}
               aria-label="Search by date"
             />
             <select
               value={topicFilter}
-              onChange={(e) => setTopicFilter(e.target.value)}
+              onChange={(event) => setTopicFilter(event.target.value)}
               aria-label="Search by topic"
             >
               <option value="">All topics</option>
@@ -494,29 +532,104 @@ export function History() {
                 </option>
               ))}
             </select>
-            {(nameFilter || topicFilter || dateFilter) && (
-              <button type="button" className="clear-filters" onClick={clearFilters}>
+            <select
+              value={activityFilter}
+              onChange={(event) => setActivityFilter(event.target.value)}
+              aria-label="Filter history by activity type"
+            >
+              <option value="all">All activity types</option>
+              {activityTypes.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+            {(nameFilter ||
+              topicFilter ||
+              dateFilter ||
+              activityFilter !== "all") && (
+              <button
+                type="button"
+                className="clear-filters"
+                onClick={() => {
+                  clearFilters();
+                  setActivityFilter("all");
+                }}
+              >
                 Clear
               </button>
             )}
           </div>
-
-          {filteredHistory.length ? (
+          <div>
+            <Button
+              variant="secondary"
+              onClick={toggleFilteredSelection}
+              disabled={!filteredActivities.length}
+            >
+              {allFilteredSelected ? "Deselect filtered" : "Select all filtered"}
+            </Button>{" "}
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setSelectedActivities(new Set());
+                setConfirmDelete(false);
+              }}
+              disabled={!selectedActivities.size}
+            >
+              Clear selection
+            </Button>
+            <span aria-live="polite">{selectedActivities.size} selected</span>{" "}
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmDelete(true)}
+              disabled={!selectedActivities.size}
+            >
+              Delete selected
+            </Button>
+          </div>
+          {confirmDelete && (
+            <div role="alertdialog" aria-label="Confirm history deletion">
+              <p>
+                Delete {selectedActivities.size} selected history record
+                {selectedActivities.size === 1 ? "" : "s"}?
+              </p>
+              <Button onClick={removeSelected}>Confirm delete</Button>{" "}
+              <Button
+                variant="ghost"
+                onClick={() => setConfirmDelete(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          )}
+          {persistenceStatus === "blocked" && (
+            <p className="form-error" role="status">
+              History changes are kept for this session only and cannot be saved.
+            </p>
+          )}
+          {filteredActivities.length ? (
             <Card className="history-list">
-              {filteredHistory.map((a) => (
-                <div key={a.id}>
+              {filteredActivities.map(({ activity, index }) => (
+                <div className="history-entry" key={`${activity.id}-${index}`}>
+                  <input
+                    className="history-entry-checkbox"
+                    type="checkbox"
+                    checked={selectedActivities.has(activity)}
+                    onChange={() => toggleSelection(activity)}
+                    aria-label={`Select ${activity.label} record`}
+                  />
                   <span>✓</span>
                   <div>
-                    <b>{a.label}</b>
-                    <p>{a.detail || "PlavSky demo activity"}</p>
+                    <b>{activity.label}</b>
+                    <p>{activity.detail || "PlavSky demo activity"}</p>
                   </div>
-                  <time>{new Date(a.date).toLocaleString()}</time>
+                  <time>{new Date(activity.date).toLocaleString()}</time>
                 </div>
               ))}
             </Card>
           ) : (
-            <Empty title="No matching history">
-              Try another name, date, or topic filter.
+            <Empty title="No matching activity">
+              Try different search terms or filters.
             </Empty>
           )}
         </>
@@ -529,18 +642,39 @@ export function History() {
   );
 }
 export function Profile() {
-  const { state, setState } = useDemo();
-  const [form, setForm] = useState(state.profile),
-    [saved, setSaved] = useState(false);
+  const { state, updateCurrentProfile, persistenceStatus } = useDemo();
+  const [form, setForm] = useState(null);
+  const [isDirty, setIsDirty] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (persistenceStatus === "initializing" || isDirty) return;
+    setForm({ ...state.profile });
+  }, [persistenceStatus, state.profile, isDirty]);
+
   const save = (e) => {
     e.preventDefault();
-    setState((s) => ({ ...s, profile: form }));
+    if (persistenceStatus === "initializing" || !form) return;
+    const updatedProfile = { ...form };
+    const result = updateCurrentProfile(updatedProfile);
+    if (result.error) {
+      setError(result.error);
+      setSaved(false);
+      return;
+    }
+    setError("");
+    setForm({ ...state.profile, name: updatedProfile.name.trim() });
+    setIsDirty(false);
     setSaved(true);
   };
-  const initials = state.profile.name
-    .split(" ")
-    .map((x) => x[0])
-    .join("");
+  const initials =
+    persistenceStatus === "initializing"
+      ? ""
+      : state.profile.name
+          .split(" ")
+          .map((x) => x[0])
+          .join("");
   return (
     <div className="profile-page">
       <div className="page-title">
@@ -551,38 +685,77 @@ export function Profile() {
       </div>
       <div className="profile-grid">
         <Card className="profile-summary">
-          <span className="avatar large">{initials}</span>
-          <h2>{state.profile.name}</h2>
-          <p>{state.profile.email}</p>
-          <div>
-            <b>{state.xp}</b>
-            <span>XP earned</span>
-          </div>
+          {persistenceStatus === "initializing" ? (
+            <p className="muted">Loading your profile...</p>
+          ) : (
+            <>
+              <span className="avatar large">{initials}</span>
+              <h2>{state.profile.name}</h2>
+              <p>{state.profile.email}</p>
+              {state.profile.role === "Student" && (
+                <StudentIdDisplay
+                  studentId={state.profile.studentId}
+                  compact
+                />
+              )}
+              <div>
+                <b>{state.xp}</b>
+                <span>XP earned</span>
+              </div>
+            </>
+          )}
         </Card>
         <Card>
           <h2>Edit demo profile</h2>
-          <p className="muted">Changes persist locally in this browser.</p>
-          <form onSubmit={save}>
-            <label>
-              Name
-              <input
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-            </label>
-            <label>
-              Email
-              <input
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-              />
-            </label>
-            {saved && (
-              <p className="form-success">Profile saved for this demo.</p>
-            )}
-            <Button type="submit">Save changes</Button>
-          </form>
+          <p className="muted">
+            {persistenceStatus === "blocked"
+              ? "Changes are kept for this session only because browser storage is unavailable."
+              : "Changes persist locally in this browser."}
+          </p>
+          {persistenceStatus === "initializing" || !form ? (
+            <p className="muted">Loading your profile...</p>
+          ) : (
+            <form onSubmit={save}>
+              <label>
+                Name
+                <input
+                  value={form.name}
+                  onChange={(e) => {
+                    setForm({ ...form, name: e.target.value });
+                    setIsDirty(true);
+                    setSaved(false);
+                  }}
+                />
+              </label>
+              <label>
+                Email
+                <input
+                  type="email"
+                  value={form.email}
+                  readOnly
+                  aria-describedby="profile-email-help"
+                />
+              </label>
+              <small id="profile-email-help" className="muted">
+                Email identifies this demo account and cannot be changed here.
+              </small>
+              {error && <p className="form-error" role="alert">{error}</p>}
+              {saved && (
+                <p
+                  className={
+                    persistenceStatus === "blocked"
+                      ? "form-error"
+                      : "form-success"
+                  }
+                >
+                  {persistenceStatus === "blocked"
+                    ? "Profile updated for this session only; it was not saved to browser storage."
+                    : "Profile saved for this demo."}
+                </p>
+              )}
+              <Button type="submit">Save changes</Button>
+            </form>
+          )}
         </Card>
       </div>
     </div>

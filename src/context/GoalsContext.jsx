@@ -1,38 +1,85 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { readGoals, writeGoals } from "../services/studentRepository";
 
 const GoalsContext = createContext();
-const STORAGE_KEY = "plavsky-goals";
-
 const blank = [];
 
-function read() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return blank;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : blank;
-  } catch {
-    return blank;
-  }
-}
-
 export function GoalsProvider({ children }) {
-  const [goals, setGoals] = useState(read);
+  const [goals, setGoalsValue] = useState(blank);
+  const [persistenceStatus, setPersistenceStatus] = useState("initializing");
+  const [persistenceError, setPersistenceError] = useState(null);
+  const persistenceStatusRef = useRef("initializing");
+  const initializationStarted = useRef(false);
+  const pendingUpdates = useRef([]);
+  const skipInitialWrite = useRef(true);
+  const setGoals = useCallback((update) => {
+    if (persistenceStatusRef.current === "initializing") {
+      pendingUpdates.current.push(update);
+    } else if (
+      persistenceStatusRef.current === "ready" &&
+      skipInitialWrite.current
+    ) {
+      skipInitialWrite.current = false;
+    }
+    setGoalsValue(update);
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(goals));
-  }, [goals]);
+    if (initializationStarted.current) return;
+    initializationStarted.current = true;
+    const result = readGoals();
+    if (result.status === "error") {
+      persistenceStatusRef.current = "blocked";
+      setPersistenceError(result.error);
+      setPersistenceStatus("blocked");
+      return;
+    }
 
-  const addGoal = (goal) =>
-    setGoals((g) => [
-      {
-        id: Date.now().toString(),
-        createdAt: new Date().toISOString(),
-        completedAt: null,
-        ...goal,
-      },
-      ...g,
-    ]);
+    const updates = pendingUpdates.current.splice(0);
+    if (updates.length > 0) skipInitialWrite.current = false;
+    persistenceStatusRef.current = "ready";
+    setGoalsValue((loadedGoals) =>
+      updates.reduce(
+        (current, update) =>
+          typeof update === "function" ? update(current) : update,
+        result.status === "missing" ? blank : result.data,
+      ),
+    );
+    setPersistenceStatus("ready");
+  }, []);
+
+  useEffect(() => {
+    if (persistenceStatus !== "ready") return;
+    if (skipInitialWrite.current) {
+      skipInitialWrite.current = false;
+      return;
+    }
+
+    const result = writeGoals(goals);
+    if (result.status === "error") {
+      persistenceStatusRef.current = "blocked";
+      setPersistenceError(result.error);
+      setPersistenceStatus("blocked");
+    }
+  }, [goals, persistenceStatus]);
+
+  const addGoal = (goal) => {
+    const newGoal = {
+      id: Date.now().toString(),
+      createdAt: new Date().toISOString(),
+      completedAt: null,
+      ...goal,
+    };
+    setGoals((g) => [newGoal, ...g]);
+  };
 
   const updateGoal = (id, updates) =>
     setGoals((g) =>
@@ -43,8 +90,15 @@ export function GoalsProvider({ children }) {
     setGoals((g) => g.filter((item) => item.id !== id));
 
   const value = useMemo(
-    () => ({ goals, addGoal, updateGoal, deleteGoal }),
-    [goals],
+    () => ({
+      goals,
+      addGoal,
+      updateGoal,
+      deleteGoal,
+      persistenceStatus,
+      persistenceError,
+    }),
+    [goals, persistenceStatus, persistenceError],
   );
 
   return (

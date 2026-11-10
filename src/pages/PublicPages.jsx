@@ -3,7 +3,16 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button, Card, ProgressBar, Badge } from "../components/UI";
 import { paths, pathIcon } from "../data/learningData";
 import { AuthLayout } from "../layouts/Layouts";
-import { useDemo, pathPercent } from "../context/DemoContext";
+import {
+  getStoredAccounts,
+  saveAccountSnapshot,
+  snapshotAccount,
+  useDemo,
+  pathPercent,
+} from "../context/DemoContext";
+const ACCOUNT_ROLES = ["Student", "Teacher", "Parent", "Admin"];
+const REGISTERABLE_ROLES = ["Student", "Teacher", "Parent"];
+
 export function Home() {
   return (
     <>
@@ -298,33 +307,164 @@ export function Contact() {
 }
 function AuthForm({ register = false }) {
   const nav = useNavigate();
-  const { setState } = useDemo();
+  const {
+    state,
+    setState,
+    persistenceStatus,
+    registerTeacherAccount,
+  } = useDemo();
   const [data, setData] = useState({
     name: "",
     email: "",
     password: "",
     confirm: "",
+    role: "Student",
+    enrollmentYear: String(new Date().getFullYear()),
+    learningFocus: "",
+    organization: "",
+    registrationCode: "",
+    learnerEmail: "",
+    relationship: "",
   });
   const [error, setError] = useState("");
   const submit = (e) => {
     e.preventDefault();
+    setError("");
+    if (persistenceStatus !== "ready") {
+      return setError("Your demo profile is still loading. Please try again.");
+    }
     if (
       (register && !data.name.trim()) ||
-      !data.email.includes("@") ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim()) ||
       data.password.length < 4 ||
-      (register && data.password !== data.confirm)
+      (register && data.password !== data.confirm) ||
+      (register && !REGISTERABLE_ROLES.includes(data.role)) ||
+      (register &&
+        data.role === "Student" &&
+        (!data.learningFocus ||
+          !/^\d{4}$/.test(data.enrollmentYear) ||
+          Number(data.enrollmentYear) < 1900 ||
+          Number(data.enrollmentYear) > new Date().getFullYear())) ||
+      (register &&
+        data.role === "Teacher" &&
+        (!data.organization.trim() || !data.registrationCode.trim())) ||
+      (register &&
+        data.role === "Parent" &&
+        (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.learnerEmail.trim()) ||
+          !data.relationship))
     )
       return setError(
         register
-          ? "Enter a name, valid email, a 4-character password, and matching confirmation."
+          ? "Complete the required fields with valid email addresses, a 4-character password, and matching confirmation."
           : "Enter a valid email and a password of at least 4 characters.",
       );
-    setState((s) => ({
-      ...s,
-      profile: {
-        name: register ? data.name : "Alex Morgan",
-        email: data.email || s.profile.email,
-      },
+
+    const email = data.email.trim().toLowerCase();
+    const accounts = getStoredAccounts(state);
+    if (!register) {
+      const account = accounts.find((item) => item.email === email);
+      if (!account)
+        return setError("No demo account was found for this email address.");
+      if (account.role !== data.role)
+        return setError(
+          `This account is registered as ${account.role}. Select ${account.role} to sign in.`,
+        );
+      if (account.status === "suspended")
+        return setError("This demo account is suspended. Contact an Admin.");
+
+      setState((current) => {
+        const latestAccounts = getStoredAccounts(current);
+        const currentAccount = snapshotAccount(current);
+        return {
+          ...current,
+          accounts: saveAccountSnapshot(latestAccounts, currentAccount),
+          profile: account.profile,
+          accountStatus: account.status || "active",
+          registeredAt: account.registeredAt || null,
+          progress: account.progress,
+          xp: account.xp,
+          history: account.history,
+          quizResults: account.quizResults,
+          preferences: account.preferences,
+          authenticated: true,
+        };
+      });
+      nav("/dashboard");
+      return;
+    }
+
+    if (accounts.some((account) => account.email === email))
+      return setError(
+        "An account already uses this email. Sign in with its registered role instead.",
+      );
+
+    if (data.role === "Teacher") {
+      const result = registerTeacherAccount(
+        {
+          name: data.name.trim(),
+          email,
+          organization: data.organization.trim(),
+        },
+        data.registrationCode,
+      );
+      if (result.error) return setError(result.error);
+      nav("/dashboard");
+      return;
+    }
+
+    const sequence = Math.max(
+      Number.isSafeInteger(state.studentSequence) ? state.studentSequence : 0,
+      ...accounts.map((account) => {
+        const match = /^PPSE\d{2}(\d{4})$/.exec(
+          account.profile.studentId || "",
+        );
+        return match ? Number(match[1]) : 0;
+      }),
+    );
+    if (data.role === "Student" && sequence >= 9999)
+      return setError("This demo has reached its local Student ID limit.");
+
+    const roleDetails =
+      data.role === "Student"
+        ? {
+            enrollmentYear: data.enrollmentYear,
+            learningFocus: data.learningFocus,
+            studentId: `PPSE${data.enrollmentYear.slice(-2)}${String(sequence + 1).padStart(4, "0")}`,
+          }
+        : data.role === "Teacher"
+          ? { organization: data.organization.trim() }
+          : {
+              learnerEmail: data.learnerEmail.trim(),
+              relationship: data.relationship,
+            };
+    const profile = {
+      name: data.name.trim(),
+      email,
+      role: data.role,
+      ...roleDetails,
+    };
+    const accountState = {
+      profile,
+      accountStatus: "active",
+      registeredAt: new Date().toISOString(),
+      progress: {},
+      xp: 0,
+      history: [],
+      quizResults: {},
+      preferences: { compact: false, reminders: true },
+    };
+    const account = snapshotAccount(accountState);
+    setState((current) => ({
+      ...current,
+      ...(data.role === "Student" ? { studentSequence: sequence + 1 } : {}),
+      profile,
+      progress: {},
+      xp: 0,
+      history: [],
+      quizResults: {},
+      preferences: accountState.preferences,
+      authenticated: true,
+      accounts: saveAccountSnapshot(getStoredAccounts(current), account),
     }));
     nav("/dashboard");
   };
@@ -338,6 +478,21 @@ function AuthForm({ register = false }) {
       }
     >
       <form onSubmit={submit} noValidate>
+        {!register && (
+          <label>
+            Account role
+            <select
+              value={data.role}
+              onChange={(e) => setData({ ...data, role: e.target.value })}
+            >
+              {ACCOUNT_ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {role}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {register && (
           <label>
             Name
@@ -347,6 +502,112 @@ function AuthForm({ register = false }) {
               onChange={(e) => setData({ ...data, name: e.target.value })}
             />
           </label>
+        )}
+        {register && (
+          <label>
+            Account role
+            <select
+              value={data.role}
+              onChange={(e) =>
+                setData({ ...data, role: e.target.value })
+              }
+            >
+              {REGISTERABLE_ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {role}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {register && data.role === "Student" && (
+          <>
+            <label>
+              Enrollment year
+              <input
+                type="number"
+                min="1900"
+                max={new Date().getFullYear()}
+                step="1"
+                value={data.enrollmentYear}
+                onChange={(e) =>
+                  setData({ ...data, enrollmentYear: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Learning focus
+              <select
+                value={data.learningFocus}
+                onChange={(e) =>
+                  setData({ ...data, learningFocus: e.target.value })
+                }
+              >
+                <option value="">Choose a learning focus</option>
+                <option value="Web development">Web development</option>
+                <option value="Programming fundamentals">
+                  Programming fundamentals
+                </option>
+                <option value="Command line">Command line</option>
+              </select>
+            </label>
+          </>
+        )}
+        {register && data.role === "Teacher" && (
+          <>
+            <label>
+              School or organization
+              <input
+                autoComplete="organization"
+                value={data.organization}
+                onChange={(e) =>
+                  setData({ ...data, organization: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Admin-issued Teacher Registration Code
+              <input
+                autoComplete="off"
+                value={data.registrationCode}
+                onChange={(e) =>
+                  setData({ ...data, registrationCode: e.target.value })
+                }
+              />
+            </label>
+            <p className="registration-note">
+              Enter an active code created in the Admin demo workspace. Codes
+              are stored in this browser and are not secure authorization.
+            </p>
+          </>
+        )}
+        {register && data.role === "Parent" && (
+          <>
+            <label>
+              Learner email
+              <input
+                type="email"
+                autoComplete="off"
+                value={data.learnerEmail}
+                onChange={(e) =>
+                  setData({ ...data, learnerEmail: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Relationship to learner
+              <select
+                value={data.relationship}
+                onChange={(e) =>
+                  setData({ ...data, relationship: e.target.value })
+                }
+              >
+                <option value="">Choose a relationship</option>
+                <option value="Parent">Parent</option>
+                <option value="Guardian">Guardian</option>
+              </select>
+            </label>
+          </>
         )}
         <label>
           Email
@@ -361,7 +622,7 @@ function AuthForm({ register = false }) {
           Password
           <input
             type="password"
-            autoComplete="current-password"
+            autoComplete={register ? "new-password" : "current-password"}
             value={data.password}
             onChange={(e) => setData({ ...data, password: e.target.value })}
           />
@@ -371,27 +632,113 @@ function AuthForm({ register = false }) {
             Confirm password
             <input
               type="password"
+              autoComplete="new-password"
               value={data.confirm}
               onChange={(e) => setData({ ...data, confirm: e.target.value })}
             />
           </label>
         )}
+        {register && (
+          <p className="registration-note">
+            This demo stores profile details in this browser. Roles are
+            informational and do not provide secure access control.
+          </p>
+        )}
         {error && <p className="form-error">{error}</p>}
         <Button type="submit" className="full">
           {register ? "Create demo profile" : "Sign in to demo"} →
         </Button>
+        <div className="auth-google">
+          <div className="auth-divider">or</div>
+          <button type="button" className="google-button" disabled>
+            <span aria-hidden="true">G</span>
+            {register ? "Sign up with Google" : "Continue with Google"}
+          </button>
+          <small>Google OAuth is not configured in this demo.</small>
+        </div>
         <p className="form-foot">
           {register ? "Already exploring? " : "New to PlavSky? "}
           <Link to={register ? "/login" : "/register"}>
             {register ? "Sign in" : "Create a demo profile"}
           </Link>
         </p>
+        {!register && (
+          <p className="form-foot">
+            First-time demo setup? <Link to="/admin-bootstrap">Initialize Demo Admin</Link>
+          </p>
+        )}
       </form>
     </AuthLayout>
   );
 }
 export const Login = () => <AuthForm />;
 export const Register = () => <AuthForm register />;
+
+export function AdminBootstrap() {
+  const navigate = useNavigate();
+  const { persistenceStatus, hasDemoAdmin, bootstrapDemoAdmin } = useDemo();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  if (persistenceStatus === "initializing")
+    return <AuthLayout title="Demo Admin setup">Loading local demo data…</AuthLayout>;
+  if (hasDemoAdmin())
+    return (
+      <AuthLayout
+        title="Demo Admin already initialized"
+        subtitle="This browser already has a Demo Admin account. Admin setup is one-time."
+      >
+        <p className="registration-note">
+          This frontend-only setup is not secure identity verification.
+        </p>
+        <Button to="/login" className="full">Go to Sign In</Button>
+      </AuthLayout>
+    );
+  const submit = (event) => {
+    event.preventDefault();
+    const result = bootstrapDemoAdmin({ name, email });
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    navigate("/dashboard", { replace: true });
+  };
+  return (
+    <AuthLayout
+      title="Initialize Demo Admin"
+      subtitle="One-time local setup for this browser. No default credentials or hidden access code are used."
+    >
+      <p className="registration-note">
+        Anyone with access to this local demo before an Admin is initialized can
+        perform this setup. Do not use this flow for a production system.
+      </p>
+      <form onSubmit={submit} noValidate>
+        <label>
+          Admin name
+          <input
+            autoComplete="name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        <label>
+          Admin email
+          <input
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        {error && <p className="form-error">{error}</p>}
+        <Button type="submit" className="full" disabled={!name.trim() || !email.trim()}>
+          Initialize Demo Admin
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}
+
 export function NotFound() {
   return (
     <div className="not-found">

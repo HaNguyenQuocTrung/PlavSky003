@@ -33,8 +33,15 @@
 .sidebar-collapsed .side-bottom > a > span:not(.avatar) {
   display: none;
 }
+.sidebar-collapsed .sidebar-logout > span:last-child {
+  display: none;
+}
+.sidebar-collapsed .sidebar-logout {
+  font-size: 16px;
+}
 .sidebar-collapsed .sidebar nav a,
-.sidebar-collapsed .side-bottom > a {
+.sidebar-collapsed .side-bottom > a,
+.sidebar-collapsed .sidebar-logout {
   justify-content: center;
   padding: 11px;
 }
@@ -52,11 +59,13 @@
 
 /* ── Collapsed sidebar tooltips ── */
 .sidebar-collapsed .sidebar nav a[data-label],
-.sidebar-collapsed .side-bottom > a[data-label] {
+.sidebar-collapsed .side-bottom > a[data-label],
+.sidebar-collapsed .sidebar-logout[data-label] {
   position: relative;
 }
 .sidebar-collapsed .sidebar nav a[data-label]::after,
-.sidebar-collapsed .side-bottom > a[data-label]::after {
+.sidebar-collapsed .side-bottom > a[data-label]::after,
+.sidebar-collapsed .sidebar-logout[data-label]::after {
   content: attr(data-label);
   position: fixed;
   left: 82px;
@@ -77,7 +86,9 @@
 .sidebar-collapsed .sidebar nav a[data-label]:hover::after,
 .sidebar-collapsed .sidebar nav a[data-label]:focus-visible::after,
 .sidebar-collapsed .side-bottom > a[data-label]:hover::after,
-.sidebar-collapsed .side-bottom > a[data-label]:focus-visible::after {
+.sidebar-collapsed .side-bottom > a[data-label]:focus-visible::after,
+.sidebar-collapsed .sidebar-logout[data-label]:hover::after,
+.sidebar-collapsed .sidebar-logout[data-label]:focus-visible::after {
   opacity: 1;
   pointer-events: auto;
 }

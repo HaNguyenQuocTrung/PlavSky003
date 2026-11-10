@@ -441,6 +441,74 @@ export const paths = [
     ],
   },
   {
+    id: "typescript",
+    title: "TypeScript Fundamentals",
+    domain: "Web Development",
+    level: "Beginner",
+    duration: "7 hours",
+    color: "#3178c6",
+    description:
+      "Add dependable types to JavaScript with annotations, interfaces, unions, and safe narrowing.",
+    lessons: [
+      {
+        id: "ts-first-types",
+        title: "Annotating values",
+        time: "20 min",
+        content:
+          "Type annotations describe the values a variable or function can use. TypeScript checks those descriptions before JavaScript runs.",
+        code: 'const course: string = "TypeScript";\nlet lessons: number = 4;\nconst ready: boolean = true;',
+        check: {
+          question: "Which type describes a whole-number lesson count?",
+          choices: ["string", "number", "boolean"],
+          answer: 1,
+          explanation: "TypeScript uses number for numeric values.",
+        },
+      },
+      {
+        id: "ts-functions",
+        title: "Typing function inputs and outputs",
+        time: "24 min",
+        content:
+          "Annotate parameters to document what a function accepts. A return type makes its result clear to callers.",
+        code: "function double(value: number): number {\n  return value * 2;\n}",
+        check: {
+          question: "Where does a parameter type annotation go?",
+          choices: ["After the parameter name", "Before the function name", "After return"],
+          answer: 0,
+          explanation: "Write the parameter name followed by a colon and its type.",
+        },
+      },
+      {
+        id: "ts-interfaces",
+        title: "Describing object shapes",
+        time: "25 min",
+        content:
+          "Interfaces give names to object shapes. They help keep related data consistent as it passes between functions.",
+        code: 'interface Lesson {\n  title: string;\n  minutes: number;\n}\nconst first: Lesson = { title: "Types", minutes: 20 };',
+        check: {
+          question: "What does an interface describe?",
+          choices: ["An object shape", "A runtime loop", "A CSS rule"],
+          answer: 0,
+          explanation: "An interface describes the properties and types an object should have.",
+        },
+      },
+      {
+        id: "ts-unions",
+        title: "Unions and safe narrowing",
+        time: "28 min",
+        content:
+          "Union types allow a value to have a small set of possible types. Check which case you have before using type-specific operations.",
+        code: 'function label(value: string | number) {\n  if (typeof value === "number") return value.toFixed(0);\n  return value.toUpperCase();\n}',
+        check: {
+          question: "Which operator separates alternatives in a union type?",
+          choices: ["&", "|", "=>"],
+          answer: 1,
+          explanation: "The vertical bar combines alternative types.",
+        },
+      },
+    ],
+  },
+  {
     id: "cpp",
     title: "C++ for Game Development",
     domain: "Game Development",
@@ -493,7 +561,7 @@ export const paths = [
         },
       },
       {
-        id: "cpp-game-loop",
+        id: "cpp-character-movement",
         title: "Moving a game character",
         time: "28 min",
         content:
@@ -509,6 +577,566 @@ export const paths = [
           answer: 1,
           explanation:
             "The += 1 operation increases the current value of playerX by one. Since the initial position is 5, the new position becomes 6.",
+        },
+      },
+    ],
+  },
+  {
+    id: "c",
+    title: "C Programming Fundamentals",
+    domain: "General Programming",
+    level: "Beginner",
+    duration: "8 hours",
+    color: "#536878",
+    description:
+      "Learn C program structure, explicit data types, control flow, and reusable functions.",
+    lessons: [
+      {
+        id: "c-program-structure",
+        title: "The shape of a C program",
+        time: "20 min",
+        content:
+          "A C program includes declarations and functions. Execution begins in main, which returns a status code to the operating system.",
+        code: '#include <stdio.h>\n\nint main(void) {\n  printf("Hello, C!\\n");\n  return 0;\n}',
+        check: {
+          question: "Which function is the usual entry point of a C program?",
+          choices: ["start()", "main()", "printf()"],
+          answer: 1,
+          explanation: "A hosted C program begins execution in main.",
+        },
+      },
+      {
+        id: "c-data-types",
+        title: "Variables and data types",
+        time: "22 min",
+        content:
+          "C asks you to choose a type for each variable. Types help determine how values are stored and which operations make sense.",
+        code: 'int score = 12;\nchar initial = \'A\';\ndouble ratio = 0.75;',
+        check: {
+          question: "Which type is commonly used for a whole-number score?",
+          choices: ["int", "char", "void"],
+          answer: 0,
+          explanation: "int represents integer values.",
+        },
+      },
+      {
+        id: "c-control-flow",
+        title: "Conditions and loops",
+        time: "25 min",
+        content:
+          "Conditions choose between actions, and loops repeat work. Braces make the boundaries of each control-flow block explicit.",
+        code: 'for (int i = 0; i < 3; i++) {\n  if (i == 1) {\n    puts("middle");\n  }\n}',
+        check: {
+          question: "Which keyword begins a conditional branch in C?",
+          choices: ["if", "when", "choose"],
+          answer: 0,
+          explanation: "C uses if to evaluate a condition.",
+        },
+      },
+      {
+        id: "c-functions-arrays",
+        title: "Functions and arrays",
+        time: "28 min",
+        content:
+          "Functions package work behind a clear signature. Arrays store sequences of one type, and their indexes begin at zero.",
+        code: "int sum_first_two(const int values[2]) {\n  return values[0] + values[1];\n}",
+        check: {
+          question: "What is the index of the first element in a C array?",
+          choices: ["0", "1", "-1"],
+          answer: 0,
+          explanation: "C arrays use zero-based indexing.",
+        },
+      },
+    ],
+  },
+  {
+    id: "csharp-fundamentals",
+    title: "C# Fundamentals",
+    domain: "Game Development",
+    level: "Beginner",
+    duration: "8 hours",
+    color: "#7952b3",
+    description:
+      "Build a foundation in C# types, methods, classes, and collections for modern applications and games.",
+    lessons: [
+      {
+        id: "csharp-values",
+        title: "Values and variables",
+        time: "20 min",
+        content:
+          "C# is statically typed, so variables have declared types. Use var when the initializer makes the type clear without hiding intent.",
+        code: 'string course = "C#";\nint lessons = 4;\nbool ready = true;',
+        check: {
+          question: "Which type represents true or false?",
+          choices: ["string", "bool", "int"],
+          answer: 1,
+          explanation: "bool stores Boolean values.",
+        },
+      },
+      {
+        id: "csharp-methods",
+        title: "Methods and parameters",
+        time: "24 min",
+        content:
+          "Methods name reusable behavior. Parameters make inputs explicit, while the return type tells callers what result to expect.",
+        code: "static int Square(int number)\n{\n    return number * number;\n}",
+        check: {
+          question: "What does a method's return type describe?",
+          choices: ["Its result", "Its file name", "Its access key"],
+          answer: 0,
+          explanation: "The return type specifies the value a method returns.",
+        },
+      },
+      {
+        id: "csharp-classes",
+        title: "Classes and objects",
+        time: "27 min",
+        content:
+          "A class groups data and behavior into a reusable type. Objects are instances of that type with their own values.",
+        code: 'class Player\n{\n    public string Name { get; set; } = "Ari";\n}\nvar player = new Player();',
+        check: {
+          question: "What is an object created from a class?",
+          choices: ["An instance", "A namespace", "A compiler"],
+          answer: 0,
+          explanation: "An object is an instance of a class.",
+        },
+      },
+      {
+        id: "csharp-collections",
+        title: "Working with collections",
+        time: "28 min",
+        content:
+          "Generic collections such as List<T> keep related values together while preserving type information.",
+        code: 'var scores = new List<int> { 8, 10, 7 };\nscores.Add(9);\nint firstScore = scores[0];',
+        check: {
+          question: "What type of values can List<int> hold?",
+          choices: ["Strings", "Integers", "Any object without a type"],
+          answer: 1,
+          explanation: "The int type argument makes this a list of integers.",
+        },
+      },
+    ],
+  },
+  {
+    id: "php",
+    title: "PHP Fundamentals",
+    domain: "Web Development",
+    level: "Beginner",
+    duration: "7 hours",
+    color: "#777bb4",
+    description:
+      "Explore PHP syntax, arrays, functions, and the basics of rendering dynamic web content.",
+    lessons: [
+      {
+        id: "php-first-script",
+        title: "Your first PHP script",
+        time: "18 min",
+        content:
+          "PHP code can be embedded in a web document. Variables begin with a dollar sign, and statements end with semicolons.",
+        code: '<?php\n$name = "Ada";\necho "Hello, " . $name;\n?>',
+        check: {
+          question: "Which character begins a PHP variable name?",
+          choices: ["$", "#", "@"],
+          answer: 0,
+          explanation: "PHP variables begin with the dollar sign.",
+        },
+      },
+      {
+        id: "php-arrays",
+        title: "Arrays and key-value data",
+        time: "22 min",
+        content:
+          "PHP arrays can hold ordered values or named key-value pairs. Choose the form that best matches the data you need to access.",
+        code: "<?php\n$lesson = [\"title\" => \"Arrays\", \"minutes\" => 22];\necho $lesson[\"title\"];\n?>",
+        check: {
+          question: "How do you read the title in this associative array?",
+          choices: ['$lesson["title"]', "$lesson.title", "$lesson->title"],
+          answer: 0,
+          explanation: "Use the key inside square brackets to read an array value.",
+        },
+      },
+      {
+        id: "php-functions",
+        title: "Functions and return values",
+        time: "25 min",
+        content:
+          "Functions gather reusable logic. Pass values as parameters and return a result when another part of the program needs it.",
+        code: "<?php\nfunction doubleValue(int $value): int {\n    return $value * 2;\n}\n?>",
+        check: {
+          question: "Which keyword sends a function result back?",
+          choices: ["echo", "return", "global"],
+          answer: 1,
+          explanation: "return provides the function result to its caller.",
+        },
+      },
+      {
+        id: "php-templates",
+        title: "Rendering dynamic HTML",
+        time: "27 min",
+        content:
+          "PHP can place computed values into HTML. Escape output that may contain user-provided text before rendering it into a page.",
+        code: '<?php\n$title = "Learning paths";\necho "<h1>" . htmlspecialchars($title, ENT_QUOTES, "UTF-8") . "</h1>";\n?>',
+        check: {
+          question: "Why escape text before placing it in HTML?",
+          choices: [
+            "To safely render special characters",
+            "To change the PHP variable type",
+            "To load a stylesheet",
+          ],
+          answer: 0,
+          explanation: "HTML escaping prevents special characters from being interpreted as markup.",
+        },
+      },
+    ],
+  },
+  {
+    id: "go",
+    title: "Go Fundamentals",
+    domain: "General Programming",
+    level: "Beginner",
+    duration: "7 hours",
+    color: "#00add8",
+    description:
+      "Learn Go program structure, explicit values, functions, and the building blocks of structured data.",
+    lessons: [
+      {
+        id: "go-program",
+        title: "Packages and program entry",
+        time: "18 min",
+        content:
+          "Every Go source file belongs to a package. An executable program uses package main and starts in its main function.",
+        code: 'package main\n\nimport "fmt"\n\nfunc main() {\n    fmt.Println("Hello, Go!")\n}',
+        check: {
+          question: "Which package name is used by an executable Go program?",
+          choices: ["main", "start", "console"],
+          answer: 0,
+          explanation: "Executable Go programs use package main.",
+        },
+      },
+      {
+        id: "go-types",
+        title: "Variables and types",
+        time: "22 min",
+        content:
+          "Go uses explicit static types, with short declarations available inside functions. A value's type guides which operations are valid.",
+        code: 'course := "Go"\nlessons := 4\nready := true',
+        check: {
+          question: "Which operator is used for a short variable declaration?",
+          choices: [":=", "->", "=="],
+          answer: 0,
+          explanation: "Go uses := to declare and initialize a local variable.",
+        },
+      },
+      {
+        id: "go-functions",
+        title: "Functions and multiple results",
+        time: "25 min",
+        content:
+          "Functions make behavior reusable. Go functions can return more than one value, often pairing a result with an error.",
+        code: 'func divide(a, b float64) (float64, bool) {\n    if b == 0 {\n        return 0, false\n    }\n    return a / b, true\n}',
+        check: {
+          question: "Can a Go function return multiple values?",
+          choices: ["Yes", "No", "Only from main"],
+          answer: 0,
+          explanation: "A Go function can declare and return multiple results.",
+        },
+      },
+      {
+        id: "go-structs",
+        title: "Structs and methods",
+        time: "28 min",
+        content:
+          "Structs group related fields into a data type. Methods attach behavior to a type through a receiver.",
+        code: 'type Lesson struct {\n    Title string\n    Minutes int\n}\n\nfunc (l Lesson) Label() string {\n    return l.Title\n}',
+        check: {
+          question: "What does a struct group together?",
+          choices: ["Related fields", "Only package imports", "Loop conditions"],
+          answer: 0,
+          explanation: "A struct combines named fields into one composite value.",
+        },
+      },
+    ],
+  },
+  {
+    id: "ruby",
+    title: "Ruby Fundamentals",
+    domain: "General Programming",
+    level: "Beginner",
+    duration: "7 hours",
+    color: "#cc342d",
+    description:
+      "Get comfortable with Ruby values, collections, methods, and expressive blocks.",
+    lessons: [
+      {
+        id: "ruby-values",
+        title: "Values and variables",
+        time: "18 min",
+        content:
+          "Ruby lets you work directly with objects and keeps basic assignments concise. Use clear names to make a small script easy to read.",
+        code: 'course = "Ruby"\nlessons = 4\nready = true\nputs "Welcome to #{course}"',
+        check: {
+          question: "Which keyword displays a line of text in Ruby?",
+          choices: ["puts", "echo", "printline"],
+          answer: 0,
+          explanation: "puts writes a value followed by a newline.",
+        },
+      },
+      {
+        id: "ruby-collections",
+        title: "Arrays and hashes",
+        time: "22 min",
+        content:
+          "Arrays hold ordered values, while hashes map keys to values. Use the collection that fits how you want to find information.",
+        code: 'lessons = ["Values", "Methods"]\ncourse = { title: "Ruby", count: lessons.length }\nputs course[:title]',
+        check: {
+          question: "Which collection maps keys to values?",
+          choices: ["Array", "Hash", "Range"],
+          answer: 1,
+          explanation: "A Hash stores values associated with keys.",
+        },
+      },
+      {
+        id: "ruby-methods",
+        title: "Methods and arguments",
+        time: "25 min",
+        content:
+          "Methods name reusable behavior. Arguments let a caller provide the values a method needs to do its work.",
+        code: "def greet(name)\n  \"Hello, #{name}!\"\nend\n\nputs greet(\"Ada\")",
+        check: {
+          question: "Which keyword begins a Ruby method definition?",
+          choices: ["def", "function", "method"],
+          answer: 0,
+          explanation: "Ruby uses def to define a method.",
+        },
+      },
+      {
+        id: "ruby-blocks",
+        title: "Blocks and iteration",
+        time: "27 min",
+        content:
+          "Blocks pass a piece of behavior to a method. Enumerable methods such as each apply that behavior to collection items.",
+        code: 'lessons = ["Values", "Methods"]\nlessons.each do |lesson|\n  puts lesson\nend',
+        check: {
+          question: "What does each do for an array?",
+          choices: [
+            "Visits its elements",
+            "Sorts the source file",
+            "Changes every value into a class",
+          ],
+          answer: 0,
+          explanation: "each invokes its block for every element in the collection.",
+        },
+      },
+    ],
+  },
+  {
+    id: "swift",
+    title: "Swift Fundamentals",
+    domain: "Mobile Development",
+    level: "Beginner",
+    duration: "8 hours",
+    color: "#f05138",
+    description:
+      "Learn Swift values, optionals, structured data, and collections used across Apple platforms.",
+    lessons: [
+      {
+        id: "swift-values",
+        title: "Constants, variables, and types",
+        time: "20 min",
+        content:
+          "Swift uses let for values that do not change and var for values that do. Type inference keeps simple declarations concise.",
+        code: 'let course = "Swift"\nvar lessons = 4\nlessons += 1',
+        check: {
+          question: "Which keyword declares a value that cannot be reassigned?",
+          choices: ["var", "let", "func"],
+          answer: 1,
+          explanation: "Use let for a constant binding.",
+        },
+      },
+      {
+        id: "swift-optionals",
+        title: "Understanding optionals",
+        time: "24 min",
+        content:
+          "An optional represents either a value or no value. Safely unwrap it with conditional binding before using the contained value.",
+        code: 'let nickname: String? = "Ari"\nif let name = nickname {\n    print("Hello, \\(name)")\n}',
+        check: {
+          question: "What does the question mark mean in String??",
+          choices: [
+            "The value is optional",
+            "The value is a Boolean",
+            "The value is immutable",
+          ],
+          answer: 0,
+          explanation: "String? is an optional String that may contain no value.",
+        },
+      },
+      {
+        id: "swift-structs",
+        title: "Structs and properties",
+        time: "26 min",
+        content:
+          "Structs define custom value types. Properties describe their data, and an initializer can provide starting values.",
+        code: 'struct Lesson {\n    let title: String\n    let minutes: Int\n}\nlet first = Lesson(title: "Types", minutes: 20)',
+        check: {
+          question: "What do properties describe on a struct?",
+          choices: ["Its stored data", "Its import path", "Its compiler version"],
+          answer: 0,
+          explanation: "Properties store or compute information associated with a value.",
+        },
+      },
+      {
+        id: "swift-collections",
+        title: "Arrays and iteration",
+        time: "28 min",
+        content:
+          "Swift arrays store ordered values of one type. Iterate through them to work with each element in a readable way.",
+        code: 'let topics = ["Values", "Optionals"]\nfor topic in topics {\n    print(topic)\n}',
+        check: {
+          question: "What kind of order does an array preserve?",
+          choices: ["Insertion order", "Alphabetical order only", "No order"],
+          answer: 0,
+          explanation: "An array preserves the order of its elements.",
+        },
+      },
+    ],
+  },
+  {
+    id: "terminal",
+    title: "Terminal Fundamentals",
+    domain: "General Programming",
+    level: "Beginner",
+    duration: "2 hours",
+    color: "#263238",
+    description:
+      "Learn essential command-line navigation and file operations in a safe, interactive simulated terminal.",
+    lessons: [
+      {
+        id: "terminal-navigation",
+        title: "Your terminal and current location",
+        time: "25 min",
+        content:
+          "A terminal accepts commands as text. pwd prints your current directory, while ls lists the files and folders there. This practice terminal uses a virtual workspace and never accesses your device.",
+        code: "pwd\nls",
+        terminalExercises: [
+          {
+            id: "print-location",
+            prompt: "Print your current directory with pwd.",
+            command: "pwd",
+            expected: "/home/learner",
+            verify: "output",
+            success: "Correct. pwd shows the current directory.",
+          },
+          {
+            id: "list-workspace",
+            prompt: "List the contents of your workspace with ls.",
+            command: "ls",
+            expected: "projects/\nREADME.txt",
+            verify: "output",
+            success: "Correct. ls lists the workspace entries.",
+          },
+        ],
+        check: {
+          question: "Which command prints your current directory?",
+          choices: ["pwd", "ls", "cat"],
+          answer: 0,
+          explanation: "pwd prints the current working directory.",
+        },
+      },
+      {
+        id: "terminal-directories",
+        title: "Move between directories",
+        time: "30 min",
+        content:
+          "Use cd followed by a directory name to move into it. Use cd .. to move up one level. Confirm each location with pwd.",
+        code: "cd projects\npwd\ncd ..",
+        terminalExercises: [
+          {
+            id: "enter-projects",
+            prompt: "Move into the projects directory.",
+            command: "cd projects",
+            expected: "/home/learner/projects",
+            verify: "cwd",
+            success: "Correct. You are now in the projects directory.",
+          },
+          {
+            id: "move-up",
+            prompt: "Return to your home directory with cd ..",
+            command: "cd ..",
+            expected: "/home/learner",
+            verify: "cwd",
+            success: "Correct. cd .. moved up one directory.",
+          },
+        ],
+        check: {
+          question: "Which command moves up one directory?",
+          choices: ["cd ..", "pwd ..", "ls .."],
+          answer: 0,
+          explanation: "cd .. changes the current directory to its parent.",
+        },
+      },
+      {
+        id: "terminal-create-files",
+        title: "Create directories and files",
+        time: "30 min",
+        content:
+          "mkdir creates a directory, and touch creates an empty file. In this simulator, the parent directory must already exist.",
+        code: "mkdir practice\ntouch practice/notes.txt\nls practice",
+        terminalExercises: [
+          {
+            id: "make-practice-folder",
+            prompt: "Create a directory named practice.",
+            command: "mkdir practice",
+            expected: "/home/learner/practice",
+            verify: "directory",
+            success: "Correct. The practice directory now exists.",
+          },
+          {
+            id: "make-notes-file",
+            prompt: "Create practice/notes.txt with touch.",
+            command: "touch practice/notes.txt",
+            expected: "/home/learner/practice/notes.txt",
+            verify: "file",
+            success: "Correct. notes.txt now exists in practice.",
+          },
+        ],
+        check: {
+          question: "Which command creates a new directory?",
+          choices: ["touch", "mkdir", "cat"],
+          answer: 1,
+          explanation: "mkdir creates a directory in the virtual workspace.",
+        },
+      },
+      {
+        id: "terminal-read-remove",
+        title: "Read and remove files",
+        time: "35 min",
+        content:
+          "cat displays a file's contents. rm removes a file from the virtual workspace. This simulator only permits removing files, not directories.",
+        code: "cat README.txt\nrm projects/draft.txt\nls projects",
+        terminalExercises: [
+          {
+            id: "read-readme",
+            prompt: "Read README.txt with cat.",
+            command: "cat README.txt",
+            expected: "Welcome to your virtual workspace.",
+            verify: "output",
+            success: "Correct. cat displayed the file contents.",
+          },
+          {
+            id: "remove-draft",
+            prompt: "Remove projects/draft.txt with rm.",
+            command: "rm projects/draft.txt",
+            expected: "/home/learner/projects/draft.txt",
+            verify: "missing-file",
+            success: "Correct. The draft file was removed from the virtual workspace.",
+          },
+        ],
+        check: {
+          question: "Which command displays the contents of a file?",
+          choices: ["rm", "cd", "cat"],
+          answer: 2,
+          explanation: "cat prints a file's contents to the terminal.",
         },
       },
     ],
@@ -574,6 +1202,7 @@ export const PATH_DOMAINS = [
 
 export const pathIcon = (id) => {
   if (id === "html-css") return "</>";
+  if (id === "terminal") return ">_";
   if (id === "javascript") return "JS";
   if (id === "java") return "Jv";
   if (id === "csharp") return "CS";

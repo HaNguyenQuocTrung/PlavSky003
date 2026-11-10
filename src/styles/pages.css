@@ -374,6 +374,59 @@
   font-size: 13px;
   margin-bottom: 26px;
 }
+.auth-form .registration-note {
+  margin: -4px 0 14px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.auth-google {
+  margin-top: 16px;
+  text-align: center;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.auth-divider::before,
+.auth-divider::after {
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+  content: "";
+}
+.google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+}
+.google-button span {
+  color: #4285f4;
+  font-size: 17px;
+  font-weight: 800;
+}
+.google-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+.auth-google > small {
+  display: block;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 10px;
+}
 .form-foot {
   text-align: center;
   font-size: 12px;
