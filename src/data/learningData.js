@@ -29,7 +29,7 @@ export const paths = [
         title: "CSS selectors and the cascade",
         time: "22 min",
         content:
-          "CSS selectors target elements, while the cascade decides which rule wins. Keep selectors simple and styles easy to reason about.",
+          "CSS selectors target elements, while the cascade decides which rule wins. Keep selectors simple and styles easy to reason about",
         code: ".card {\n  border-radius: 16px;\n  padding: 1.5rem;\n}",
         check: {
           question: "What does a class selector begin with?",
