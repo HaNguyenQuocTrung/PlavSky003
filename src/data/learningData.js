@@ -29,7 +29,7 @@ export const paths = [
         title: "CSS selectors and the cascade",
         time: "22 min",
         content:
-          "CSS selectors target elements, while the cascade decides which rule wins. Keep selectors simple and styles easy to reason about",
+          "CSS selectors target elements, while the cascade decides which rule wins. Keep selectors simple and styles easy to reason about.",
         code: ".card {\n  border-radius: 16px;\n  padding: 1.5rem;\n}",
         check: {
           question: "What does a class selector begin with?",
@@ -290,35 +290,35 @@ export const paths = [
     ],
   },
   {
-    id: "cpp",
-    title: "C++ for Game Development",
+    id: "csharp",
+    title: "C# for Game Development",
     domain: "Game Development",
     level: "Beginner",
     duration: "8 hours",
     color: "#2f6fed",
     description:
-      "Build C++ foundations used in games: program structure, types, flow, and a simple update loop.",
+      "Build C# foundations used in games: program structure, types, flow, and a simple update loop.",
     lessons: [
       {
-        id: "cpp-start",
-        title: "A C++ program’s shape",
+        id: "csharp-start",
+        title: "Creating a player character",
         time: "18 min",
         content:
-          "C++ programs typically include headers, then run from main. iostream gives you a simple way to write text while you learn the language.",
-        code: '#include <iostream>\n\nint main() {\n  std::cout << "Ready, player one.\\n";\n  return 0;\n}',
+          "In game development, classes are used to represent objects such as players, enemies, and items. A class defines the properties and behaviors that an object can have.",
+        code: 'using System;\n\nclass Player \n{\n    public string Name = "Hero";\n    public int Health = 100;\n}\nclass Program \n{\n    static void Main() \n    {\n        Console.WriteLine("Ready, player one.");\n    }\n}',
         check: {
-          question: "Where does a typical C++ program start running?",
-          choices: ["iostream", "main()", "std::cout"],
+          question: "Where does a typical C# program start running?",
+          choices: ["Console.WriteLine", "Main()", "using System"],
           answer: 1,
-          explanation: "Execution begins at main().",
+          explanation: "Execution begins at Main().",
         },
       },
       {
-        id: "cpp-vars",
+        id: "csharp-vars",
         title: "Numbers that describe a world",
         time: "20 min",
         content:
-          "Games track values such as health, score, and position. C++ wants you to choose a type: int for counts, float or double for fractional positions.",
+          "Games track values such as health, score, and position. C# wants you to choose a type: int for counts, float or double for fractional positions.",
         code: "int health = 100;\nfloat speed = 4.5f;\nbool jumping = false;",
         check: {
           question: "Which type is a good fit for a whole-number score?",
@@ -328,15 +328,15 @@ export const paths = [
         },
       },
       {
-        id: "cpp-flow",
+        id: "csharp-flow",
         title: "Rules of play with if and loops",
         time: "24 min",
         content:
           "Gameplay is a set of rules. Conditions decide what happens; loops keep the action going until a goal is met or the player stops.",
-        code: 'if (health <= 0) {\n  std::cout << "Game over\\n";\n} else {\n  std::cout << "Keep going\\n";\n}',
+        code: 'if (health <= 0) {\n  Console.WriteLine("Game over");\n} else {\n  Console.WriteLine("Keep going");\n}',
         check: {
           question: "Which keyword starts an alternative branch?",
-          choices: ["else", "include", "return"],
+          choices: ["else", "using", "return"],
           answer: 0,
           explanation: "else runs when the if condition is false.",
         },
@@ -358,6 +358,157 @@ export const paths = [
           answer: 1,
           explanation:
             "A game loop repeatedly handles input, updates state, and renders.",
+        },
+      },
+    ],
+  },
+  {
+    id: "csharp-gameplay",
+    title: "C# Gameplay Basics",
+    domain: "Game Development",
+    level: "Beginner",
+    duration: "2 hours",
+    color: "#2f6fed",
+    description:
+      "Practice the C# classes, health, conditions, and methods used to build simple game mechanics.",
+    quizQuestionCount: 4,
+    lessons: [
+      {
+        id: "csharp-player-character",
+        title: "Creating a player character",
+        time: "18 min",
+        content:
+          "In game development, classes are used to represent objects such as players, enemies, and items. A class defines the properties and behaviors that an object can have.",
+        code: 'using System;\n\nclass Player\n{\n    public string Name = "Hero";\n    public int Health = 100;\n}\n\nclass Program\n{\n    static void Main()\n    {\n        Player player = new Player();\n\n        Console.WriteLine(player.Name);\n        Console.WriteLine(player.Health);\n    }\n}',
+        check: {
+          question: "What does new Player() do in this program?",
+          choices: [
+            "Creates a new Player object",
+            "Deletes the Player class",
+            "Changes the player's health to zero",
+          ],
+          answer: 0,
+          explanation:
+            "The new keyword creates a new instance (object) of the Player class. The object contains the properties defined in the class, including Name and Health.",
+        },
+      },
+      {
+        id: "csharp-player-health",
+        title: "Updating player health",
+        time: "18 min",
+        content:
+          "In games, players can take damage when attacked by enemies. C# allows you to update a character's health using arithmetic operators.",
+        code: 'using System;\n\nclass Program\n{\n    static void Main()\n    {\n        int playerHealth = 100;\n\n        playerHealth -= 25;\n\n        Console.WriteLine($"Player HP: {playerHealth}");\n    }\n}',
+        check: {
+          question: "What is the player's health after taking damage?",
+          choices: ["100", "75", "125"],
+          answer: 1,
+          explanation:
+            "The -= operator subtracts a value from the current variable. The player's health starts at 100, and taking 25 damage reduces it to 75.",
+        },
+      },
+      {
+        id: "csharp-game-over",
+        title: "Detecting game over",
+        time: "18 min",
+        content:
+          "Games often use conditional statements to check whether a player has lost all their health. An if-else statement allows the game to respond to different situations.",
+        code: 'using System;\n\nclass Program\n{\n    static void Main()\n    {\n        int playerHealth = 0;\n\n        if (playerHealth <= 0)\n        {\n            Console.WriteLine("Game Over");\n        }\n        else\n        {\n            Console.WriteLine("Game Running");\n        }\n    }\n}',
+        check: {
+          question: "What will the program display?",
+          choices: ["Game Running", "Player Alive", "Game Over"],
+          answer: 2,
+          explanation:
+            "The condition playerHealth <= 0 checks whether the player's health is zero or lower. Since the initial health is 0, the condition is true, so the program displays \"Game Over\".",
+        },
+      },
+      {
+        id: "csharp-player-movement",
+        title: "Moving a player with methods",
+        time: "18 min",
+        content:
+          "Methods allow developers to organize reusable actions in a game. For example, a MoveRight() method can update the player's horizontal position.",
+        code: 'using System;\n\nclass Player\n{\n    public int PositionX = 5;\n\n    public void MoveRight()\n    {\n        PositionX += 1;\n    }\n}\n\nclass Program\n{\n    static void Main()\n    {\n        Player player = new Player();\n\n        player.MoveRight();\n\n        Console.WriteLine(player.PositionX);\n    }\n}',
+        check: {
+          question:
+            "What is the player's final X position after calling MoveRight()?",
+          choices: ["4", "5", "6"],
+          answer: 2,
+          explanation:
+            "The MoveRight() method increases PositionX by one. The initial position is 5, so after calling the method, the player's new X position becomes 6.",
+        },
+      },
+    ],
+  },
+  {
+    id: "cpp",
+    title: "C++ for Game Development",
+    domain: "Game Development",
+    level: "Beginner",
+    duration: "8 hours",
+    color: "#2f6fed",
+    description:
+      "Build C++ foundations used in games: program structure, types, flow, and a simple update loop.",
+    lessons: [
+      {
+        id: "cpp-start",
+        title: "Player health and variables",
+        time: "18 min",
+        content:
+          "Variables let you store information about a game character. In this example, playerHealth stores the player's current health points.",
+        code: '#include <iostream>;\n\nint main() {\n  int playerHealth = 100;\n\n  std::cout << "Player HP: " << playerHealth <<;\n  return 0;\n}',
+        check: {
+          question: "What does playerHealth store?",
+          choices: ["The player's health points", "The player's movement speed", "The player's level"],
+          answer: 0,
+          explanation: "playerHealth is an integer variable initialized with the value 100. It represents the amount of health the player currently has in the game.",
+        },
+      },
+      {
+        id: "cpp-vars",
+        title: "Increasing the player score",
+        time: "20 min",
+        content:
+          "In games, players often earn points by completing tasks or defeating enemies. The += operator makes it easy to increase a score.",
+        code: "#include <iostream>\n\nint main() {\n  int score = 0;\n\n  score += 10;\n\n  std::cout << \"Score: \" << score <<;\n  return 0;\n}",
+        check: {
+          question: "What is the player's final score?",
+          choices: ["0", "10", "100"],
+          answer: 1,
+          explanation: "The += operator adds the specified value to the variable.",
+        },
+      },
+      {
+        id: "cpp-flow",
+        title: "Checking the game state",
+        time: "24 min",
+        content:
+          "Games need to track whether they are running or finished. A Boolean variable stores either true or false to represent these states.",
+        code: '#include <iostream>\n\nint main() {\n  bool isGameOver = false;\n\n  if (isGameOver) {\n      std::cout << "Game over" <<;\n  } else {\n      std::cout << "Game Running" <<;\n  }\n\n  return 0;\n}',
+        check: {
+          question: "What will the program display?",
+          choices: ["Game over", "Game Running", "Nothing"],
+          answer: 1,
+          explanation: "isGameOver is initialized as false. Therefore, the if condition is not satisfied, and the program executes the else block, displaying \"Game Running\"",
+        },
+      },
+      {
+        id: "cpp-game-loop",
+        title: "Moving a game character",
+        time: "28 min",
+        content:
+          "A game character's position can be represented using variables. Increasing the X coordinate by one simulates moving the character one unit to the right.",
+        code: "#include <iostream>\n\nint main() {\n  int playerX = 5;\n\n  playerX += 1;\n\n  std::cout << \"Player Position: \" << playerX;\n  return 0;\n}",
+        check: {
+          question: "What happens to playerX after executing playerX += 1?",
+          choices: [
+            "It decreases by 1",
+            "It increases by 1",
+            "It remains unchanged",
+          ],
+          answer: 1,
+          explanation:
+            "The += 1 operation increases the current value of playerX by one. Since the initial position is 5, the new position becomes 6.",
         },
       },
     ],
@@ -407,11 +558,11 @@ export const practiceQuestions = [
   },
   {
     id: "p6",
-    topic: "C++",
-    question: "Which header is commonly included for console output in C++?",
-    choices: ["<stdio.h>", "<iostream>", "<console>"],
+    topic: "C#",
+    question: "Which namespace is commonly included for console output in C#?",
+    choices: ["System.IO", "System.Console", "System.Text"],
     answer: 1,
-    explanation: "iostream provides std::cout for writing to the console.",
+    explanation: "System.Console provides Console.WriteLine for writing to the console.",
   },
 ];
 
@@ -425,6 +576,7 @@ export const pathIcon = (id) => {
   if (id === "html-css") return "</>";
   if (id === "javascript") return "JS";
   if (id === "java") return "Jv";
+  if (id === "csharp") return "CS";
   if (id === "cpp") return "C+";
   if (id === "python") return "Py";
   return (id || "?").slice(0, 2);
@@ -435,13 +587,15 @@ export const quizzes = paths.map((path, index) => ({
   pathId: path.id,
   title: `${path.title} Checkpoint`,
   difficulty: "Beginner",
-  questions: path.lessons.slice(0, 3).map((lesson, i) => ({
-    id: `q${index}${i}`,
-    question: lesson.check.question,
-    choices: lesson.check.choices,
-    answer: lesson.check.answer,
-    explanation: lesson.check.explanation,
-  })),
+  questions: path.lessons
+    .slice(0, path.quizQuestionCount ?? 3)
+    .map((lesson, i) => ({
+      id: `q${index}${i}`,
+      question: lesson.check.question,
+      choices: lesson.check.choices,
+      answer: lesson.check.answer,
+      explanation: lesson.check.explanation,
+    })),
 }));
 export const findPath = (id) => paths.find((p) => p.id === id);
 export const findLesson = (pathId, lessonId) =>

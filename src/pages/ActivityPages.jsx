@@ -417,6 +417,46 @@ export function Progress() {
 }
 export function History() {
   const { state } = useDemo();
+  const [nameFilter, setNameFilter] = useState("");
+  const [topicFilter, setTopicFilter] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
+
+  const topics = [...new Set(practiceQuestions.map((question) => question.topic))];
+
+  const filteredHistory = state.history.filter((item) => {
+    const nameMatch =
+      !nameFilter ||
+      item.label.toLowerCase().includes(nameFilter.toLowerCase());
+    const detailText = (item.detail || "").toLowerCase();
+    const relatedPath = paths.find((path) =>
+      path.lessons.some(
+        (lesson) => lesson.title.toLowerCase() === detailText,
+      ),
+    );
+    const topicText = [
+      item.topic,
+      relatedPath?.title,
+      item.detail,
+      item.label,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    const topicMatch =
+      !topicFilter || topicText.includes(topicFilter.toLowerCase());
+    const dateMatch =
+      !dateFilter ||
+      String(item.date || "").slice(0, 10) === dateFilter;
+
+    return nameMatch && topicMatch && dateMatch;
+  });
+
+  const clearFilters = () => {
+    setNameFilter("");
+    setTopicFilter("");
+    setDateFilter("");
+  };
+
   return (
     <>
       <div className="page-title">
@@ -426,19 +466,60 @@ export function History() {
           <p>A chronological record of your work in this demo workspace.</p>
         </div>
       </div>
+
       {state.history.length ? (
-        <Card className="history-list">
-          {state.history.map((a) => (
-            <div key={a.id}>
-              <span>✓</span>
-              <div>
-                <b>{a.label}</b>
-                <p>{a.detail || "PlavSky demo activity"}</p>
-              </div>
-              <time>{new Date(a.date).toLocaleString()}</time>
-            </div>
-          ))}
-        </Card>
+        <>
+          <div className="history-filters">
+            <input
+              type="text"
+              value={nameFilter}
+              onChange={(e) => setNameFilter(e.target.value)}
+              placeholder="Search by name"
+            />
+            <input
+              type="date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              aria-label="Search by date"
+            />
+            <select
+              value={topicFilter}
+              onChange={(e) => setTopicFilter(e.target.value)}
+              aria-label="Search by topic"
+            >
+              <option value="">All topics</option>
+              {topics.map((topic) => (
+                <option key={topic} value={topic}>
+                  {topic}
+                </option>
+              ))}
+            </select>
+            {(nameFilter || topicFilter || dateFilter) && (
+              <button type="button" className="clear-filters" onClick={clearFilters}>
+                Clear
+              </button>
+            )}
+          </div>
+
+          {filteredHistory.length ? (
+            <Card className="history-list">
+              {filteredHistory.map((a) => (
+                <div key={a.id}>
+                  <span>✓</span>
+                  <div>
+                    <b>{a.label}</b>
+                    <p>{a.detail || "PlavSky demo activity"}</p>
+                  </div>
+                  <time>{new Date(a.date).toLocaleString()}</time>
+                </div>
+              ))}
+            </Card>
+          ) : (
+            <Empty title="No matching history">
+              Try another name, date, or topic filter.
+            </Empty>
+          )}
+        </>
       ) : (
         <Empty title="No activity yet">
           Your lessons and quiz results will appear here as you learn.

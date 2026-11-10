@@ -92,6 +92,7 @@ export function DemoProvider({ children }) {
             id: Date.now(),
             label: "Quiz completed",
             detail: `Scored ${score}/${total}`,
+            topic: paths.find((path) => `${path.id}-quiz` === quizId)?.title,
             date: new Date().toISOString(),
           },
           ...s.history,
