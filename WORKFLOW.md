@@ -2,9 +2,69 @@
 
 ## Purpose and scope
 
-This workflow is the required delivery standard for every development task. It applies to UI, frontend, content, and shared application changes. Read it together with `DESIGN_SYSTEM.md` before editing. Coding curriculum content must stay strictly within programming, software development, and computer science; do not introduce unrelated school subjects or off-topic lessons.
+This workflow is the required delivery standard for every development task. It applies to UI, frontend, content, and shared application changes. `CONSTITUTION.md` is binding. Read it together with `DESIGN_SYSTEM.md` before starting a feature. Coding curriculum content must stay strictly within programming, software development, and computer science; do not introduce unrelated school subjects or off-topic lessons.
 
-## Mandatory 5-Stage Delivery Pipeline
+## Mandatory Spec-Driven Development & Convergence Pipeline
+
+Every feature, bug fix, refactor, design change, and documentation change that changes product behavior or engineering architecture must follow this exact sequence:
+
+```text
+CONSTITUTION.md
+  -> SPEC.md
+  -> [APPROVAL.md: SPEC APPROVED]
+  -> PLAN.md
+  -> [APPROVAL.md: PLAN APPROVED]
+  -> TASKS.md + CHECKLIST.md
+  -> CODE
+  -> ANALYST & CONVERGENCE LOOP (repeat until CONVERGED)
+  -> GIT COMMIT / PR
+```
+
+The canonical reusable artifacts are in `specs/TEMPLATE_*.md`. Each feature gets its own folder containing `SPEC.md`, `PLAN.md`, `APPROVAL.md`, `TASKS.md`, `CHECKLIST.md`, and its convergence report(s).
+
+### Gate 1 — Specification
+
+- Read `CONSTITUTION.md`, `WORKFLOW.md`, and relevant product/design documentation.
+- Create `SPEC.md` describing only what users need and why: target roles, user stories, scope, business rules, and measurable acceptance criteria.
+- `SPEC.md` must not mention technology stacks, programming languages, frameworks, libraries, databases, APIs, file paths, or code-level implementation choices.
+- Stop and request human review. Do not create an executable technical plan or write feature code while `SPEC_STATUS` is `PENDING` or `REJECTED`.
+- Only a human reviewer may set `SPEC_STATUS: APPROVED` in the feature's `APPROVAL.md`. The record must include reviewer, timestamp with timezone, reviewed revision, and notes.
+
+### Gate 2 — Technical plan
+
+- After and only after `SPEC_STATUS: APPROVED`, create `PLAN.md` covering architecture, component/route impact, domain boundaries, data schemas and migrations, authorization, UI/UX constraints from `DESIGN_SYSTEM.md`, performance/security, risks, and automated test cases.
+- Stop and request human review. Do not create executable `TASKS.md` entries or write feature code while `PLAN_STATUS` is `PENDING` or `REJECTED`.
+- Only a human reviewer may set `PLAN_STATUS: APPROVED` in `APPROVAL.md`, with reviewer, timestamp with timezone, reviewed revision, and notes.
+- Material scope changes require renewed specification approval. Material architecture, schema, route, security, or test-strategy changes require renewed plan approval.
+
+### Gate 3 — Tasks and quality checklist
+
+- After both approvals, prepare ordered, atomic tasks with exact file paths, dependencies, acceptance-criterion IDs, verification commands, and evidence fields.
+- Prepare `CHECKLIST.md`, including Constitution compliance, Hook ordering, schema/runtime validation, role/security boundaries, build and automated test evidence, visual/contrast review, bundle measurement, and a complete Spec-to-Code trace matrix.
+- Missing Vitest or Playwright infrastructure is a release-blocking task. Never silently waive a required automated gate.
+
+### Gate 4 — Implementation
+
+- Execute approved tasks in order. Do not expand scope or silently change architecture.
+- Preserve unrelated working-tree changes and follow all repository and role-agent instructions.
+- Record task evidence as work completes. An agent cannot change human approval states.
+
+### Gate 5 — Analyst and Convergence Auditor loop
+
+- The Test Results Analyzer acts as the **Convergence Auditor**. Compare every requirement-bearing line, user story, business rule, and acceptance criterion in `SPEC.md` against the implemented behavior, exact code locations, and automated/manual evidence.
+- Create a `CONVERGENCE_REPORT.md` for each audit iteration. Include a line-by-line Spec-to-Code trace matrix and required-gate evidence.
+- For every gap, failed test, incomplete behavior, or missing evidence, append a uniquely numbered `T-GAP-01`, `T-GAP-02`, ... task to the append-only **Convergence Gap Tasks** section in `TASKS.md`.
+- Set `STATUS: NOT CONVERGED`, return to implementation, resolve the gap tasks, rerun affected checks, and repeat the complete audit. Never delete or rewrite earlier gap tasks or claim convergence from a partial audit.
+- Set `STATUS: CONVERGED` only when every in-scope requirement is implemented and verified, every required build/Vitest/Playwright gate passes on the candidate, all tasks are resolved, and the trace matrix contains no gaps. Otherwise the status remains `NOT CONVERGED`.
+- A converged report makes the change ready for the repository's human review and commit/merge policy; it does not authorize deployment or publishing.
+
+### Gate 6 — Git commit / PR
+
+- Commit or open a PR only after `STATUS: CONVERGED` and all required checks pass. Stage only the feature's approved files; preserve unrelated work. Follow the atomic Git checkpoint below.
+
+**No agent may skip, reorder, self-approve, or mark a gate complete without its required human decision or verification evidence.**
+
+## Implementation Delivery Checks (performed only after both approvals)
 
 ### 1. Scope & Context Inspection
 
@@ -58,7 +118,7 @@ Use this checklist on affected routes and shared components:
 
 Record which routes and viewports were actually inspected. If browser inspection was unavailable, state that the visual gate remains pending instead of claiming it passed.
 
-### 5. Atomic Git Checkpoint
+### 5. Atomic Git Checkpoint (after convergence)
 
 - Review `git status` and `git diff` before staging. Stage only files belonging to the completed task.
 - Keep each commit focused on one coherent change; do not include unrelated user work.

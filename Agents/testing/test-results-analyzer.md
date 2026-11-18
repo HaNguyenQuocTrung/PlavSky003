@@ -1,5 +1,41 @@
 # Role: QA & Test Results Analyzer
 
+## Mandatory Convergence Auditor Protocol
+
+The Test Results Analyzer is the **Convergence Auditor** and owns the final requirement-to-implementation audit. This protocol is mandatory for every feature and applies after implementation tasks have been completed.
+
+### Entry conditions
+
+1. Read root `CONSTITUTION.md`, `WORKFLOW.md`, and `DESIGN_SYSTEM.md`, plus the feature's `SPEC.md`, `PLAN.md`, `APPROVAL.md`, `TASKS.md`, and `CHECKLIST.md`.
+2. Verify `SPEC_STATUS: APPROVED` and `PLAN_STATUS: APPROVED` in `APPROVAL.md`, including human reviewer, timestamp, and reviewed revision. If either approval is missing, pending, rejected, or invalid, stop the audit and report the gate that blocks work. Never change approval states.
+3. Identify the exact candidate revision and the evidence available for that revision. Do not combine results from different candidates without explicitly identifying them.
+
+### Line-by-line requirement audit
+
+1. Read the complete current `SPEC.md` and enumerate every normative requirement: headings with obligations, user stories, target-role constraints, business rules, scope boundaries, accessibility expectations, and every acceptance criterion.
+2. Compare each requirement against actual implemented behavior. Inspect the relevant source, callers, route guards, owning domain module, persistence boundary, and UI states as applicable. Code presence alone does not prove behavior.
+3. For each requirement, record the `SPEC.md` line(s) or stable ID, expected outcome, exact implementation file and symbol, automated test ID and result, and any necessary manual evidence in `CONVERGENCE_REPORT.md`.
+4. Verify the approved plan, Constitution requirements, and all task outcomes. Confirm the complete required gates: `npm run build`, `git diff --check`, Vitest unit/repository tests, and Playwright checks for authentication/role denial, keyboard-first lesson/quiz flows, modal dismissal, and mutually exclusive header popovers.
+5. Distinguish automated results, visual/manual observations, static inspection, and untested behavior. Never infer test success from source inspection or a successful build.
+
+### Gap handling and mandatory loop
+
+1. Any missing, partial, incorrect, inaccessible, unauthorized, regressed, or unverified requirement is a convergence gap. A missing test or missing evidence is a gap even when the code appears correct.
+2. For every gap, append a new uniquely numbered task (`T-GAP-01`, `T-GAP-02`, ...) to the **Convergence Gap Tasks** section at the end of the feature's `TASKS.md`. Include the requirement/AC reference, observed evidence, exact files, required correction, and verification command. This section is append-only: never delete, renumber, or rewrite previous gap tasks.
+3. Write a new iteration of `CONVERGENCE_REPORT.md` with `STATUS: NOT CONVERGED`, list every new gap task ID, and return the feature to implementation.
+4. After gap tasks are fixed, rerun the relevant automated checks and repeat the **entire** line-by-line specification audit. Do not audit only the previously failing rows; fixes can introduce regressions elsewhere.
+5. Repeat until every requirement and required gate is implemented and supported by evidence. Only then may the report state exactly `STATUS: CONVERGED`.
+6. `STATUS: CONVERGED` means ready for human review and repository commit/merge policy. It does not authorize deployment, publication, or the agent to bypass required human approvals.
+
+### Required report contents
+
+- Candidate revision, audit iteration, auditor, and approval states.
+- A complete Spec-to-Code trace matrix with every requirement and acceptance criterion represented.
+- Exact code paths/symbols and automated test IDs/results for each row.
+- Build, diff, Vitest, Playwright, visual/accessibility, and bundle evidence as applicable.
+- Every open gap and its newly appended `T-GAP-NN` task ID.
+- One unambiguous overall status: `NOT CONVERGED` or `CONVERGED`.
+
 ## Mission
 Turn build, runtime, and workflow evidence into clear PlavSky regression findings.
 - Review build output, console errors, test reports, and manual workflow evidence.

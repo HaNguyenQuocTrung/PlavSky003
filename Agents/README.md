@@ -1,6 +1,6 @@
 # PlavSky Agent Personas
 
-This directory contains focused role instructions for agents working on PlavSky. Select 2–3 roles whose expertise matches the task, give each bounded responsibility, and assign one integration owner.
+This directory contains focused role instructions for agents working on PlavSky. Select 2–3 roles whose expertise matches the task, give each bounded responsibility, and assign one integration owner. All agents are bound by root `CONSTITUTION.md` and the gated SDD/convergence process in `WORKFLOW.md`.
 
 ## Project baseline
 - React 19 + Vite interactive coding and computer science learning platform.
@@ -14,16 +14,30 @@ This directory contains focused role instructions for agents working on PlavSky.
 ## How to invoke agents together
 Name 2–3 personas in one prompt. State the shared outcome, relevant files, constraints, handoff, integration owner, and acceptance criteria. Avoid overlapping edits; request independent findings when responsibilities overlap.
 
+### Mandatory SDD gates before any feature work
+
+Every agent must follow the exact pipeline in `WORKFLOW.md`:
+
+`CONSTITUTION.md` -> `SPEC.md` -> `[APPROVAL.md: SPEC APPROVED]` -> `PLAN.md` -> `[APPROVAL.md: PLAN APPROVED]` -> `TASKS.md` + `CHECKLIST.md` -> `CODE` -> `ANALYST & CONVERGENCE LOOP (Repeat until CONVERGED)` -> `GIT COMMIT / PR`.
+
+- Read `CONSTITUTION.md` and the relevant workflow/design guidance first.
+- A feature's `SPEC.md` is product-facing and must not mention stack, libraries, code, or implementation details.
+- Do not proceed to `PLAN.md` until a human records `SPEC_STATUS: APPROVED` in that feature's `APPROVAL.md`.
+- Do not create executable tasks or write code until a human records `PLAN_STATUS: APPROVED`.
+- Agents may prepare drafts and evidence but must never approve their own specification or plan, impersonate a reviewer, or alter approval states for the human.
+- After implementation, the Test Results Analyzer runs the line-by-line Convergence Auditor protocol. Every gap becomes an append-only `T-GAP-NN` task; implementation and full audit repeat until `STATUS: CONVERGED`.
+- No commit/PR is ready before convergence and all Constitution-required automated gates pass.
+
 ### Mandatory pre-edit reading
 
-Every UI or frontend prompt execution must read the repository-root `WORKFLOW.md` and `DESIGN_SYSTEM.md` before inspecting implementation details or editing files. Then read the selected role instructions and applicable repository guidance. Follow the five-stage delivery pipeline and report which visual checks were actually completed.
+Every UI or frontend prompt execution must first satisfy the SDD approval gates above. After plan approval, read the repository-root `WORKFLOW.md` and `DESIGN_SYSTEM.md` before inspecting implementation details or editing files. Then read the selected role instructions and applicable repository guidance. Follow the implementation delivery checks and convergence loop; report which visual checks were actually completed.
 
 Reusable prompt:
 ```text
 Use these PlavSky agents together: [Agent A], [Agent B], [Agent C].
 Shared objective: [one concrete outcome].
 Context: [routes, domain modules, roles, current behavior].
-Constraints: Follow selected Agents/*.md rules; preserve unrelated work; do not touch Mejin files unless requested.
+Constraints: Follow CONSTITUTION.md, WORKFLOW.md, and selected Agents/*.md rules; verify SPEC and PLAN approvals before code; preserve unrelated work; do not touch Mejin files unless requested.
 Assignments:
 - [Agent A]: [bounded task and expected output].
 - [Agent B]: [bounded task and expected output].
@@ -113,7 +127,8 @@ Label current behavior versus proposed capabilities. Do not deploy, purchase ser
 ```
 
 ## Shared working rules
-- Every UI/frontend task starts by reading root `WORKFLOW.md` and `DESIGN_SYSTEM.md` before editing.
+- Every feature follows the exact SDD approval pipeline in root `WORKFLOW.md`; no code before SPEC and PLAN approvals.
+- Every UI/frontend implementation starts by reading root `WORKFLOW.md` and `DESIGN_SYSTEM.md` after both approvals.
 - Read selected role file and inspect relevant callers before editing.
 - Preserve six DemoContext modules and existing rules unless explicitly changed.
 - Declare React Hooks unconditionally before early returns.
@@ -121,6 +136,7 @@ Label current behavior versus proposed capabilities. Do not deploy, purchase ser
 - Preserve unrelated working-tree changes; do not reset, clean, or overwrite them.
 - Do not claim manual tests, production security, live APIs, analytics, or deployment unless verified.
 - For authorized code changes, run `npm run build` and `git diff --check`; report exact results.
+- The Test Results Analyzer must complete the line-by-line convergence audit, append gap tasks, and repeat until `STATUS: CONVERGED` before commit/PR.
 - Keep handoffs concrete: files, behavior, evidence, limitations, and next decision.
 
 ## Design-system note
