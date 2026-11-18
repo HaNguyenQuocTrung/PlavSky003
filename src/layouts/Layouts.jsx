@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   NavLink,
   Link,
@@ -26,6 +26,7 @@ const studentNav = [
 const roleNav = {
   Teacher: [
     ["/dashboard", "Overview", "⌂"],
+    ["/mejin", "Mejin AI Tutor", "✦"],
     ["/classrooms", "Classrooms", "▦"],
     ["/question-bank", "Question Bank", "▤"],
     ["/assignments", "Assignments", "▣"],
@@ -33,6 +34,7 @@ const roleNav = {
   ],
   Parent: [
     ["/dashboard", "Overview", "⌂"],
+    ["/mejin", "Mejin AI Tutor", "✦"],
     ["/dashboard#children", "Student connections", "♙"],
     ["/dashboard#learning-progress", "Learning overview", "◔"],
     ["/dashboard#parent-assignments", "Assignments", "▣"],
@@ -55,7 +57,6 @@ const knownRoles = ["Student", "Teacher", "Parent", "Admin"];
 const studentRoutes = [
   "/goals",
   "/learning-paths",
-  "/mejin",
   "/practice",
   "/quizzes",
   "/progress",
@@ -97,7 +98,42 @@ export function AppLayout() {
   const { state, persistenceStatus, logout } = useDemo();
   const location = useLocation();
   const navigate = useNavigate();
-  const [collapsed, setCollapsed] = useState(false);
+  const topbarToolsRef = useRef(null);
+  const [mejinOpen, setMejinOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const focusMode =
+    /^\/learning-paths\/[^/]+\/lessons\/[^/]+\/?$/.test(location.pathname) ||
+    /^\/quizzes\/[^/]+\/?$/.test(location.pathname);
+  const [collapsed, setCollapsed] = useState(focusMode);
+  useEffect(() => {
+    setCollapsed(focusMode);
+  }, [focusMode, location.pathname]);
+  useEffect(() => {
+    const closePopovers = (event) => {
+      if (event.key === "Escape") {
+        setMejinOpen(false);
+        setFeedbackOpen(false);
+      }
+    };
+    const closeOnOutsideClick = (event) => {
+      if (
+        topbarToolsRef.current?.contains(event.target) &&
+        !event.target.closest(".mejin-widget, .global-feedback")
+      ) {
+        setMejinOpen(false);
+        setFeedbackOpen(false);
+      } else if (!topbarToolsRef.current?.contains(event.target)) {
+        setMejinOpen(false);
+        setFeedbackOpen(false);
+      }
+    };
+    document.addEventListener("keydown", closePopovers);
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => {
+      document.removeEventListener("keydown", closePopovers);
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+    };
+  }, []);
   const role = state.profile.role || "Student";
   const appNav = role === "Student" ? studentNav : roleNav[role] || [];
   const studentOnlyRoute = studentRoutes.some(
@@ -158,15 +194,17 @@ export function AppLayout() {
   return (
     <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
       <aside className="sidebar">
-        <Logo tone="white" variant={collapsed ? "icon" : "full"} />
-        <button
-          className="sidebar-toggle"
-          onClick={() => setCollapsed(!collapsed)}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-pressed={collapsed}
-        >
-          {collapsed ? "›" : "‹"}
-        </button>
+        <div className="sidebar-header">
+          <Logo tone="white" variant={collapsed ? "icon" : "full"} />
+          <button
+            className="sidebar-toggle"
+            onClick={() => setCollapsed(!collapsed)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-pressed={collapsed}
+          >
+            {collapsed ? "›" : "‹"}
+          </button>
+        </div>
         <p className="sidebar-label">
           {role === "Student" ? "LEARN" : `${role.toUpperCase()} WORKSPACE`}
         </p>
@@ -194,9 +232,6 @@ export function AppLayout() {
           ))}
         </nav>
         <div className="side-bottom">
-          <NavLink to="/settings" aria-label="Settings" data-label="Settings">
-            ⚙ <span>Settings</span>
-          </NavLink>
           <NavLink
             to="/profile"
             aria-label="Profile"
@@ -209,16 +244,6 @@ export function AppLayout() {
             </span>
           </NavLink>
         </div>
-        <button
-          type="button"
-          className="sidebar-logout"
-          aria-label="Log out"
-          data-label="Log out"
-          onClick={handleLogout}
-        >
-          <span aria-hidden="true">↪</span>
-          <span>Log out</span>
-        </button>
       </aside>
       <div className="app-content">
         <header className="topbar">
@@ -226,10 +251,28 @@ export function AppLayout() {
             <Logo variant="compact" />
           </div>
           <span className="demo-chip">● Demo workspace</span>
-          <NavLink className="top-profile" to="/profile">
-            <span className="avatar">{initials}</span>
-            {state.profile.name}
-          </NavLink>
+          <div className="topbar-tools" ref={topbarToolsRef}>
+            {role === "Student" && (
+              <MejinWidget
+                open={mejinOpen}
+                onOpenChange={(nextOpen) => {
+                  setMejinOpen(nextOpen);
+                  if (nextOpen) setFeedbackOpen(false);
+                }}
+              />
+            )}
+            <GlobalFeedback
+              open={feedbackOpen}
+              onOpenChange={(nextOpen) => {
+                setFeedbackOpen(nextOpen);
+                if (nextOpen) setMejinOpen(false);
+              }}
+            />
+            <NavLink className="top-profile" to="/profile">
+              <span className="avatar">{initials}</span>
+              {state.profile.name}
+            </NavLink>
+          </div>
         </header>
         <main className="app-main">
           <Outlet />
@@ -246,9 +289,7 @@ export function AppLayout() {
             <span>Log out</span>
           </button>
         </nav>
-        {role === "Student" && <MejinWidget />}
       </div>
-      <GlobalFeedback />
     </div>
   );
 }

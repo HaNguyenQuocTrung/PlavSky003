@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Button, Card, ProgressBar, Badge, Empty } from "../components/UI";
+import { Button, Card, Badge, Empty } from "../components/UI";
 import { StudentIdDisplay } from "../components/StudentIdDisplay";
 import {
   practiceQuestions,
@@ -48,30 +48,42 @@ export function Practice() {
     }
   }, [done]);
   const q = practiceQuestions[index];
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   const submittedRef = useRef(submitted);
   submittedRef.current = submitted;
   const doneRef = useRef(done);
   doneRef.current = done;
-  const questionRef = useRef(q);
-  questionRef.current = q;
-  useEffect(() => {
-    const handler = (e) => {
-      if (submittedRef.current || doneRef.current) return;
-      const choiceCount = questionRef.current?.choices?.length || 0;
-      const idx = choiceIndexFromKey(e, choiceCount);
-      if (idx >= 0) setSelected(idx);
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, []);
   const next = () => {
-    if (index >= practiceQuestions.length - 1) setDone(true);
+    if (indexRef.current >= practiceQuestions.length - 1) setDone(true);
     else {
-      setIndex(index + 1);
+      setIndex(indexRef.current + 1);
       setSelected(null);
       setSubmitted(false);
     }
   };
+  const questionRef = useRef(q);
+  questionRef.current = q;
+  useEffect(() => {
+    const handler = (e) => {
+      if (doneRef.current) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Enter" && !isTypingTarget()) {
+        e.preventDefault();
+        if (submittedRef.current) next();
+        else if (selectedRef.current !== null) setSubmitted(true);
+        return;
+      }
+      if (submittedRef.current) return;
+      const choiceCount = questionRef.current?.choices?.length || 0;
+      const idx = choiceIndexFromKey(e, choiceCount);
+      if (idx >= 0) { e.preventDefault(); setSelected(idx); return; }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [next]);
   if (done)
     return (
       <div className="completion">
@@ -115,56 +127,10 @@ export function Practice() {
           </p>
         </div>
       </div>
-      <Card className="question-card">
-        <div className="question-top">
-          <Badge>{q.topic}</Badge>
-          <span>
-            Question {index + 1} of {practiceQuestions.length}
-          </span>
-        </div>
-        <ProgressBar
-          value={Math.round((index / practiceQuestions.length) * 100)}
-        />
-        <h2>{q.question}</h2>
-        <div className="choices">
-          {q.choices.map((choice, i) => (
-            <button
-              key={choice}
-              onClick={() => !submitted && setSelected(i)}
-              className={`${selected === i ? "selected" : ""} ${submitted ? (i === q.answer ? "correct" : selected === i ? "wrong" : "") : ""}`}
-            >
-              <b>{String.fromCharCode(65 + i)}</b>
-              {choice}
-            </button>
-          ))}
-        </div>
-        {submitted ? (
-          <div
-            className={
-              selected === q.answer ? "answer success" : "answer error"
-            }
-          >
-            <b>{selected === q.answer ? "Exactly." : "A useful correction."}</b>{" "}
-            {q.explanation}
-          </div>
-        ) : null}
-        <div className="question-actions">
-          {!submitted ? (
-            <Button
-              disabled={selected === null}
-              onClick={() => setSubmitted(true)}
-            >
-              Check answer
-            </Button>
-          ) : (
-            <Button onClick={next}>
-              {index === practiceQuestions.length - 1
-                ? "Finish practice"
-                : "Next question →"}
-            </Button>
-          )}
-        </div>
-      </Card>
+      <div className="lesson-workspace practice-workspace">
+        <section className="lesson-workspace__theory"><span className="eyebrow">01 / QUICK REVIEW</span><h2>{q.topic}</h2><div className="lesson-summary"><b>KEY IDEA</b><p>{q.explanation}</p></div><div className="lesson-theory-copy"><h3>Practice routine</h3><p>Read the question carefully, compare each option, then choose the answer that best fits the concept.</p></div><div className="lesson-formula-callout"><span className="eyebrow">SESSION PROGRESS</span><p className="studio-mono">{index + 1} / {practiceQuestions.length} questions</p><div className="studio-progress"><i style={{ width: `${((index + 1) / practiceQuestions.length) * 100}%` }} /></div></div></section>
+        <section className="lesson-workspace__practice"><div className="lesson-pane-heading"><span className="eyebrow">02 / PRACTICE QUESTION</span><Badge>{q.topic}</Badge></div><h2 className="studio-question-title">{q.question}</h2><div className="lesson-workspace__options">{q.choices.slice(0, 4).map((choice, i) => <button type="button" key={choice} className="lesson-workspace__option" aria-pressed={selected === i} disabled={submitted} onClick={() => setSelected(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === q.answer && <b className="option-result">CORRECT</b>}</button>)}</div>{submitted && <div className={`lesson-feedback ${selected === q.answer ? "is-correct" : "is-incorrect"}`} role="status"><b>{selected === q.answer ? "Correct" : "Review this concept"}</b><p>{q.explanation}</p></div>}<button type="button" className="lesson-workspace__submit" disabled={!submitted && selected === null} onClick={submitted ? next : () => setSubmitted(true)}>{submitted ? index === practiceQuestions.length - 1 ? "FINISH PRACTICE [Enter]" : "NEXT QUESTION [Enter] →" : "SUBMIT [Enter]"}</button><p className="lesson-shortcut-hint">Press <kbd>1</kbd>–<kbd>4</kbd> to choose · <kbd>Enter</kbd> to submit or advance</p></section>
+      </div>
     </div>
   );
 }
@@ -224,65 +190,61 @@ export function QuizAttempt() {
   const { saveQuiz } = useDemo();
   const nav = useNavigate();
   const [index, setIndex] = useState(0),
-    [answers, setAnswers] = useState({});
+    [answers, setAnswers] = useState({}),
+    [showSummary, setShowSummary] = useState(true);
   const quizRef = useRef(quiz);
   quizRef.current = quiz;
   const indexRef = useRef(index);
   indexRef.current = index;
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+  const submit = () => {
+    if (!quiz) return;
+    if (Object.keys(answersRef.current).length < quiz.questions.length) return;
+    const score = quiz.questions.reduce(
+      (n, item) => n + (answersRef.current[item.id] === item.answer ? 1 : 0),
+      0,
+    );
+    saveQuiz(quiz.id, score, quiz.questions.length);
+    nav(`/quizzes/${quiz.id}/result`, { state: { answers: answersRef.current, score } });
+  };
   useEffect(() => {
     const handler = (e) => {
+      if (isTypingTarget() || e.metaKey || e.ctrlKey || e.altKey) return;
       const currentQ = quizRef.current?.questions[indexRef.current];
       if (!currentQ) return;
+      if (e.key === "Enter") {
+        if (answersRef.current[currentQ.id] === undefined) return;
+        if (indexRef.current === quizRef.current.questions.length - 1 && Object.keys(answersRef.current).length < quizRef.current.questions.length) return;
+        e.preventDefault();
+        if (indexRef.current < quizRef.current.questions.length - 1) setIndex((current) => current + 1);
+        else submit();
+        return;
+      }
       const choiceCount = currentQ.choices?.length || 0;
       const idx = choiceIndexFromKey(e, choiceCount);
-      if (idx >= 0) setAnswers((prev) => ({ ...prev, [currentQ.id]: idx }));
+      if (idx >= 0) { e.preventDefault(); setAnswers((prev) => ({ ...prev, [currentQ.id]: idx })); }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, []);
+  }, [submit]);
   if (!quiz)
     return (
       <Empty title="Quiz not found">Choose a quiz from the catalogue.</Empty>
     );
   const q = quiz.questions[index];
-  const submit = () => {
-    const score = quiz.questions.reduce(
-      (n, item) => n + (answers[item.id] === item.answer ? 1 : 0),
-      0,
-    );
-    saveQuiz(quiz.id, score, quiz.questions.length);
-    nav(`/quizzes/${quiz.id}/result`, { state: { answers, score } });
-  };
+  const path = findPath(quiz.pathId);
+  const contextLesson = findPath(quiz.pathId)?.lessons.find((lesson) => lesson.id === q.lessonId) || path?.lessons[0];
   return (
-    <div className="attempt">
-      <Link className="back-link" to="/quizzes">
-        ← Quiz catalogue
-      </Link>
-      <div className="question-top">
-        <span>{quiz.title}</span>
-        <b>
-          {index + 1} / {quiz.questions.length}
-        </b>
-      </div>
-      <ProgressBar
-        value={Math.round(((index + 1) / quiz.questions.length) * 100)}
-      />
-      <Card className="question-card">
-        <span className="eyebrow">QUESTION {index + 1}</span>
-        <h1>{q.question}</h1>
-        <div className="choices">
-          {q.choices.map((c, i) => (
-            <button
-              key={c}
-              onClick={() => setAnswers({ ...answers, [q.id]: i })}
-              className={answers[q.id] === i ? "selected" : ""}
-            >
-              <b>{String.fromCharCode(65 + i)}</b>
-              {c}
-            </button>
-          ))}
-        </div>
-        <div className="quiz-nav">
+    <div className="attempt lesson-studio-page">
+      <Link className="back-link" to="/quizzes">← Quiz catalogue</Link>
+      <div className="lesson-studio-heading"><div><span className="eyebrow">QUIZ STUDIO · {quiz.title}</span><h1>{quiz.title}</h1></div><span className="studio-mono">{index + 1} / {quiz.questions.length}</span></div>
+      <div className="studio-progress quiz-progress"><i style={{ width: `${((index + 1) / quiz.questions.length) * 100}%` }} /></div>
+      <div className="lesson-workspace">
+        <section className="lesson-workspace__theory"><div className="lesson-pane-heading"><span className="eyebrow">01 / REVIEW NOTES</span><button type="button" className="summary-toggle" aria-expanded={showSummary} onClick={() => setShowSummary((value) => !value)}>TL;DR {showSummary ? "−" : "+"}</button></div><h2>{path?.title}</h2><p>{path?.description}</p>{contextLesson && <><div className="lesson-theory-copy"><h3>{contextLesson.title}</h3><p>{contextLesson.content}</p></div>{showSummary && <div className="lesson-summary"><b>KEY IDEA</b><p>{contextLesson.summary || contextLesson.check.explanation}</p></div>}{contextLesson.example && <div className="lesson-example"><span className="eyebrow">WORKED EXAMPLE</span><div className="lesson-example__problem">{contextLesson.example.problem}</div><ol>{contextLesson.example.steps.map((step, stepIndex) => <li key={stepIndex}>{step}</li>)}</ol><strong>{contextLesson.example.result}</strong></div>}<div className="lesson-formula-callout"><span className="eyebrow">FORMULA / REMEMBER</span><p>{contextLesson.formula || contextLesson.check.explanation}</p></div></>}<div className="lesson-pane-progress"><span>QUESTIONS ANSWERED</span><b className="studio-mono">{Object.keys(answers).length} / {quiz.questions.length}</b></div></section>
+        <section className="lesson-workspace__practice"><div className="lesson-pane-heading"><span className="eyebrow">02 / QUESTION {index + 1}</span><span className="studio-mono">{quiz.difficulty.toUpperCase()}</span></div><h2 className="studio-question-title">{q.question}</h2>
+          <div className="lesson-workspace__options">{q.choices.slice(0, 4).map((choice, i) => <button type="button" key={choice} className="lesson-workspace__option" aria-pressed={answers[q.id] === i} onClick={() => setAnswers((current) => ({ ...current, [q.id]: i }))}><kbd>{i + 1}</kbd><span>{choice}</span></button>)}</div>
+          <div className="quiz-nav">
           <Button
             variant="secondary"
             disabled={!index}
@@ -290,18 +252,11 @@ export function QuizAttempt() {
           >
             ← Previous
           </Button>
-          {index < quiz.questions.length - 1 ? (
-            <Button onClick={() => setIndex(index + 1)}>Next →</Button>
-          ) : (
-            <Button
-              disabled={Object.keys(answers).length < quiz.questions.length}
-              onClick={submit}
-            >
-              Submit quiz
-            </Button>
-          )}
-        </div>
-      </Card>
+          </div>
+          <button type="button" className="lesson-workspace__submit" disabled={answers[q.id] === undefined || (index === quiz.questions.length - 1 && Object.keys(answers).length < quiz.questions.length)} onClick={index < quiz.questions.length - 1 ? () => setIndex(index + 1) : submit}>{index < quiz.questions.length - 1 ? "NEXT QUESTION [Enter] →" : "SUBMIT QUIZ [Enter]"}</button>
+          <p className="lesson-shortcut-hint">Press <kbd>1</kbd>–<kbd>4</kbd> to choose · <kbd>Enter</kbd> to advance</p>
+        </section>
+      </div>
     </div>
   );
 }
@@ -374,6 +329,8 @@ export function Progress() {
     0,
   );
   const completedQuizzes = Object.keys(state.quizResults).length;
+  const activeTracks = paths.filter((path) => pathPercent(state, path) > 0);
+  const availableTracks = paths.filter((path) => pathPercent(state, path) === 0);
   return (
     <>
       <div className="page-title">
@@ -383,36 +340,48 @@ export function Progress() {
           <p>Progress is a record of practice—not a race.</p>
         </div>
       </div>
-      <div className="metric-grid">
-        <Card>
-          <b>{lessons}</b>
-          <span>Lessons completed</span>
+      <div className="progress-overview">
+        <Card className="progress-summary">
+          <h2>Learning summary</h2>
+          <dl>
+            <div><dt>Lessons completed</dt><dd>{lessons}</dd></div>
+            <div><dt>Quizzes completed</dt><dd>{completedQuizzes}</dd></div>
+            <div><dt>XP collected</dt><dd>{state.xp.toLocaleString()}</dd></div>
+          </dl>
         </Card>
-        <Card>
-          <b>{completedQuizzes}</b>
-          <span>Quizzes completed</span>
-        </Card>
-        <Card>
-          <b>{state.xp}</b>
-          <span>XP collected</span>
+        <Card className="active-tracks">
+          <h2>Active tracks</h2>
+          {activeTracks.length ? (
+            <div className="track-list">
+              {activeTracks.map((path) => {
+                const progress = pathPercent(state, path);
+                return (
+                  <Link className="track-row is-active" key={path.id} to={`/learning-paths/${path.id}`}>
+                    <span><b>{path.title}</b><small>{(state.progress[path.id] || []).length}/{path.lessons.length} lessons complete</small></span>
+                    <strong>{progress}%</strong>
+                    <span className="track-progress"><i style={{ width: `${progress}%` }} /></span>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="progress-empty">Start a learning path to see your active tracks here.</p>
+          )}
         </Card>
       </div>
-      <Card className="progress-table">
-        <h2>Progress by path</h2>
-        {paths.map((path) => (
-          <div key={path.id}>
-            <span className="mini-icon" style={{ background: path.color }}>
-              {pathIcon(path.id)}
-            </span>
-            <b>{path.title}</b>
-            <ProgressBar value={pathPercent(state, path)} />
-            <small>
-              {(state.progress[path.id] || []).length}/{path.lessons.length}{" "}
-              lessons
-            </small>
-          </div>
-        ))}
-      </Card>
+      <section className="available-tracks">
+        <div className="section-head compact"><div><span className="eyebrow">READY WHEN YOU ARE</span><h2>Available tracks</h2></div><span>{availableTracks.length} paths</span></div>
+        <div className="available-track-grid">
+          {availableTracks.map((path) => (
+            <Link className="available-track" key={path.id} to={`/learning-paths/${path.id}`}>
+              <span>{pathIcon(path.id)}</span>
+              <b>{path.title}</b>
+              <small>{path.lessons.length} lessons · {path.duration}</small>
+            </Link>
+          ))}
+          {!availableTracks.length && <p className="progress-empty">You have started every available learning path.</p>}
+        </div>
+      </section>
     </>
   );
 }
@@ -424,7 +393,10 @@ export function History() {
   const [activityFilter, setActivityFilter] = useState("all");
   const [selectedActivities, setSelectedActivities] = useState(() => new Set());
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const topics = [...new Set(practiceQuestions.map((question) => question.topic))];
+  const topics = [...new Set([
+    ...practiceQuestions.map((question) => question.topic),
+    ...state.history.map((activity) => activity.topic).filter(Boolean),
+  ])];
   const activityTypes = [...new Set(state.history.map((item) => item.label))];
   const filteredActivities = state.history
     .map((activity, index) => ({ activity, index }))
@@ -493,11 +465,11 @@ export function History() {
 
   return (
     <>
-      <div className="page-title">
+      <div className="page-title studio-page-heading">
         <div>
-          <span className="eyebrow">ACTIVITY HISTORY</span>
-          <h1>Your learning trail.</h1>
-          <p>A chronological record of your work in this demo workspace.</p>
+          <span className="eyebrow">LEARNING LEDGER</span>
+          <h1>Every step, recorded.</h1>
+          <p>Review lesson activity, quiz attempts, and saved results.</p>
         </div>
       </div>
       {persistenceStatus === "initializing" ? (
@@ -560,7 +532,7 @@ export function History() {
               </button>
             )}
           </div>
-          <div>
+          <div className="history-toolbar">
             <Button
               variant="secondary"
               onClick={toggleFilteredSelection}
@@ -586,9 +558,19 @@ export function History() {
             >
               Delete selected
             </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setSelectedActivities(new Set(state.history));
+                setConfirmDelete(true);
+              }}
+              disabled={!state.history.length}
+            >
+              Clear history
+            </Button>
           </div>
           {confirmDelete && (
-            <div role="alertdialog" aria-label="Confirm history deletion">
+            <div className="history-delete-confirm" role="alertdialog" aria-label="Confirm history deletion">
               <p>
                 Delete {selectedActivities.size} selected history record
                 {selectedActivities.size === 1 ? "" : "s"}?
@@ -608,9 +590,13 @@ export function History() {
             </p>
           )}
           {filteredActivities.length ? (
-            <Card className="history-list">
-              {filteredActivities.map(({ activity, index }) => (
-                <div className="history-entry" key={`${activity.id}-${index}`}>
+            <Card className="history-list studio-history-ledger">
+              {filteredActivities.map(({ activity, index }) => {
+                const scoreMatch = (activity.detail || "").match(/(?:scored|score:?)[\s]*(\d+)\s*\/\s*(\d+)/i);
+                const score = Number.isFinite(activity.score) && Number.isFinite(activity.total)
+                  ? `${activity.score}/${activity.total}`
+                  : scoreMatch ? `${scoreMatch[1]}/${scoreMatch[2]}` : null;
+                return <div className="history-entry" key={`${activity.id}-${index}`}>
                   <input
                     className="history-entry-checkbox"
                     type="checkbox"
@@ -618,14 +604,15 @@ export function History() {
                     onChange={() => toggleSelection(activity)}
                     aria-label={`Select ${activity.label} record`}
                   />
-                  <span>✓</span>
+                  <span className="ledger-state">✓</span>
                   <div>
                     <b>{activity.label}</b>
                     <p>{activity.detail || "PlavSky demo activity"}</p>
                   </div>
-                  <time>{new Date(activity.date).toLocaleString()}</time>
-                </div>
-              ))}
+                  {score && <strong className="history-score">{score}</strong>}
+                  <time className="studio-mono">{new Date(activity.date).toLocaleString()}</time>
+                </div>;
+              })}
             </Card>
           ) : (
             <Empty title="No matching activity">
@@ -642,7 +629,8 @@ export function History() {
   );
 }
 export function Profile() {
-  const { state, updateCurrentProfile, persistenceStatus } = useDemo();
+  const { state, setState, updateCurrentProfile, persistenceStatus, logout } = useDemo();
+  const navigate = useNavigate();
   const [form, setForm] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -668,6 +656,10 @@ export function Profile() {
     setIsDirty(false);
     setSaved(true);
   };
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
   const initials =
     persistenceStatus === "initializing"
       ? ""
@@ -679,8 +671,8 @@ export function Profile() {
     <div className="profile-page">
       <div className="page-title">
         <div>
-          <span className="eyebrow">YOUR PROFILE</span>
-          <h1>Profile and learning summary.</h1>
+          <span className="eyebrow">ACCOUNT & PREFERENCES</span>
+          <h1>Account & Preferences</h1>
         </div>
       </div>
       <div className="profile-grid">
@@ -698,15 +690,18 @@ export function Profile() {
                   compact
                 />
               )}
-              <div>
+              <div className="profile-xp-summary">
                 <b>{state.xp}</b>
                 <span>XP earned</span>
               </div>
+              <Button className="profile-logout" type="button" variant="secondary" onClick={handleLogout}>
+                Log out
+              </Button>
             </>
           )}
         </Card>
         <Card>
-          <h2>Edit demo profile</h2>
+          <h2>Account details</h2>
           <p className="muted">
             {persistenceStatus === "blocked"
               ? "Changes are kept for this session only because browser storage is unavailable."
@@ -753,67 +748,41 @@ export function Profile() {
                     : "Profile saved for this demo."}
                 </p>
               )}
-              <Button type="submit">Save changes</Button>
+              <div className="profile-form-actions">
+                <Button type="submit">Save changes</Button>
+              </div>
             </form>
           )}
         </Card>
+        <Card className="settings profile-preferences">
+          <h2>Learning preferences</h2>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={Boolean(state.preferences?.reminders)}
+              onChange={(event) => setState((current) => ({
+                ...current,
+                preferences: { ...current.preferences, reminders: event.target.checked },
+              }))}
+            />
+            <span />
+            <div><b>Learning reminders</b><small>Show gentle prompts within this demo.</small></div>
+          </label>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={Boolean(state.preferences?.compact)}
+              onChange={(event) => setState((current) => ({
+                ...current,
+                preferences: { ...current.preferences, compact: event.target.checked },
+              }))}
+            />
+            <span />
+            <div><b>Compact view</b><small>Use a denser information layout.</small></div>
+          </label>
+          <div className="demo-notice">ⓘ Preferences apply to this local frontend demo.</div>
+        </Card>
       </div>
     </div>
-  );
-}
-export function Settings() {
-  const { state, setState } = useDemo();
-  const pref = state.preferences;
-  return (
-    <>
-      <div className="page-title">
-        <div>
-          <span className="eyebrow">SETTINGS</span>
-          <h1>Make the space your own.</h1>
-          <p>These preferences apply only to this local frontend demo.</p>
-        </div>
-      </div>
-      <Card className="settings">
-        <h2>Learning preferences</h2>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={pref.reminders}
-            onChange={(e) =>
-              setState((s) => ({
-                ...s,
-                preferences: { ...s.preferences, reminders: e.target.checked },
-              }))
-            }
-          />
-          <span />
-          <div>
-            <b>Learning reminders</b>
-            <small>Show gentle prompts within this demo.</small>
-          </div>
-        </label>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={pref.compact}
-            onChange={(e) =>
-              setState((s) => ({
-                ...s,
-                preferences: { ...s.preferences, compact: e.target.checked },
-              }))
-            }
-          />
-          <span />
-          <div>
-            <b>Compact view</b>
-            <small>Use a denser information layout.</small>
-          </div>
-        </label>
-        <div className="demo-notice">
-          ⓘ This is a frontend prototype. No account, messages, or preferences
-          are synced to a server.
-        </div>
-      </Card>
-    </>
   );
 }

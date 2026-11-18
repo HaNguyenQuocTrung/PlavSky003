@@ -14,6 +14,7 @@ import "./styles/mejin.css";
 import "./styles/brand.css";
 import "./styles/sidebar-collapse.css";
 import "./styles/goals.css";
+import "./styles/studio-dark.css";
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>

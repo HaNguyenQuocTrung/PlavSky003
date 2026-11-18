@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Card, ProgressBar, Empty } from "../components/UI";
 import { useGoals } from "../context/GoalsContext";
 import { useDemo } from "../context/DemoContext";
@@ -98,6 +98,14 @@ function GoalForm({ initial, onSave, onClose }) {
   const [form, setForm] = useState(initial);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   const set = (key, val) => setForm((f) => ({ ...f, [key]: val }));
 
   const submit = (e) => {
@@ -128,8 +136,9 @@ function GoalForm({ initial, onSave, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="goal-modal-title"
+      onClick={onClose}
     >
-      <div className="goal-modal">
+      <div className="goal-modal" onClick={(event) => event.stopPropagation()}>
         <h2 id="goal-modal-title">
           {initial.id ? "Edit goal" : "Create a new goal"}
         </h2>
@@ -261,7 +270,7 @@ function GoalForm({ initial, onSave, onClose }) {
           {error && <p className="form-error">{error}</p>}
 
           <div className="goal-modal-actions">
-            <Button variant="ghost" type="button" onClick={onClose}>
+            <Button variant="secondary" type="button" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit">

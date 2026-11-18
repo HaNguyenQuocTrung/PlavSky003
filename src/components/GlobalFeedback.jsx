@@ -10,10 +10,12 @@ const categories = [
   "Other",
 ];
 
-export function GlobalFeedback() {
+export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
   const { state, submitFeedback, persistenceStatus, persistenceError } = useDemo();
   const location = useLocation();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
   const [category, setCategory] = useState("");
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");

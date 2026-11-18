@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Button, Card, ProgressBar, Badge, Empty } from "../components/UI";
+import { Button, Card, ProgressBar, Empty } from "../components/UI";
 import {
   paths,
   findPath,
   findLesson,
   PATH_DOMAINS,
-  pathIcon,
   quizzes,
 } from "../data/learningData";
 import {
@@ -14,14 +13,11 @@ import {
   useDemo,
   pathPercent,
 } from "../context/DemoContext";
-import { PathCard } from "./PublicPages";
 import { TerminalLesson } from "./TerminalLesson";
-import {
-  LessonSectionNavigation,
-  LessonTheory,
-} from "../components/LessonTheory";
 import { StudentIdDisplay } from "../components/StudentIdDisplay";
 import { AdminOverview } from "./AdminManagement";
+import { MejinChat } from "../components/MejinChat";
+import { canAccessMejin } from "../services/mejinPolicy";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -51,134 +47,59 @@ export function Dashboard() {
   if (role === "Admin") return <AdminDashboard state={state} />;
 
   const active =
-    paths.find(
-      (p) =>
-        (state.progress[p.id] || []).length > 0 && pathPercent(state, p) < 100,
-    ) || paths[0];
+    paths.find((p) => pathPercent(state, p) < 100) || paths[0];
   const pct = pathPercent(state, active);
+  const activeDoneCount = (state.progress[active.id] || []).length;
   const total = paths.reduce(
     (n, p) => n + (state.progress[p.id] || []).length,
     0,
   );
   return (
     <>
-      <div className="page-title">
+      <div className="page-title studio-page-heading">
         <div>
-          <span className="eyebrow">YOUR LEARNING SPACE</span>
-          <h1>Welcome back, {state.profile.name.split(" ")[0]}.</h1>
-          <p>Small progress is still progress. Pick up where you left off.</p>
+          <span className="eyebrow">STUDENT LEARNING STUDIO</span>
+          <h1>Keep moving forward.</h1>
+          <p>Continue your current node or open a curriculum section.</p>
         </div>
-        <Button to="/learning-paths" variant="secondary">
-          Browse paths
-        </Button>
+        <div className="dashboard-heading-actions">
+          <Button to="/learning-paths" variant="secondary">
+            Browse paths
+          </Button>
+          {state.profile.role === "Student" && (
+            <StudentIdDisplay studentId={state.profile.studentId} compact />
+          )}
+        </div>
       </div>
-      {state.profile.role === "Student" && (
-        <StudentIdDisplay studentId={state.profile.studentId} />
-      )}
-      <div className="dashboard-grid">
-        <Card className="continue-card">
-          <div>
-            <Badge>{pct ? "IN PROGRESS" : "READY WHEN YOU ARE"}</Badge>
-            <h2>{active.title}</h2>
-            <p>
-              {pct
-                ? `${pct}% complete · Continue your current path.`
-                : "Start with a focused lesson and build steady momentum."}
-            </p>
-            <Button
-              to={`/learning-paths/${active.id}/lessons/${active.lessons[(state.progress[active.id] || []).length]?.id || active.lessons[0].id}`}
-            >
-              {pct ? "Continue learning" : "Begin path"} →
-            </Button>
-          </div>
-          <div className="continue-ring">
-            <b>{pct}%</b>
-            <span>complete</span>
-          </div>
-        </Card>
-        <Card className="xp-card">
-          <span className="eyebrow">YOUR MOMENTUM</span>
-          <h2>
-            {state.xp} <small>XP</small>
-          </h2>
-          <p>
-            {total
-              ? `${total} lesson${total === 1 ? "" : "s"} completed across your paths.`
-              : "Complete a lesson to start your progress story."}
-          </p>
-          <div className="streak">
-            ◉{" "}
-            <span>
-              <b>
-                {state.history.length ? "Active learning" : "Ready to begin"}
-              </b>
-              <small>
-                {state.history.length
-                  ? "Keep your rhythm going."
-                  : "Your first lesson is waiting."}
-              </small>
-            </span>
-          </div>
-        </Card>
+      <div className="stat-strip" aria-label="Learning statistics">
+        <div className="stat-strip__item"><span className="stat-strip__label">TOTAL XP</span><strong className="stat-strip__value">{state.xp.toLocaleString()}</strong></div>
+        <div className="stat-strip__item"><span className="stat-strip__label">LESSONS COMPLETE</span><strong className="stat-strip__value">{total}</strong></div>
+        <div className="stat-strip__item"><span className="stat-strip__label">QUIZZES PASSED</span><strong className="stat-strip__value">{Object.keys(state.quizResults).length}</strong></div>
+        <div className="stat-strip__item"><span className="stat-strip__label">CURRENT PATH</span><strong className="stat-strip__value">{pct}%</strong></div>
       </div>
-      <div className="two-col">
-        <section>
-          <div className="section-head compact">
-            <h2>Progress overview</h2>
-            <Link to="/progress">See details →</Link>
-          </div>
-          <Card>
-            {paths.map((p) => (
-              <div className="overview-row" key={p.id}>
-                <span className="mini-icon" style={{ background: p.color }}>
-                  {pathIcon(p.id)}
-                </span>
-                <div>
-                  <b>{p.title}</b>
-                  <small>
-                    {(state.progress[p.id] || []).length} of {p.lessons.length}{" "}
-                    lessons
-                  </small>
-                </div>
-                <ProgressBar value={pathPercent(state, p)} />
-              </div>
-            ))}
-          </Card>
-        </section>
-        <section>
-          <div className="section-head compact">
-            <h2>Recent activity</h2>
-            <Link to="/history">View history →</Link>
-          </div>
-          <Card className="activity-list">
-            {state.history.length ? (
-              state.history.slice(0, 4).map((a) => (
-                <div key={a.id}>
-                  <span>✓</span>
-                  <p>
-                    <b>{a.label}</b>
-                    <small>{a.detail}</small>
-                  </p>
-                  <time>{new Date(a.date).toLocaleDateString()}</time>
-                </div>
-              ))
-            ) : (
-              <Empty title="Your activity will appear here">
-                Finish a lesson or quiz to create your first entry.
-              </Empty>
-            )}
-          </Card>
-        </section>
-      </div>
-      <div className="section-head compact">
-        <h2>Recommended next</h2>
-        <Link to="/learning-paths">All learning paths →</Link>
-      </div>
-      <div className="path-grid">
-        {paths.slice(0, 3).map((p) => (
-          <PathCard key={p.id} path={p} />
-        ))}
-      </div>
+      <section className="progression-section">
+        <div className="section-head compact"><div><span className="eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2>{active.title}</h2></div><Link to={`/learning-paths/${active.id}`}>View curriculum →</Link></div>
+        <div className="progression-track">
+          {active.lessons.map((lesson, index) => {
+            const completed = (state.progress[active.id] || []).includes(lesson.id);
+            const current = !completed && active.lessons.find((item) => !(state.progress[active.id] || []).includes(item.id))?.id === lesson.id;
+            return <Link key={lesson.id} to={`/learning-paths/${active.id}/lessons/${lesson.id}`} className={`progression-node ${completed ? "is-complete" : current ? "is-current" : "is-upcoming"}`} aria-current={current ? "step" : undefined}>
+              <span className="progression-node__marker">{completed ? "✓" : String(index + 1).padStart(2, "0")}</span>
+              <span className="progression-node__copy"><b>{lesson.title}</b><small>{lesson.time} · {completed ? "Completed" : current ? "Ready to continue" : "Up next"}</small></span>
+              {current && <span className="progression-node__action">{activeDoneCount ? "CONTINUE" : "START"} →</span>}
+            </Link>;
+          })}
+        </div>
+        <div className="progression-footer"><span>{active.lessons.filter((lesson) => (state.progress[active.id] || []).includes(lesson.id)).length} / {active.lessons.length} nodes complete</span><div className="studio-progress"><i style={{ width: `${pct}%` }} /></div><span className="studio-mono">{pct}%</span></div>
+      </section>
+      <section className="curriculum-overview">
+        <div className="section-head compact"><div><span className="eyebrow">YOUR CURRICULUM</span><h2>Learning paths</h2></div><Link to="/learning-paths">Browse all →</Link></div>
+        {paths.map((path) => <details className="curriculum-accordion" key={path.id} open={path.id === active.id}>
+          <summary><span><b>{path.title}</b><small>{path.domain} · {path.duration}</small></span><span className="curriculum-accordion__progress">{(state.progress[path.id] || []).length}/{path.lessons.length} · {pathPercent(state, path)}%</span></summary>
+          <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => { const complete = (state.progress[path.id] || []).includes(lesson.id); return <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className={`node-dot ${complete ? "is-complete" : ""}`}>{complete ? "✓" : index + 1}</span><span>{lesson.title}</span><small>{complete ? "Done" : lesson.time}</small></Link>; })}</div>
+        </details>)}
+      </section>
+      <section className="recent-ledger"><div className="section-head compact"><h2>Recent activity</h2><Link to="/history">Open history →</Link></div>{state.history.length ? state.history.slice(0, 5).map((item) => <div className="studio-ledger-row" key={item.id}><span className="ledger-state">✓</span><div><b>{item.label}</b><small>{item.detail}</small></div><time>{new Date(item.date).toLocaleDateString()}</time></div>) : <Empty title="No activity recorded yet">Complete a lesson to add the first entry.</Empty>}</section>
       <StudentConnections />
     </>
   );
@@ -900,11 +821,11 @@ export function LearningPaths() {
   })).filter((group) => group.items.length);
   return (
     <>
-      <div className="page-title">
+      <div className="page-title studio-page-heading">
         <div>
-          <span className="eyebrow">LEARNING PATHS</span>
-          <h1>Choose your next horizon.</h1>
-          <p>Practical foundations for building on the web and beyond.</p>
+          <span className="eyebrow">NODE PROGRESSION</span>
+          <h1>Choose a learning path.</h1>
+          <p>Open a curriculum section and move through its lessons in sequence.</p>
         </div>
       </div>
       <div className="filters">
@@ -920,7 +841,7 @@ export function LearningPaths() {
           onChange={(e) => setLevel(e.target.value)}
         >
           <option>All</option>
-          <option>Beginner</option>
+          {[...new Set(paths.map((path) => path.level))].map((item) => <option key={item}>{item}</option>)}
         </select>
         <select
           aria-label="Filter by domain"
@@ -935,15 +856,13 @@ export function LearningPaths() {
       </div>
       {grouped.length ? (
         grouped.map((group) => (
-          <section key={group.label} className="path-domain">
-            <div className="section-head compact">
-              <h2>{group.label}</h2>
-            </div>
-            <div className="path-grid large">
-              {group.items.map((p) => (
-                <PathCard key={p.id} path={p} />
-              ))}
-            </div>
+          <section key={group.label} className="path-domain studio-path-domain">
+            <div className="section-head compact"><div><span className="eyebrow">CURRICULUM SECTION</span><h2>{group.label}</h2></div></div>
+            {group.items.map((path) => <details className="curriculum-accordion" key={path.id}>
+              <summary><span><b>{path.title}</b><small>{path.description}</small></span><span className="curriculum-accordion__progress">{path.lessons.length} lessons</span></summary>
+              <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className="node-dot">{index + 1}</span><span>{lesson.title}</span><small>{lesson.time}</small></Link>)}</div>
+              <div className="curriculum-accordion__footer"><Link to={`/learning-paths/${path.id}`}>Open full progression →</Link></div>
+            </details>)}
           </section>
         ))
       ) : (
@@ -965,33 +884,26 @@ export function PathDetail() {
     );
   const done = state.progress[path.id] || [];
   const pct = pathPercent(state, path);
-  const next =
-    path.lessons.find((l) => !done.includes(l.id)) || path.lessons[0];
+  const next = path.lessons.find((l) => !done.includes(l.id)) || path.lessons[0];
   return (
     <>
       <Link className="back-link" to="/learning-paths">
         ← All paths
       </Link>
-      <section className="path-hero">
-        <div className="path-icon" style={{ background: path.color }}>
-          {pathIcon(path.id)}
-        </div>
+      <section className="path-hero studio-path-hero">
         <div>
-          <Badge>{path.level}</Badge>
+          <span className="eyebrow">LEARNING PATH · {path.domain}</span>
           <h1>{path.title}</h1>
           <p>{path.description}</p>
-          <span>
-            {path.lessons.length} lessons · {path.duration}
-          </span>
+          <span>{path.lessons.length} lessons · {path.duration}</span>
         </div>
         <div className="path-hero-action">
-          <ProgressBar value={pct} label="Path progress" />
-          <Button to={`/learning-paths/${path.id}/lessons/${next.id}`}>
-            {pct ? "Continue" : "Start learning"} →
-          </Button>
+          <strong className="studio-mono studio-path-percent">{pct}%</strong><span>PATH COMPLETE</span>
+          <div className="studio-progress"><i style={{ width: `${pct}%` }} /></div>
+          <Button to={`/learning-paths/${path.id}/lessons/${next.id}`}>{pct ? "Continue" : "Start"} →</Button>
         </div>
       </section>
-      <div className="lesson-section-head">
+      <div className="lesson-section-head studio-section-head">
         <div>
           <h2>Lessons</h2>
           <p>Move through the sequence at your own pace.</p>
@@ -1017,25 +929,17 @@ export function PathDetail() {
           </Button>
         )}
       </div>
-      <ol className="lesson-list">
-        {path.lessons.map((l, i) => {
-          const complete = done.includes(l.id);
-          return (
-            <li key={l.id} className={complete ? "done" : ""}>
-              <span>{complete ? "✓" : i + 1}</span>
-              <div>
-                <b>{l.title}</b>
-                <small>
-                  {l.time} · {complete ? "Completed" : "Ready to learn"}
-                </small>
-              </div>
-              <Link to={`/learning-paths/${path.id}/lessons/${l.id}`}>
-                {complete ? "Review" : "Open"} →
-              </Link>
-            </li>
-          );
+      <div className="progression-track progression-track--detail">
+        {path.lessons.map((lesson, index) => {
+          const complete = done.includes(lesson.id);
+          const current = !complete && lesson.id === next.id;
+          return <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`} className={`progression-node ${complete ? "is-complete" : current ? "is-current" : "is-upcoming"}`} aria-current={current ? "step" : undefined}>
+            <span className="progression-node__marker">{complete ? "✓" : String(index + 1).padStart(2, "0")}</span>
+            <span className="progression-node__copy"><b>{lesson.title}</b><small>{lesson.time} · {complete ? "Completed" : current ? "Current lesson" : "Upcoming"}</small></span>
+            <span className="progression-node__action">{complete ? "REVIEW" : current ? "START / CONTINUE" : "OPEN"} →</span>
+          </Link>;
         })}
-      </ol>
+      </div>
     </>
   );
 }
@@ -1046,7 +950,7 @@ export function Lesson() {
   const { state, completeLesson } = useDemo();
   const nav = useNavigate();
   const [answers, setAnswers] = useState({});
-  const [activeSection, setActiveSection] = useState("theory");
+  const [showSummary, setShowSummary] = useState(true);
   const selected = answers[lessonId]?.selected ?? null;
   const submitted = answers[lessonId]?.submitted ?? false;
   const selectAnswer = (i) =>
@@ -1066,31 +970,39 @@ export function Lesson() {
   };
   const submittedRef = useRef(submitted);
   submittedRef.current = submitted;
-  const activeSectionRef = useRef(activeSection);
-  activeSectionRef.current = activeSection;
   const lessonRef = useRef(lesson);
   lessonRef.current = lesson;
   const lessonIdRef = useRef(lessonId);
   lessonIdRef.current = lessonId;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const completeAndContinue = () => {
+    if (!path || !lesson) return;
+    if (!(state.progress[id] || []).includes(lesson.id)) completeLesson(id, lesson.id);
+    const nextLesson = path.lessons[index + 1];
+    nav(nextLesson ? `/learning-paths/${id}/lessons/${nextLesson.id}` : `/learning-paths/${id}`);
+  };
   useEffect(() => {
     const handler = (e) => {
-      if (activeSectionRef.current !== "exercises" || submittedRef.current)
-        return;
+      if (id === "terminal") return;
+      if (isTypingTarget() || e.metaKey || e.ctrlKey || e.altKey) return;
       const choiceCount = lessonRef.current?.check?.choices?.length || 0;
       const idx = choiceIndexFromKey(e, choiceCount);
-      if (idx < 0) return;
       const currentId = lessonIdRef.current;
-      setAnswers((a) => {
-        if (a[currentId]?.submitted) return a;
-        return {
-          ...a,
-          [currentId]: { ...a[currentId], selected: idx, submitted: false },
-        };
-      });
+      if (idx >= 0 && !submittedRef.current) {
+        e.preventDefault();
+        setAnswers((a) => ({ ...a, [currentId]: { ...a[currentId], selected: idx, submitted: false } }));
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (submittedRef.current) completeAndContinue();
+        else if (selectedRef.current !== null) setAnswers((a) => ({ ...a, [currentId]: { ...a[currentId], submitted: true } }));
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, []);
+  }, [completeAndContinue]);
   if (!path || !lesson)
     return (
       <Empty title="Lesson not found">
@@ -1110,52 +1022,33 @@ export function Lesson() {
       <Link className="back-link" to={`/learning-paths/${id}`}>
         ← {path.title}
       </Link>
-      <article className="lesson-page">
-        <span className="eyebrow">
-          LESSON {index + 1} OF {path.lessons.length}
-        </span>
-        <h1>{lesson.title}</h1>
-        <LessonSectionNavigation
-          activeSection={activeSection}
-          onChange={setActiveSection}
-        />
-        {activeSection === "theory" ? (
-          <LessonTheory lesson={lesson} />
-        ) : (
-          <Card className="knowledge-check">
-            <span className="eyebrow">EXERCISE</span>
-            <h2>{lesson.check.question}</h2>
-            <div className="choices">
-              {lesson.check.choices.map((c, i) => (
-                <button
-                  key={i}
-                  className={`${selected === i ? "selected" : ""} ${submitted ? (i === lesson.check.answer ? "correct" : selected === i ? "wrong" : "") : ""}`}
-                  onClick={() => !submitted && selectAnswer(i)}
-                >
-                  <b>{String.fromCharCode(65 + i)}</b>
-                  {c}
-                </button>
-              ))}
+      <article className="lesson-page lesson-studio-page">
+        <div className="lesson-studio-heading"><div><span className="eyebrow">LESSON {index + 1} OF {path.lessons.length} · {path.title}</span><h1>{lesson.title}</h1></div><span className="studio-mono">{lesson.time}</span></div>
+        <div className="lesson-workspace">
+          <section className="lesson-workspace__theory" aria-label="Lesson theory and guidance">
+            <div className="lesson-pane-heading"><span className="eyebrow">01 / THEORY & GUIDANCE</span><button type="button" className="summary-toggle" aria-expanded={showSummary} onClick={() => setShowSummary((value) => !value)}>TL;DR {showSummary ? "−" : "+"}</button></div>
+            {showSummary && <div className="lesson-summary"><b>TL;DR · KEY IDEA</b><p>{lesson.summary || lesson.check.explanation}</p></div>}
+            <div className="lesson-theory-copy"><h2>Understand the concept</h2><p>{lesson.content}</p>{lesson.contentVi && <p className="lesson-theory-copy__translation" lang="vi">{lesson.contentVi}</p>}</div>
+            {lesson.example && <div className="lesson-example"><span className="eyebrow">WORKED EXAMPLE</span><div className="lesson-example__problem">{lesson.example.problem}</div><ol>{lesson.example.steps.map((step, stepIndex) => <li key={stepIndex}>{step}</li>)}</ol><strong>{lesson.example.result}</strong></div>}
+            {lesson.code && <div className="lesson-example"><span className="eyebrow">WORKED EXAMPLE</span><pre><code>{lesson.code}</code></pre></div>}
+            <div className="lesson-formula-callout"><span className="eyebrow">FORMULA / REMEMBER</span><p>{lesson.formula || lesson.check.explanation}</p></div>
+          </section>
+          <section className="lesson-workspace__practice" aria-label="Interactive practice">
+            <div className="lesson-pane-heading"><span className="eyebrow">02 / KNOWLEDGE CHECK</span><span className="studio-mono">01 QUESTION</span></div>
+            <div className="lesson-question"><span className="eyebrow">CHECK YOUR UNDERSTANDING</span><h2>{lesson.check.question}</h2></div>
+            <div className="lesson-workspace__options">
+              {lesson.check.choices.slice(0, 4).map((choice, i) => <button type="button" key={choice} className="lesson-workspace__option" aria-pressed={selected === i} disabled={submitted} onClick={() => selectAnswer(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === lesson.check.answer && <b className="option-result">CORRECT</b>}</button>)}
             </div>
-            {submitted ? (
-              <div
-                className={
-                  selected === lesson.check.answer
-                    ? "answer success"
-                    : "answer error"
-                }
-              >
-                <b>
-                  {selected === lesson.check.answer ? "Correct!" : "Not quite."}
-                </b>{" "}
-                {lesson.check.explanation}
-              </div>
-            ) : (
-              <Button disabled={selected === null} onClick={submitAnswer}>
-                Check answer
-              </Button>
-            )}
-          </Card>
+            {submitted && <div className={`lesson-feedback ${selected === lesson.check.answer ? "is-correct" : "is-incorrect"}`} role="status"><b>{selected === lesson.check.answer ? "Correct answer" : "Review this step"}</b><p>{lesson.check.explanation}</p></div>}
+            <button type="button" className="lesson-workspace__submit" disabled={selected === null && !submitted} onClick={submitted ? completeAndContinue : submitAnswer}>{submitted ? "CONTINUE [Enter] →" : "SUBMIT [Enter]"}</button>
+            <p className="lesson-shortcut-hint">Press <kbd>1</kbd>–<kbd>4</kbd> to choose · <kbd>Enter</kbd> to submit or continue</p>
+          </section>
+        </div>
+        {canAccessMejin(state.profile.role, "embedded") && (
+          <section className="lesson-mejin" aria-label="Mejin lesson tutor">
+            <div className="lesson-pane-heading"><span className="eyebrow">03 / MEJIN TUTOR</span><span className="studio-mono">LESSON CONTEXT</span></div>
+            <MejinChat context={{ pathId: id, lessonId: lesson.id, lessonTitle: lesson.title, topic: path.title, lessonText: lesson.content }} />
+          </section>
         )}
         <div className="lesson-actions">
           <Button
@@ -1167,12 +1060,7 @@ export function Lesson() {
           </Button>
           <div>
             {!complete ? (
-              <Button
-                onClick={() => {
-                  completeLesson(id, lesson.id);
-                  nav(`/learning-paths/${id}`);
-                }}
-              >
+              <Button onClick={completeAndContinue}>
                 Mark complete ✓
               </Button>
             ) : (

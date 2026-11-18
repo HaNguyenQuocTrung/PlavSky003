@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Card } from "./UI";
+import { Button } from "./UI";
 
 export function StudentIdDisplay({ studentId, compact = false }) {
   const [message, setMessage] = useState("");
@@ -21,8 +21,8 @@ export function StudentIdDisplay({ studentId, compact = false }) {
 
   const content = (
     <>
-      <div>
-        <span className="eyebrow">STUDENT ID</span>
+      <div className="student-id-copy">
+        <span className="student-id-label">STUDENT ID</span>
         <code className="student-id-value">{studentId}</code>
       </div>
       <Button variant="secondary" onClick={copyId}>
@@ -34,9 +34,9 @@ export function StudentIdDisplay({ studentId, compact = false }) {
     </>
   );
 
-  return compact ? (
-    <div className="student-id-display student-id-compact">{content}</div>
-  ) : (
-    <Card className="student-id-display">{content}</Card>
+  return (
+    <div className={`student-id-display ${compact ? "student-id-compact" : ""}`}>
+      {content}
+    </div>
   );
 }

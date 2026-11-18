@@ -33,14 +33,14 @@ const blank = {
   adminActivity: [],
 };
 
-import { createAuthActions, getStoredAccounts, getStudentSequence, createStudentId, getTeacherRegistrationCodes, saveAccountSnapshot, snapshotAccount } from "./demo/authDomain";
+import { createAccountId, createAuthActions, getStoredAccounts, getStudentSequence, createStudentId, getTeacherRegistrationCodes, saveAccountSnapshot, snapshotAccount } from "./demo/authDomain";
 import { createClassroomActions, getClassrooms } from "./demo/classroomDomain";
 import { createParentActions, getParentStudentConnections, getParentGoals } from "./demo/parentDomain";
 import { createAssessmentActions, getQuestionBank, getAssignments, getAssignmentSubmissions } from "./demo/assessmentDomain";
 import { createAdminActions } from "./demo/adminDomain";
 import { createAnalyticsActions } from "./demo/analyticsDomain";
 
-export { getStoredAccounts, saveAccountSnapshot, snapshotAccount };
+export { createAccountId, getStoredAccounts, saveAccountSnapshot, snapshotAccount };
 
 export function DemoProvider({ children }) {
   const [state, setStateValue] = useState(blank);
@@ -76,13 +76,20 @@ export function DemoProvider({ children }) {
     const updates = pendingUpdates.current.splice(0);
     if (updates.length > 0) skipInitialWrite.current = false;
     persistenceStatusRef.current = "ready";
-    setStateValue((loadedState) =>
-      updates.reduce(
+    setStateValue((loadedState) => {
+      const initialized = {
+        ...result.data,
+        profile: {
+          ...result.data.profile,
+          id: result.data.profile?.id || createAccountId(),
+        },
+      };
+      return updates.reduce(
         (current, update) =>
           typeof update === "function" ? update(current) : update,
-        result.data,
-      ),
-    );
+        initialized,
+      );
+    });
     setPersistenceStatus("ready");
   }, []);
 
