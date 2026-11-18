@@ -451,7 +451,7 @@ function StudentClassrooms({ state, context }) {
           <p>Find a class, review the details, and request to join.</p>
         </div>
       </div>
-      <section className="classroom-section" id="enrolled">
+      <section className="classroom-section studio-panel" id="enrolled">
         <h2>My classes</h2>
         {enrolled.length === 0 ? (
           <Card>
@@ -472,7 +472,7 @@ function StudentClassrooms({ state, context }) {
           </div>
         )}
       </section>
-      <section className="classroom-section">
+      <section className="classroom-section studio-panel">
         <h2>My join requests</h2>
         {allClasses.some((classroom) =>
           classroom.joinRequests.some(
@@ -504,7 +504,7 @@ function StudentClassrooms({ state, context }) {
           </Card>
         )}
       </section>
-      <section className="classroom-section">
+      <section className="classroom-section studio-panel">
         <h2>Teacher invitations</h2>
         {invitations.length === 0 ? (
           <Card>

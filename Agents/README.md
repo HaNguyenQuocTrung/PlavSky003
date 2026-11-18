@@ -3,7 +3,7 @@
 This directory contains focused role instructions for agents working on PlavSky. Select 2–3 roles whose expertise matches the task, give each bounded responsibility, and assign one integration owner.
 
 ## Project baseline
-- React 19 + Vite platform for Vietnamese Mathematics, Grades 1–9.
+- React 19 + Vite interactive coding and computer science learning platform.
 - Current browser persistence is localStorage through `src/services/studentRepository.js`; demo auth is not production security.
 - `DemoContext.jsx` delegates to six modules in `src/context/demo/`: auth, classroom, parent, assessment, admin, analytics.
 - Four roles: Student, Teacher, Parent, Admin. A Student connects to one Parent; a Parent may connect to multiple Students under approval.
@@ -13,6 +13,10 @@ This directory contains focused role instructions for agents working on PlavSky.
 
 ## How to invoke agents together
 Name 2–3 personas in one prompt. State the shared outcome, relevant files, constraints, handoff, integration owner, and acceptance criteria. Avoid overlapping edits; request independent findings when responsibilities overlap.
+
+### Mandatory pre-edit reading
+
+Every UI or frontend prompt execution must read the repository-root `WORKFLOW.md` and `DESIGN_SYSTEM.md` before inspecting implementation details or editing files. Then read the selected role instructions and applicable repository guidance. Follow the five-stage delivery pipeline and report which visual checks were actually completed.
 
 Reusable prompt:
 ```text
@@ -35,13 +39,44 @@ Return changed files, decisions, evidence, limitations, and remaining questions.
 ### Dark Studio UI overhaul
 ```text
 Work as UI Designer + Brand Guardian + Frontend Developer.
+Before any inspection or edits, read WORKFLOW.md and DESIGN_SYSTEM.md, then read the selected agent files. Follow the mandatory 5-Stage Delivery Pipeline and its desktop/mobile visual gate.
 Objective: implement the approved Graphite Studio Dark interface for [page/workflow].
 UI Designer: define hierarchy, layout, responsive states, keyboard behavior, and component details.
 Brand Guardian: check palette, typography, consistency, accessibility, and documentation conflicts.
 Frontend Developer: implement scoped files and preserve state/domain contracts.
 Use #181A1D canvas, #202327 panels, #272B30 cards, #32373E borders, #14B8A6/#22D3EE teal/cyan, #10B981 emerald, #F59E0B amber, #EF4444 coral, Manrope, and DM Mono tabular numerals.
-Keep math and PPSEYYNNNN IDs legible; support 1–4, Enter, and ⌘K where implemented.
-Current DESIGN_SYSTEM.md specifies light-first warm paper. Surface this conflict; do not claim it already defines Graphite Dark. Confirm target before broad token migration.
+Keep code, terminal output, technical notation, and PPSEYYNNNN IDs legible; support 1–4, Enter, and ⌘K where implemented.
+Treat Graphite Studio Dark as the canonical authenticated workspace theme documented in DESIGN_SYSTEM.md. Keep public-page exceptions explicitly scoped.
+```
+
+### Synchronize Teacher & Admin pages to Graphite Studio Dark
+```text
+Work as UI Designer + Brand Guardian + Frontend Developer + Test Results Analyzer.
+Before inspection or edits, read WORKFLOW.md and DESIGN_SYSTEM.md, then read the selected agent files.
+Objective: bring the specified Teacher and Admin routes into full Graphite Studio Dark alignment.
+Inspect route layouts, shared components, existing tokens, and stylesheet ownership before editing. Use #181A1D canvas, #202327 panels, #272B30 raised surfaces, #32373E default borders, #F3F4F6 primary text, and the documented semantic accents. Secondary/cancel buttons use #272B30 / #3E444D / #F3F4F6.
+Check desktop 1440x900 and mobile 390x844, contrast, focus, popovers, modal backdrop dismissal, overflow, and non-overlapping actions. Keep programming/CS learning content on-topic.
+Run npm run build and git diff --check. Report changed files, route/viewports inspected, exact check results, and remaining manual checks. Preserve unrelated work.
+```
+
+### Implement React.lazy() route code-splitting
+```text
+Work as Frontend Developer + Performance Benchmarker + Test Results Analyzer.
+Before inspection or edits, read WORKFLOW.md and DESIGN_SYSTEM.md, then read the selected agent files.
+Objective: reduce the Vite entry bundle warning (>500 kB) by splitting route page modules with React.lazy().
+Inspect the router, layouts, providers, route guards, imports, and current build output. Lazy-load appropriate route modules behind Suspense with a layout-consistent fallback; keep shared providers and shell code available where required.
+Verify direct route loads, refresh, protected routes, role navigation, loading behavior, and production build chunk output. Do not claim bundle improvement without comparing actual build output.
+Run npm run build and git diff --check. Report chunk evidence, affected routes, changed files, and untested paths. Preserve unrelated work.
+```
+
+### Remove legacy app.css overrides safely
+```text
+Work as Frontend Developer + UI Designer + Test Results Analyzer.
+Before inspection or edits, read WORKFLOW.md and DESIGN_SYSTEM.md, then read the selected agent files.
+Objective: remove obsolete rules from src/styles/app.css in scoped, verifiable slices.
+Inventory selector ownership and all consumers first. Confirm each replacement exists in the canonical token layer or owning feature stylesheet, then remove only the rules proven obsolete. Preserve cascade order, responsive behavior, and unrelated styles.
+After each feature slice, inspect desktop 1440x900 and mobile 390x844 for layout, contrast, clipping, focus, and interaction regressions. Do not delete app.css or its import until no required consumers remain.
+Run npm run build and git diff --check. Report selectors removed, replacement locations, visual evidence, and remaining legacy rules.
 ```
 
 ### Feature shipping
@@ -78,6 +113,7 @@ Label current behavior versus proposed capabilities. Do not deploy, purchase ser
 ```
 
 ## Shared working rules
+- Every UI/frontend task starts by reading root `WORKFLOW.md` and `DESIGN_SYSTEM.md` before editing.
 - Read selected role file and inspect relevant callers before editing.
 - Preserve six DemoContext modules and existing rules unless explicitly changed.
 - Declare React Hooks unconditionally before early returns.
@@ -88,4 +124,4 @@ Label current behavior versus proposed capabilities. Do not deploy, purchase ser
 - Keep handoffs concrete: files, behavior, evidence, limitations, and next decision.
 
 ## Design-system note
-The requested Graphite Studio Dark direction is recorded in relevant design personas and the UI-overhaul prompt. The repository's current `DESIGN_SYSTEM.md` describes a light-first warm paper palette. Treat this as an unresolved source-of-truth conflict and approve an update to the design constitution before broad visual-token migration.
+`DESIGN_SYSTEM.md` is the source of truth for Graphite Studio Dark in authenticated workspaces. Public-page exceptions must be explicitly scoped there. Follow its UI Defect Prevention Ruleset and the root `WORKFLOW.md` quality gates.

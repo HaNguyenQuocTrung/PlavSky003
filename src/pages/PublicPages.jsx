@@ -25,15 +25,12 @@ export function Home() {
             <em>Build what’s next.</em>
           </h1>
           <p>
-            PlavSky gives early-stage developers a focused path from first
-            concepts to real confidence.
+            Learn web fundamentals, JavaScript, programming logic, and the
+            command line through clear lessons, runnable examples, and practice.
           </p>
           <div className="hero-actions">
             <Button to="/register">
               Start learning <span>→</span>
-            </Button>
-            <Button to="/learning-paths" variant="secondary">
-              Explore paths
             </Button>
           </div>
           <div className="trust">
@@ -83,68 +80,33 @@ export function Home() {
       <section className="section">
         <div className="section-head">
           <div>
-            <span className="eyebrow">START WITH THE FOUNDATIONS</span>
-            <h2>Paths with a clear next step.</h2>
+            <span className="eyebrow">WHAT YOU’LL LEARN & HOW IT WORKS</span>
+            <h2>Three steps from curiosity to confidence.</h2>
           </div>
-          <Link to="/learning-paths">View all paths →</Link>
         </div>
-        <div className="path-grid">
-          {paths.map((p) => (
-            <PathCard key={p.id} path={p} />
-          ))}
-        </div>
-      </section>
-      <section className="benefits">
-        <div>
-          <span className="eyebrow">DESIGNED FOR FOCUS</span>
-          <h2>Less noise. More meaningful progress.</h2>
-        </div>
-        <div className="benefit-grid">
-          <article>
-            <span>01</span>
-            <h3>Structured momentum</h3>
-            <p>
-              Each lesson builds naturally on the last, so you can stay oriented
-              as you grow.
-            </p>
+        <div className="home-overview-grid">
+          <article className="home-overview-card">
+            <span className="home-overview-number">01</span>
+            <span className="home-overview-icon" aria-hidden="true">&lt;/&gt;</span>
+            <h3>Web & Frontend Foundations</h3>
+            <p>Build clear, responsive pages with HTML, CSS, and the browser fundamentals behind the web.</p>
           </article>
-          <article>
-            <span>02</span>
-            <h3>Practice as you go</h3>
-            <p>
-              Short checks and focused questions help turn ideas into durable
-              understanding.
-            </p>
+          <article className="home-overview-card">
+            <span className="home-overview-number">02</span>
+            <span className="home-overview-icon" aria-hidden="true">JS</span>
+            <h3>Core Programming Languages</h3>
+            <p>Learn JavaScript and programming logic through small examples that make each idea easier to apply.</p>
           </article>
-          <article>
-            <span>03</span>
-            <h3>Visible progress</h3>
-            <p>
-              See what you have learned and where to focus without turning
-              progress into pressure.
-            </p>
+          <article className="home-overview-card">
+            <span className="home-overview-number">03</span>
+            <span className="home-overview-icon" aria-hidden="true">⌘</span>
+            <h3>Hands-On Practice & Guided Hints</h3>
+            <p>Practice as you go, work with Terminal and Git, and use guided hints to understand your next step.</p>
           </article>
         </div>
-      </section>
-      <section className="how section">
-        <span className="eyebrow">HOW IT WORKS</span>
-        <h2>A simple rhythm for learning.</h2>
-        <div>
-          <article>
-            <b>1</b>
-            <h3>Choose a path</h3>
-            <p>Pick a foundation that matches your next goal.</p>
-          </article>
-          <article>
-            <b>2</b>
-            <h3>Learn in small steps</h3>
-            <p>Read, try, and check your understanding.</p>
-          </article>
-          <article>
-            <b>3</b>
-            <h3>Keep building</h3>
-            <p>Track your progress and return when you are ready.</p>
-          </article>
+        <div className="home-overview-cta">
+          <p>Ready to find your starting point?</p>
+          <Button to="/learning-paths">Explore Curriculum <span>→</span></Button>
         </div>
       </section>
     </>
@@ -202,10 +164,10 @@ export function About() {
         </Card>
         <Card>
           <span className="icon-box">◎</span>
-          <h2>The product</h2>
+          <h2>What you can learn</h2>
           <p>
-            Guided paths, approachable explanations, knowledge checks, and a
-            private view of your own learning progress.
+            Build with HTML and CSS, understand JavaScript and programming
+            logic, and use Terminal and Git to manage real projects.
           </p>
         </Card>
       </div>
@@ -239,7 +201,7 @@ export function Contact() {
     <div className="contact-page">
       <div>
         <span className="eyebrow">GET IN TOUCH</span>
-        <h1>Questions, ideas, or feedback?</h1>
+        <h1>Questions about learning to code?</h1>
         <p>
           We would love to hear what would make learning feel clearer. This is a
           demo form—messages are not delivered to a server.

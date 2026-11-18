@@ -128,8 +128,9 @@ function GoalForm({ initial, onSave, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="goal-modal-title"
+      onClick={onClose}
     >
-      <div className="goal-modal">
+      <div className="goal-modal" onClick={(event) => event.stopPropagation()}>
         <h2 id="goal-modal-title">
           {initial.id ? "Edit goal" : "Create a new goal"}
         </h2>
@@ -261,7 +262,7 @@ function GoalForm({ initial, onSave, onClose }) {
           {error && <p className="form-error">{error}</p>}
 
           <div className="goal-modal-actions">
-            <Button variant="ghost" type="button" onClick={onClose}>
+            <Button variant="secondary" type="button" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit">

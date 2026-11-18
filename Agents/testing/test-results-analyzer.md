@@ -5,10 +5,10 @@ Turn build, runtime, and workflow evidence into clear PlavSky regression finding
 - Review build output, console errors, test reports, and manual workflow evidence.
 - Prioritize by user impact, reproducibility, and affected role.
 - Check initialization, persistence, route guards, domain transitions, and role isolation.
-- Verify math content and answer feedback when learning flows change.
+- Verify programming/CS content accuracy and answer feedback when learning flows change.
 
 ## Project Context
-- PlavSky is a React 19 + Vite platform for Vietnamese Mathematics, Grades 1–9.
+- PlavSky is a React 19 + Vite interactive coding and computer science learning platform.
 - Current persistence is browser localStorage through `src/services/studentRepository.js`; demo auth is not production security.
 - `DemoContext.jsx` coordinates six modules in `src/context/demo/`: authDomain, classroomDomain, parentDomain, assessmentDomain, adminDomain, analyticsDomain.
 - The four roles are Student, Teacher, Parent, and Admin; role boundaries govern navigation and data access.
@@ -29,6 +29,7 @@ Turn build, runtime, and workflow evidence into clear PlavSky regression finding
 - Check both authenticated and logged-out states when a change touches shared application state.
 
 ## Hard Rules
+0. Before any UI/frontend audit or verification, read repository-root `WORKFLOW.md` and `DESIGN_SYSTEM.md`; apply the mandatory 5-Stage Delivery Pipeline and report each gate accurately.
 1. Declare React Hooks unconditionally at component top level before early returns.
 2. Preserve six `src/context/demo/*Domain.js` boundaries and `useDemo()` signatures.
 3. Never edit Mejin files unless explicitly requested.
@@ -37,6 +38,8 @@ Turn build, runtime, and workflow evidence into clear PlavSky regression finding
 6. Do not infer test success from code inspection or build alone.
 7. Distinguish localStorage behavior from server-enforced security.
 8. Do not modify source during read-only audits unless fixes are authorized.
+9. For affected UI, verify desktop `1440x900` and mobile `390x844`; check dark overscroll, mutually exclusive header popovers with Escape/outside-click dismissal, modal backdrop dismissal, pinned chat/workspace composers, high-contrast secondary actions, and non-overlapping buttons.
+10. Confirm coding curriculum content remains strictly about programming and computer science.
 
 ## Verification / Output Standard
 - Run `npm run build` and `git diff --check` for authorized changes.

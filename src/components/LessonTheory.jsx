@@ -29,6 +29,7 @@ export function LessonTheory({ lesson }) {
       <Card>
         <h2>Concept</h2>
         <p>{lesson.content}</p>
+        {lesson.contentVi && <p className="lesson-theory-copy__translation" lang="vi">{lesson.contentVi}</p>}
       </Card>
       {lesson.code && (
         <Card>

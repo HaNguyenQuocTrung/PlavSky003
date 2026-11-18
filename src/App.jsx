@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { PublicLayout, AppLayout } from "./layouts/Layouts";
 import {
   Home,
@@ -23,7 +23,6 @@ import {
   Progress,
   History,
   Profile,
-  Settings,
 } from "./pages/ActivityPages";
 import MejinPage from "./pages/MejinPage";
 import GoalsPage from "./pages/GoalsPage";
@@ -100,7 +99,7 @@ export default function App() {
         <Route path="/progress" element={<Progress />} />
         <Route path="/history" element={<History />} />
         <Route path="/profile" element={<Profile />} />
-        <Route path="/settings" element={<Settings />} />
+        <Route path="/settings" element={<Navigate to="/profile" replace />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>

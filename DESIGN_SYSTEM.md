@@ -1,14 +1,14 @@
 # PlavSky Design System
 
-## Tactile Academic Editorial & Mathematical Studio
+## Tactile Academic Editorial & Coding Studio
 
-**Status:** Design constitution for the next frontend visual refactor  
+**Status:** Active design constitution; Graphite Studio Dark is the canonical authenticated workspace theme
 **Audience:** Product design and frontend implementation  
-**Product:** Vietnamese Grade 1–9 Mathematics learning platform
+**Product:** Interactive coding and computer science learning web app
 
-PlavSky should feel like a carefully made mathematics workbook brought into a precise digital studio. Its visual language draws from graph paper, annotated exercise books, Swiss editorial composition, printed learning materials, and the quiet confidence of well-made stationery. The interface should feel warm, ordered, legible, and useful to learners aged across primary and lower-secondary school.
+PlavSky should feel like a focused coding studio: quiet graphite surfaces, precise rules, readable code and technical notation, and clear learning progression. The interface should feel ordered, legible, and useful to learners as they study programming and computer science.
 
-Every visual choice must support one of three things: understanding mathematical ideas, seeing learning progress clearly, or completing a learning task with confidence. Decoration must never compete with the lesson.
+Every visual choice must support one of three things: understanding programming and computer science concepts, seeing learning progress clearly, or completing a coding task with confidence. Decoration must never compete with the lesson.
 
 ---
 
@@ -44,42 +44,46 @@ These are hard constraints for all new and refactored UI. A component or page th
 
 ### Design intent
 
-Use a **light-first warm paper and deep ink** palette. The canvas should resemble archival paper; content should read like crisp printed ink. Subject colors are functional accents inspired by mathematical drafting tools and teacher correction marks.
+Use **Graphite Studio Dark** as the canonical authenticated workspace palette. The canvas, panels, and raised cards use distinct graphite levels; semantic accents identify progress, focus, attention, and errors. Public marketing pages may retain a separate palette only when explicitly scoped and documented.
 
 ### Core palette
 
 | Token | Value | Use |
 |---|---|---|
-| `--color-paper` | `#FBF9F5` | Main page canvas; warm archival paper |
-| `--color-paper-deep` | `#F4F0E8` | Recessed paper areas, worksheets, quiet section backgrounds |
-| `--color-paper-white` | `#FFFEFC` | Raised writing surfaces and reading panels |
-| `--color-ink` | `#18181B` | Primary text, headings, mathematical content |
-| `--color-ink-soft` | `#3F3F46` | Secondary headings and strong supporting text |
-| `--color-ink-muted` | `#71717A` | Captions, metadata, helper text; maintain readable contrast |
-| `--color-rule` | `#D6D0C5` | Hairline dividers, table rules, paper boundaries |
-| `--color-rule-strong` | `#A8A29E` | Emphasized borders and structural rules |
-| `--color-blueprint` | `#1D4ED8` | Cobalt Blueprint: links, selected controls, mathematical construction |
-| `--color-vermilion` | `#C2410C` | Terracotta/Vermilion: corrections, errors, important teacher annotations |
-| `--color-sage` | `#15803D` | Sage Chalkboard: correct answers, completed work, positive progress |
-| `--color-ochre` | `#B45309` | Ochre Highlighter: attention, hints, in-progress emphasis |
+| `--studio-canvas` | `#181A1D` | Main authenticated workspace canvas |
+| `--studio-panel` | `#202327` | Sidebar, panels, lesson reading surface |
+| `--studio-raised` | `#272B30` | Raised cards, inputs, selected work surfaces |
+| `--studio-hover` | `#2F343A` | Hover surface |
+| `--studio-border` | `#32373E` | Default border and divider |
+| `--studio-highlight` | `#3A4048` | Strong border and keycap edge |
+| `--studio-text` | `#F3F4F6` | Primary text and mathematical content |
+| `--studio-text-secondary` | `#9CA3AF` | Supporting text and descriptions |
+| `--studio-text-muted` | `#8B929B` | Quiet metadata with readable contrast on graphite surfaces |
+| `--studio-cyan` | `#22D3EE` | Active lesson, focus, selected controls, primary action |
+| `--studio-teal` | `#14B8A6` | Mathematical emphasis and progress accents |
+| `--studio-emerald` | `#10B981` | Verified completion and correct answers |
+| `--studio-amber` | `#F59E0B` | XP, hints, and attention states |
+| `--studio-coral` | `#EF4444` | Errors and destructive actions |
+
+The authenticated stylesheet also exposes `--font-ui`, `--font-editorial`, and `--font-mono`, the `--space-*` scale, `--radius-control` / `--radius-surface`, and `--motion-fast` / `--motion-standard`. Legacy `--color-*` aliases in `studio-dark.css` map older component styles to the graphite palette while those consumers are migrated.
 
 ### Semantic color rules
 
-- Use the four subject accents as semantic colors, not as decoration. A color must retain the same meaning throughout the product.
-- Use vermilion for an incorrect answer or an actionable error; do not use it for ordinary emphasis.
-- Use sage for verified correctness or completion; do not imply that a neutral state is successful.
-- Use ochre for a hint, caution, or attention state. Do not use it for destructive actions.
-- Use blueprint for interactive focus, links, selected states, and mathematical construction marks.
+- Use the studio accents as semantic colors, not as decoration. A color must retain the same meaning throughout the product.
+- Use coral for an incorrect answer or actionable error; do not use it for ordinary emphasis.
+- Use emerald for verified correctness or completion; do not imply that a neutral state is successful.
+- Use amber for XP, hints, caution, or attention. Do not use it for destructive actions.
+- Use cyan for interactive focus, links, active lessons, selected states, and mathematical construction marks; use teal for secondary mathematical emphasis.
 - Pair every semantic color with text, an icon, a shape, or another non-color cue. Color alone must never communicate correctness or status.
 - Maintain WCAG AA contrast for normal text and visible controls. Recheck every foreground/background pairing when tokens are changed.
 
 ### Surface and border rules
 
-- Main application canvas: `--color-paper`.
-- Primary reading/work surface: `--color-paper-white` with a `1px` solid `--color-rule` border.
-- Secondary surface: `--color-paper-deep`, used sparingly to distinguish a region or worksheet.
-- Prefer solid borders and clear tonal separation over shadows. If elevation is needed, use one restrained neutral shadow token; never a colored glow.
-- Standard corner radius: `6px`. Allowed range for ordinary components: `4px–8px`.
+- Main authenticated canvas: `--studio-canvas`.
+- Primary reading/work surface: `--studio-panel`; raised controls and cards use `--studio-raised`.
+- Separate surfaces through graphite tone and a `1px solid var(--studio-border)` boundary.
+- Prefer solid borders and tonal separation over shadows. Never use a colored glow.
+- Standard corner radius: `5px–6px`. Allowed range for ordinary components: `4px–8px`.
 - Use `1px` solid borders by default. Use `1.5px` for a selected or high-priority mathematical boundary where the stronger line is meaningful.
 
 ### CSS variable naming convention
@@ -104,9 +108,8 @@ Typography should combine editorial character with classroom clarity. Headings m
 
 ### Font roles
 
-- **Display and editorial headings:** use a distinctive serif face with Vietnamese diacritic coverage. `Playfair Display` may be retained for expressive display moments if the full Vietnamese glyph set renders correctly. Verify accents and tone marks at every weight before adoption.
-- **Interface and body:** use a highly legible humanist or geometric sans-serif with full Vietnamese support. `Manrope` is the current body candidate; evaluate its Vietnamese glyph rendering and small-size readability before making it the permanent system font.
-- **Mathematics, identifiers, and measured values:** use a tabular monospace face with clear distinction between similar characters. `DM Mono` is the current candidate. Math typesetting may use a dedicated math font when the renderer requires it.
+- **Interface and body:** use `Manrope`, with a sans-serif fallback and full Vietnamese diacritic support.
+- **Mathematics, identifiers, keycaps, and measured values:** use `DM Mono` with `font-variant-numeric: tabular-nums`.
 - **Brand wordmark:** `Sora` may remain reserved for the PlavSky wordmark. Do not use it as a fourth competing text voice across ordinary UI.
 
 ### Hierarchy rules
@@ -120,7 +123,7 @@ Typography should combine editorial character with classroom clarity. Headings m
 
 ### Numeric and mathematical typography
 
-- Enable tabular figures (`font-variant-numeric: tabular-nums`) for all aligned values, including XP, scores, percentages, durations, counts, dates, and progress metrics.
+- Enable tabular figures (`font-variant-numeric: tabular-nums`) for XP, scores, percentages, durations, counts, dates, progress metrics, and keycap labels.
 - Use the monospace numeric style for Student IDs and other fixed-format identifiers.
 - Student IDs must follow `PPSEYYNNNN`: `PPSE` prefix, two-digit school-year segment, and four-digit student-number segment. Render the entire identifier consistently; never insert spaces or use proportional numerals.
 - Mathematical expressions must be visually distinct from prose and must preserve conventional notation. Use a proper math renderer/font where needed; do not imitate equations with arbitrary letter spacing.
@@ -135,12 +138,20 @@ The interface should feel composed like an editorial page or a carefully ruled e
 ### Page composition
 
 - Establish a stable page margin and readable content measure. Do not stretch lesson text across the full desktop viewport.
-- Use asymmetric editorial splits for a primary learning task with supporting context—for example, a worked problem beside a compact hint or progress rail.
-- Use ruled ledger rows for histories, assignment lists, account records, and progress logs. Give rows clear labels, aligned values, and predictable separators.
+- Use a 50/50 split-screen studio for a focused lesson: theory and worked guidance on the left, interactive practice on the right. Collapse to a single-column reading order on narrow screens.
+- Use a connected node progression for lessons: emerald completed nodes, a cyan active node with a clear Start/Continue action, and muted slate upcoming nodes. Keep the sequence understandable without color alone.
+- On desktop, `.lesson-workspace` uses equal `minmax(0, 1fr)` columns for the 50/50 theory and practice split. At `900px` and below it becomes a single-column reading flow; at `620px` pane padding and option spacing tighten for mobile.
+- Use compact dark stat strips and crisp progress bars for XP and completion. Give the next useful action visual priority.
+- Use ruled ledger rows for histories, assignment lists, account records, and progress logs. Give rows clear labels, aligned tabular values, and predictable separators.
 - Use hairline dividers to group related material without enclosing every group in a card.
 - Use generous whitespace to separate conceptual sections. Spacing should reveal hierarchy, not merely fill a grid.
 - Reserve dense data grids for content that truly benefits from row/column comparison, such as teacher analytics or question banks.
 - On small screens, convert asymmetric splits into a deliberate reading order. Preserve task context and primary actions; do not simply shrink desktop columns.
+- **Container padding is mandatory:** bordered panels, cards, modal bodies, and empty-state surfaces must provide `20px–24px` of inner padding at desktop widths. Use at least `16px` on narrow screens when space is constrained. Headings and first/last content rows must never touch a container edge.
+- **Row spacing is mandatory:** sibling rows in lists, histories, filters, and action toolbars require a minimum `12px` gap or an equivalent `12px` vertical separation. Use `12px` as the default row gap; compact controls may use `8px` only within a single control group.
+- **Full-page chat constraint:** the Mejin workspace occupies the viewport below the `64px` authenticated top bar (`height: calc(100vh - 64px)`). Keep its header compact, message history independently scrollable, and composer visible at the bottom. The chat panel must use a min-height-safe flex column so long conversations never push the input below the viewport.
+- **Modal dismissal:** clicking the backdrop outside a modal dialog closes it. The dialog surface must stop click propagation so interaction inside the dialog never dismisses it. Backdrop and dialog behavior must remain keyboard-accessible.
+- **Progress presentation:** never render long, repetitive stacks of full-width progress bars for every available track. Summarize learner metrics, give active tracks visual priority, and show untouched tracks as a compact, scannable grid. Use progress bars only where they help explain meaningful in-progress work.
 
 ### Spacing scale
 
@@ -161,7 +172,7 @@ Use a consistent `4px` base unit. The shared scale is:
 
 Use the nearest scale value for most layout decisions. A one-off value is acceptable when the composition clearly requires it; repeated one-off values should become a token.
 
-### Mathematical workspaces and paper texture
+### Mathematical workspaces and graph texture
 
 - Use a subtle dot grid or drafting grid only in spaces where learners construct, calculate, plot, or annotate mathematics.
 - Build grid backgrounds with low-contrast CSS `radial-gradient` or `linear-gradient` patterns. Keep the lines subordinate to the writing surface and verify text contrast over them.
@@ -185,7 +196,7 @@ Interactions should feel like deliberate physical controls: a button has a clear
 
 ### Focus and state
 
-- Keyboard focus must be obvious: use a `2px` blueprint outline or a precise offset rule with sufficient contrast. Never remove the browser outline without an equally visible replacement.
+- Keyboard focus must be obvious: use a `2px` cyan outline with a precise offset. Never remove the browser outline without an equally visible replacement.
 - Focus must not depend on color alone. Preserve a visible outline shape and offset.
 - Selected, correct, incorrect, pending, and completed states need distinct visual treatments and explicit text labels where the meaning is important.
 - Respect `prefers-reduced-motion`. State changes must remain understandable when transitions are disabled.
@@ -212,11 +223,11 @@ Do not encode variants as unrelated extra classes such as `.primary` or `.blue`.
 
 Supported variants:
 
-- `primary`: the single highest-priority action in a local context; blueprint fill with high-contrast text and a crisp border.
-- `secondary`: a normal alternative action; paper surface, ink text, visible rule.
+- `primary`: the single highest-priority action in a local context; cyan fill with dark high-contrast text and a crisp border.
+- `secondary`: a normal alternative action; raised graphite surface, primary text, and visible rule.
 - `outline`: a low-emphasis action with a clear boundary and no filled surface.
 - `ghost`: a low-priority contextual action; transparent until hover/focus/press.
-- `danger`: destructive action; vermilion semantic treatment and explicit wording.
+- `danger`: destructive action; coral semantic treatment and explicit wording.
 
 Rules: use sentence case, preserve a visible focus ring, provide a real disabled state, and keep button heights and horizontal padding consistent. Avoid pill buttons. Icon-only buttons require an accessible name and a sufficiently large hit target.
 
@@ -226,9 +237,9 @@ Cards are reserved for content that forms a distinct work surface, such as a wor
 
 Supported variants:
 
-- `default`: paper-white surface, `1px` rule, `6px` radius, no or minimal shadow.
-- `worksheet`: paper surface with optional activity-specific grid/ruled background.
-- `inset`: recessed paper-deep region for supporting information.
+- `default`: graphite panel surface, `1px` studio border, `6px` radius, no or minimal shadow.
+- `worksheet`: raised graphite surface with optional activity-specific grid/ruled background.
+- `inset`: canvas surface for supporting information.
 - `interactive`: clear hover, focus, and pressed states; only use when the entire surface is actionable.
 - `flat`: no enclosing border or shadow; use when spacing and dividers provide sufficient structure.
 
@@ -238,7 +249,7 @@ Cards must have content-led padding. Avoid identical card heights and repeated i
 
 Badges communicate compact metadata or a clearly defined status. They must not become decoration.
 
-Supported semantic variants: `neutral`, `info`, `success`, `warning`, and `danger`, mapped respectively to ink/rule, blueprint, sage, ochre, and vermilion treatments.
+Supported semantic variants: `neutral`, `info`, `success`, `warning`, and `danger`, mapped respectively to graphite/rule, cyan, emerald, amber, and coral treatments.
 
 Use compact rectangular geometry with a `4px` radius. Keep labels short and readable. Do not use a badge for a primary action or repeat a status that is already obvious in the surrounding text.
 
@@ -248,7 +259,7 @@ Tables are for real comparisons and records. Use semantic table markup with a ca
 
 Supported variants:
 
-- `ledger`: ruled rows, open paper surface, minimal vertical borders; default for histories and records.
+- `ledger`: ruled rows, open graphite surface, minimal vertical borders; default for histories and records.
 - `data`: denser alignment for teacher/admin analytics and question data.
 - `comparison`: deliberate column alignment for comparing mathematical methods, answers, or learning options.
 
@@ -276,6 +287,7 @@ Required content: a clear label, a tabular value, and optional context or compar
 - Treat a lesson, worked solution, exercise, and review as different content forms. Give each a layout that supports its learning purpose.
 - Worked examples should show the problem, reasoning steps, and result in a clear sequence. Distinguish teacher annotations from the learner's own work.
 - Questions and answer choices must have generous hit areas and clear selected/correct/incorrect states.
+- Lesson workspaces expose `1`–`4` to select an answer and `Enter` to submit or advance. Ignore these shortcuts while focus is in an input, textarea, select, or editable region; show keycap hints beside the related action.
 - Progress should be described with meaningful labels and values. A bar or mark may support the explanation, but must not be the only signal.
 - Use age-appropriate language for Vietnamese learners in Grades 1–9. Keep mathematical vocabulary consistent with the lesson and curriculum level.
 - Do not rely on color to distinguish geometric objects, graph lines, or answer states. Add labels, line styles, markers, or patterns.
@@ -312,47 +324,94 @@ A layer is ready to proceed when:
 - Typography, Vietnamese glyphs, numeric alignment, and mathematical notation remain clear.
 - Keyboard focus, semantic states, contrast, and reduced-motion behavior are preserved.
 - Desktop and mobile layouts retain a clear reading order and usable controls.
-- The page feels like a mathematics learning environment built from paper, ink, rules, and precise notation—not a reskinned generic SaaS dashboard.
+- The page feels like a mathematics learning environment built from graphite surfaces, precise rules, and readable notation—not a reskinned generic SaaS dashboard.
 
 ---
 
-## 10. Current-State Audit Reference (Before Refactoring)
+## 10. Historical Baseline Audit (Before Graphite Studio Dark)
 
 This section records the observed baseline so future changes can be measured against the actual implementation.
 
 ### CSS architecture
 
 - The frontend uses **plain CSS**. There is no Tailwind utility layer or CSS-in-JS system in the inspected entrypoint.
-- `src/main.jsx` imports global, layout, component, page, application, brand, sidebar-collapse, and goals stylesheets. `app.css` is the large page-specific stylesheet at approximately 3,001 lines; it contains many feature and role-page rules.
+- `src/main.jsx` imports global, layout, component, page, application, brand, sidebar-collapse, goals, and Graphite Studio Dark stylesheets. `studio-dark.css` is loaded last so its authenticated workspace tokens and component rules take precedence.
+- `app.css` is the large page-specific stylesheet; it contains many feature and role-page rules. `studio-dark.css` owns the canonical authenticated workspace tokens and the student learning-studio compositions.
 - `global.css` defines the current `:root` variables and global element defaults. Other stylesheets mix those variables with repeated literal colors, radii, borders, and spacing values.
 - The current shared primitives in `src/components/UI.jsx` are small class-name wrappers: `Button`, `Card`, `ProgressBar`, `Badge`, and `Empty`. Variants are mostly passed as extra class strings rather than a formal component contract.
 - `BrandLogo.jsx` draws the emblem as inline SVG and defines navy, white, and monochrome tones. Its current brand colors are navy `#0E2A6E` and silver `#9AA3B2`; the wordmark uses Sora.
 - `Layouts.jsx` provides public, authenticated, and authentication layouts. The authenticated shell includes a fixed dark sidebar, top bar, role-specific navigation, and a mobile navigation variant.
 
-### Existing palette and typography
+### Palette and typography at the baseline inspection
 
-- Current global colors are cool and SaaS-oriented: navy `#0B1F3A`, blue `#168FE5`, pale blue `#E8F5FF`, ink `#12233B`, muted slate `#68758A`, light blue-gray rules `#DCE5EE`, white surfaces, and canvas `#F7F9FC`.
-- Semantic colors currently include green success `#16856C` and red danger `#BD4B55`; many components also use local pastel status backgrounds.
-- Global body text uses Manrope. Playfair Display is used for selected editorial headings, DM Mono for terminal-like content, and Sora for the brand wordmark.
-- The current system has no consistent numeric typography rule. Student IDs and some codes are bold and letter-spaced, but tabular numeral alignment is not established globally.
+- Before Graphite Studio Dark was introduced, global colors were navy `#0B1F3A`, blue `#168FE5`, pale blue `#E8F5FF`, ink `#12233B`, muted slate `#68758A`, light blue-gray rules `#DCE5EE`, white surfaces, and canvas `#F7F9FC`.
+- The baseline semantic colors included green success `#16856C` and red danger `#BD4B55`, alongside local pastel status backgrounds.
+- The baseline global body text used Manrope. Playfair Display appeared in selected editorial headings, DM Mono in terminal-like content, and Sora in the brand wordmark. The active authenticated stack now uses Manrope for interface/editorial text and DM Mono for mathematical notation, keycaps, identifiers, and tabular values.
+- Tabular numeral alignment was not consistently applied at baseline. The active studio styles now apply `font-variant-numeric: tabular-nums` to scores, XP, percentages, IDs, and measured values.
 
 ### Existing spacing, surfaces, and controls
 
-- Spacing is mostly authored as literal pixel values across feature stylesheets. There is no shared spacing scale.
-- The common `.card` has a white surface, `1px` border, `14px` radius, `23px` padding, and a soft shadow. Other page-specific cards use radii from roughly `8px` to `16px`.
-- Buttons use an `8px` radius. Primary buttons use a bright blue fill, a soft blue shadow, and a slight upward hover transform. Inputs generally use a `9px` radius and a blue focus glow.
-- Badges are compact blue-tinted labels; many state tags use fully rounded `99px` or `20px` corners.
-- Layouts use a mixture of flexbox and CSS Grid. Repeated three-column and two-column grids appear across feature, course, goal, and dashboard areas, alongside some useful asymmetric layouts.
+- At baseline, spacing was mostly authored as literal pixel values across feature stylesheets without a shared scale. The active studio root now provides the documented `--space-*` values.
+- The baseline `.card` used a white surface, `1px` border, `14px` radius, `23px` padding, and a soft shadow. Active authenticated surfaces use graphite levels, `1px solid var(--studio-border)`, and a standard `6px` radius.
+- Baseline buttons used an `8px` radius, bright blue fill, blue shadow, and upward hover transform; baseline inputs used a `9px` radius and blue focus glow. The active studio uses crisp graphite controls and a visible cyan focus outline.
+- Baseline badges were blue-tinted and many status tags used fully rounded geometry. The active studio uses compact rectangular status treatments.
+- The baseline used flexbox and CSS Grid across feature and dashboard areas. The active learning studio uses a connected node sequence, expandable curriculum sections, a 50/50 desktop workspace, and ledger rows; it collapses to one column at tablet widths.
 
 ### Specific patterns to replace or constrain
 
-- `src/styles/app.css` defines `.continue-card` with a dark blue gradient and a circular progress ring. This is a direct generic SaaS dashboard pattern; redesign it as a learning-focused editorial feature with a meaningful next step and restrained progress notation.
+- The baseline `.continue-card` in `src/styles/app.css` used a dark blue gradient and a circular progress ring. The Student dashboard now uses a node progression with an explicit next lesson and a restrained progress bar.
 - `src/styles/pages.css` uses a rotated dashboard preview with a large shadow and a floating card. The benefits section and “how” section use repeated three-column layouts with icon/number-led content. These patterns should be replaced with purposeful editorial composition and content-led sequences.
-- The shared `.card` and many page-specific card classes repeat white rounded rectangles with soft shadows. The `14px–16px` radii and uniform card treatment conflict with the required paper-and-ink language.
+- The pre-refactor shared `.card` and many page-specific card classes repeated white rounded rectangles with soft shadows. The `14px–16px` radii and uniform card treatment conflict with the current Graphite Studio Dark language.
 - `.goals-summary` uses four equal KPI cards, while `.role-dashboard-grid`, `.path-grid`, `.benefit-grid`, and other repeated grids make unrelated content feel like the same SaaS template.
 - `.demo-chip`, `.classroom-state`, `.goal-status`, and related status tags use pill-like geometry. Keep semantic labels, but move to compact, consistent rectangular badges.
 - `.auth-panel` uses a split dark-blue marketing panel and a decorative outlined orb with concentric glow-like rings. Recompose it around calm editorial typography and useful sign-in context.
-- The fixed dark navy sidebar and white top bar create a familiar generic SaaS shell. Retain role clarity and navigation behavior while redesigning its hierarchy, surfaces, and active states to fit the new system.
-- Current bright blue focus outlines, soft blue button shadows, and card elevation rely on glow/shadow feedback. Replace them with precise ink borders, blueprint focus marks, and mechanical pressed states.
+- The baseline fixed dark navy sidebar and white top bar created a generic SaaS shell. The authenticated shell now uses graphite surfaces, restrained active states, and cyan focus marks.
+- The pre-refactor bright blue focus outlines, soft blue button shadows, and card elevation relied on glow/shadow feedback. The active Graphite Studio Dark rules use precise borders, cyan focus marks, and mechanical pressed states.
 
 The audit is a baseline, not a requirement to remove every existing pattern indiscriminately. Preserve any composition that clearly improves mathematical understanding or task completion, then restyle it under the shared rules above.
+
+---
+
+## 11. UI Defect Prevention Ruleset
+
+These rules are release-blocking for shared UI and every affected route. Apply them during implementation and verify them at desktop `1440x900` and mobile `390x844`.
+
+### Root canvas and overscroll
+
+- Set `html`, `body`, and `#root` to `background-color: #181A1D`, `color-scheme: dark`, and `overscroll-behavior-y: none`.
+- Keep the root canvas dark across the full document so macOS rubber-band scrolling cannot expose a white browser background above or below the application.
+
+### Header popovers
+
+- Header popovers are mutually exclusive. Opening a popover closes any other open header popover.
+- Support dismissal with `Escape` and an outside click. Restore or preserve sensible focus behavior when a popover closes.
+- Do not let a popover remain visually open after its owning route or header state changes.
+
+### Secondary actions and modal dismissal
+
+- Secondary and cancel buttons use a high-contrast graphite treatment: surface `#272B30`, border `#3E444D`, and text `#F3F4F6`.
+- Maintain visible hover, pressed, disabled, and keyboard-focus states. Do not reduce text or border contrast to make secondary actions appear quiet.
+- Clicking the modal backdrop outside the dialog closes the modal. Stop propagation inside the dialog so its controls do not trigger backdrop dismissal. Preserve keyboard dismissal and usable focus management.
+
+### Full-viewport chat and split-screen containment
+
+- Use a strict three-tier flex column for full-viewport chat and split-screen workspaces:
+
+  ```css
+  .workspace-header { flex: 0 0 auto; }
+  .workspace-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .workspace-footer { flex: 0 0 auto; }
+  ```
+
+- The header remains fixed within the workspace, the body owns vertical scrolling, and the footer stays pinned and visible. The chat composer must remain reachable while message history grows.
+- Every intermediate flex/grid ancestor that must shrink needs `min-height: 0` (and `min-width: 0` where horizontal sizing requires it). Avoid fixed heights that clip content at mobile sizes.
+
+### Regression gate
+
+- Check both reference viewports for clipping, overflow, overlapping actions, contrast failures, and unreachable controls.
+- Verify keyboard operation, focus visibility, popover dismissal, modal dismissal, and pinned composer behavior on affected routes.
+- Keep lesson and learning content within the product's programming and computer science scope.

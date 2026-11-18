@@ -78,38 +78,42 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
         )}
         <div ref={end} />
       </div>
-      {messages.length === 0 && !compact ? (
-        <div className="prompt-chips">
-          {prompts.map((prompt) => (
-            <button
-              key={prompt}
-              onClick={() => {
-                if (sendMessage(prompt, context)) setDraft("");
-              }}
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <form className="mejin-compose" onSubmit={submit}>
-        <textarea
-          aria-label="Message Mejin"
-          placeholder="Ask Mejin a question…"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={keyDown}
-          rows={compact ? 2 : 3}
-        />
-        <button disabled={!draft.trim() || typing} type="submit">
-          Send
-        </button>
-      </form>
+      <div className="mejin-composer">
+        {!compact ? (
+          <div className="prompt-chips">
+            {prompts.map((prompt) => (
+              <button
+                key={prompt}
+                onClick={() => {
+                  if (sendMessage(prompt, context)) setDraft("");
+                }}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <form className="mejin-compose" onSubmit={submit}>
+          <textarea
+            aria-label="Message Mejin"
+            placeholder="Ask Mejin a question…"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={keyDown}
+            rows={compact ? 2 : 3}
+          />
+          <button disabled={!draft.trim() || typing} type="submit">
+            Send
+          </button>
+        </form>
+      </div>
     </section>
   );
 }
-export function MejinWidget() {
-  const [open, setOpen] = useState(false);
+export function MejinWidget({ open: controlledOpen, onOpenChange }) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
   return (
     <div className="mejin-widget">
       {open && <MejinChat compact onClose={() => setOpen(false)} />}

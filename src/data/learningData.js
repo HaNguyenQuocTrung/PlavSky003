@@ -1,4 +1,4 @@
-export const paths = [
+const codingPaths = [
   {
     id: "html-css",
     title: "HTML & CSS Fundamentals",
@@ -140,6 +140,69 @@ export const paths = [
           choices: ["push", "map", "find"],
           answer: 1,
           explanation: "map returns a new array from each source item.",
+        },
+      },
+    ],
+  },
+  {
+    id: "programming-logic",
+    title: "Programming Logic & Problem Solving",
+    domain: "General Programming",
+    level: "Beginner",
+    duration: "3 hours",
+    color: "#0f9f91",
+    description: "Build the problem-solving habits behind every programming language: algorithms, conditions, loops, and decomposition.",
+    lessons: [
+      {
+        id: "logic-algorithms",
+        title: "Think in algorithms",
+        time: "20 min",
+        content: "An algorithm is a finite sequence of clear steps that solves a problem. Describe the input, the work, and the expected output before writing code.",
+        code: "1. Read the two numbers\n2. Add them\n3. Display the sum",
+        check: {
+          question: "What should you identify before designing an algorithm?",
+          choices: ["Input and expected output", "The editor theme", "The file extension"],
+          answer: 0,
+          explanation: "Knowing the input and expected output defines the problem you need to solve.",
+        },
+      },
+      {
+        id: "logic-pseudocode",
+        title: "Write pseudocode",
+        time: "22 min",
+        content: "Pseudocode explains program steps in plain language. It helps you check the logic before committing to a specific programming language.",
+        code: "INPUT score\nIF score >= 50\n  OUTPUT \"Pass\"\nELSE\n  OUTPUT \"Try again\"",
+        check: {
+          question: "Why use pseudocode?",
+          choices: ["To replace all source code", "To plan logic without language syntax", "To make a program run faster"],
+          answer: 1,
+          explanation: "Pseudocode focuses on the steps and decisions rather than a language's exact syntax.",
+        },
+      },
+      {
+        id: "logic-conditions",
+        title: "Make decisions with conditions",
+        time: "25 min",
+        content: "A condition evaluates to true or false. Use if and else branches to choose which action your program should take.",
+        code: "const isMember = true;\nif (isMember) {\n  console.log(\"Welcome back\");\n} else {\n  console.log(\"Join us\");\n}",
+        check: {
+          question: "Which value can an if condition evaluate to?",
+          choices: ["true or false", "Only text", "Only arrays"],
+          answer: 0,
+          explanation: "A condition is evaluated as a Boolean: true or false.",
+        },
+      },
+      {
+        id: "logic-loops",
+        title: "Repeat work with loops",
+        time: "25 min",
+        content: "Loops repeat a block of instructions. Choose a loop when the same operation needs to run for a collection or until a condition changes.",
+        code: "for (let step = 1; step <= 3; step += 1) {\n  console.log(`Step ${step}`);\n}",
+        check: {
+          question: "What controls when a while loop stops?",
+          choices: ["Its condition becomes false", "The variable name", "The file closes"],
+          answer: 0,
+          explanation: "A while loop continues while its condition is true and stops when it becomes false.",
         },
       },
     ],
@@ -1003,7 +1066,7 @@ export const paths = [
   },
   {
     id: "terminal",
-    title: "Terminal Fundamentals",
+    title: "Terminal & Git Essentials",
     domain: "General Programming",
     level: "Beginner",
     duration: "2 hours",
@@ -1139,11 +1202,44 @@ export const paths = [
           explanation: "cat prints a file's contents to the terminal.",
         },
       },
+      {
+        id: "git-first-commit",
+        title: "Track your work with Git",
+        time: "30 min",
+        content: "Git records project changes as commits. Start a repository, inspect changed files, stage the work you want to save, then create a commit with a clear message.",
+        code: "git init\ngit status\ngit add README.md\ngit commit -m \"Add project notes\"",
+        check: {
+          question: "Which command records staged changes in the repository history?",
+          choices: ["git status", "git commit", "git init"],
+          answer: 1,
+          explanation: "git commit creates a snapshot from the changes currently staged in the index.",
+        },
+      },
     ],
   },
 ];
 
-export const practiceQuestions = [
+const vietnameseLessonNotes = {
+  "html-foundations": "HTML tạo cấu trúc và ý nghĩa cho trang web. Hãy dùng các thẻ ngữ nghĩa để trình duyệt và người đọc hiểu vai trò của từng phần.",
+  "css-selectors": "Bộ chọn CSS xác định phần tử cần tạo kiểu. Cascade quyết định quy tắc nào được áp dụng khi nhiều quy tắc cùng khớp.",
+  "layout-flexbox": "Flexbox sắp xếp các phần tử theo một trục. Thuộc tính justify-content căn chỉnh theo trục chính, còn align-items căn chỉnh theo trục phụ.",
+  "responsive-css": "Thiết kế responsive giúp giao diện thích nghi với nhiều kích thước màn hình. Hãy ưu tiên bố cục linh hoạt rồi bổ sung media query khi cần.",
+  "js-values": "Biến đặt tên cho dữ liệu. Dùng const khi không cần gán lại biến và let khi giá trị sẽ thay đổi.",
+  "js-conditions": "Câu lệnh điều kiện cho phép chương trình chọn hướng xử lý. if chạy khi điều kiện đúng và else xử lý trường hợp còn lại.",
+  "js-functions": "Hàm gom một thao tác thành phần có thể tái sử dụng. Tham số nhận dữ liệu đầu vào và return trả kết quả cho nơi gọi hàm.",
+  "js-arrays": "Mảng lưu nhiều giá trị theo thứ tự. map tạo mảng mới bằng cách biến đổi từng phần tử của mảng ban đầu.",
+  "logic-algorithms": "Thuật toán là chuỗi bước hữu hạn, rõ ràng để giải quyết một vấn đề. Trước khi viết code, hãy xác định dữ liệu đầu vào, cách xử lý và kết quả mong đợi.",
+  "logic-pseudocode": "Mã giả mô tả các bước bằng ngôn ngữ gần gũi, không phụ thuộc cú pháp của một ngôn ngữ lập trình cụ thể.",
+  "logic-conditions": "Điều kiện cho kết quả đúng hoặc sai. Dùng if và else để chương trình thực hiện hành động phù hợp với kết quả đó.",
+  "logic-loops": "Vòng lặp thực hiện lại một nhóm lệnh. Chọn vòng lặp khi cần xử lý từng phần tử hoặc lặp cho đến khi điều kiện thay đổi.",
+  "terminal-navigation": "Terminal nhận lệnh dưới dạng văn bản. pwd hiển thị thư mục hiện tại, còn ls liệt kê tệp và thư mục. Bài thực hành sử dụng môi trường mô phỏng an toàn.",
+  "terminal-directories": "Dùng cd kèm tên thư mục để di chuyển vào bên trong. Lệnh cd .. quay lại thư mục cha; dùng pwd để kiểm tra vị trí hiện tại.",
+  "terminal-create-files": "mkdir tạo thư mục mới, còn touch tạo tệp rỗng. Trong môi trường mô phỏng, thư mục cha phải tồn tại trước.",
+  "terminal-read-remove": "cat hiển thị nội dung tệp. rm xóa tệp trong môi trường mô phỏng; bài thực hành này không cho phép xóa thư mục.",
+  "git-first-commit": "Git lưu lại lịch sử thay đổi của dự án. Hãy khởi tạo repository, kiểm tra trạng thái, đưa tệp vào staging rồi tạo commit với thông điệp rõ ràng.",
+};
+
+const practiceQuestionBank = [
   {
     id: "p1",
     topic: "HTML",
@@ -1194,11 +1290,19 @@ export const practiceQuestions = [
   },
 ];
 
-export const PATH_DOMAINS = [
-  "Web Development",
-  "Game Development",
-  "General Programming",
+const pathDomains = [
+  ...new Set(codingPaths.map((path) => path.domain)),
 ];
+
+const paths = codingPaths.map((path) => ({
+  ...path,
+  lessons: path.lessons.map((lesson) => ({
+    ...lesson,
+    contentVi: vietnameseLessonNotes[lesson.id] || "",
+  })),
+}));
+const practiceQuestions = practiceQuestionBank;
+const PATH_DOMAINS = pathDomains;
 
 export const pathIcon = (id) => {
   if (id === "html-css") return "</>";
@@ -1211,6 +1315,8 @@ export const pathIcon = (id) => {
   return (id || "?").slice(0, 2);
 };
 
+export { paths, practiceQuestions, PATH_DOMAINS };
+
 export const quizzes = paths.map((path, index) => ({
   id: `${path.id}-quiz`,
   pathId: path.id,
@@ -1220,12 +1326,14 @@ export const quizzes = paths.map((path, index) => ({
     .slice(0, path.quizQuestionCount ?? 3)
     .map((lesson, i) => ({
       id: `q${index}${i}`,
+      lessonId: lesson.id,
       question: lesson.check.question,
       choices: lesson.check.choices,
       answer: lesson.check.answer,
       explanation: lesson.check.explanation,
     })),
 }));
-export const findPath = (id) => paths.find((p) => p.id === id);
+export const findPath = (id) =>
+  paths.find((p) => p.id === id);
 export const findLesson = (pathId, lessonId) =>
   findPath(pathId)?.lessons.find((l) => l.id === lessonId);
