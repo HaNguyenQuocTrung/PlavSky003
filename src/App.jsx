@@ -1,55 +1,46 @@
 import { Routes, Route, Navigate } from "react-router-dom";
+import { lazy, Suspense } from "react";
 import { PublicLayout, AppLayout } from "./layouts/Layouts";
-import {
-  Home,
-  About,
-  Contact,
-  Login,
-  Register,
-  AdminBootstrap,
-  NotFound,
-} from "./pages/PublicPages";
-import {
-  Dashboard,
-  LearningPaths,
-  PathDetail,
-  Lesson,
-} from "./pages/LearningPages";
-import {
-  Practice,
-  Quizzes,
-  QuizAttempt,
-  QuizResult,
-  Progress,
-  History,
-  Profile,
-} from "./pages/ActivityPages";
-import MejinPage from "./pages/MejinPage";
-import GoalsPage from "./pages/GoalsPage";
-import ClassroomPage from "./pages/ClassroomPage";
-import AdminRegistrationCodes from "./pages/AdminRegistrationCodes";
-import {
-  AdminAccounts,
-  AdminFeedback,
-  AdminQuestions,
-} from "./pages/AdminManagement";
-import {
-  AdminActivity,
-  AdminAssignments,
-  AdminClassrooms,
-  AdminConnections,
-} from "./pages/AdminSystemManagement";
-import { TeacherQuestionBank } from "./pages/QuestionBankPage";
-import {
-  StudentAssignmentAttempt,
-  StudentAssignments,
-  TeacherAssignmentReview,
-  TeacherAssignments,
-} from "./pages/AssignmentPages";
+const MejinPage = lazy(() => import("./pages/MejinPage"));
 import { useDemo } from "./context/DemoContext";
-import TeacherAnalytics from "./pages/TeacherAnalytics";
+const lazyNamed = (loader, name) => lazy(() => loader().then((module) => ({ default: module[name] })));
+const Home = lazyNamed(() => import("./pages/PublicPages"), "Home");
+const About = lazyNamed(() => import("./pages/PublicPages"), "About");
+const Contact = lazyNamed(() => import("./pages/PublicPages"), "Contact");
+const Login = lazyNamed(() => import("./pages/PublicPages"), "Login");
+const Register = lazyNamed(() => import("./pages/PublicPages"), "Register");
+const AdminBootstrap = lazyNamed(() => import("./pages/PublicPages"), "AdminBootstrap");
+const NotFound = lazyNamed(() => import("./pages/PublicPages"), "NotFound");
+const Dashboard = lazyNamed(() => import("./pages/LearningPages"), "Dashboard");
+const LearningPaths = lazyNamed(() => import("./pages/LearningPages"), "LearningPaths");
+const PathDetail = lazyNamed(() => import("./pages/LearningPages"), "PathDetail");
+const Lesson = lazyNamed(() => import("./pages/LearningPages"), "Lesson");
+const Practice = lazyNamed(() => import("./pages/ActivityPages"), "Practice");
+const Quizzes = lazyNamed(() => import("./pages/ActivityPages"), "Quizzes");
+const QuizAttempt = lazyNamed(() => import("./pages/ActivityPages"), "QuizAttempt");
+const QuizResult = lazyNamed(() => import("./pages/ActivityPages"), "QuizResult");
+const Progress = lazyNamed(() => import("./pages/ActivityPages"), "Progress");
+const History = lazyNamed(() => import("./pages/ActivityPages"), "History");
+const Profile = lazyNamed(() => import("./pages/ActivityPages"), "Profile");
+const GoalsPage = lazy(() => import("./pages/GoalsPage"));
+const ClassroomPage = lazy(() => import("./pages/ClassroomPage"));
+const AdminRegistrationCodes = lazy(() => import("./pages/AdminRegistrationCodes"));
+const AdminAccounts = lazyNamed(() => import("./pages/AdminManagement"), "AdminAccounts");
+const AdminFeedback = lazyNamed(() => import("./pages/AdminManagement"), "AdminFeedback");
+const AdminQuestions = lazyNamed(() => import("./pages/AdminManagement"), "AdminQuestions");
+const AdminActivity = lazyNamed(() => import("./pages/AdminSystemManagement"), "AdminActivity");
+const AdminAssignments = lazyNamed(() => import("./pages/AdminSystemManagement"), "AdminAssignments");
+const AdminClassrooms = lazyNamed(() => import("./pages/AdminSystemManagement"), "AdminClassrooms");
+const AdminConnections = lazyNamed(() => import("./pages/AdminSystemManagement"), "AdminConnections");
+const TeacherQuestionBank = lazyNamed(() => import("./pages/QuestionBankPage"), "TeacherQuestionBank");
+const StudentAssignmentAttempt = lazyNamed(() => import("./pages/AssignmentPages"), "StudentAssignmentAttempt");
+const StudentAssignments = lazyNamed(() => import("./pages/AssignmentPages"), "StudentAssignments");
+const TeacherAssignmentReview = lazyNamed(() => import("./pages/AssignmentPages"), "TeacherAssignmentReview");
+const TeacherAssignments = lazyNamed(() => import("./pages/AssignmentPages"), "TeacherAssignments");
+const TeacherAnalytics = lazy(() => import("./pages/TeacherAnalytics"));
 export default function App() {
   return (
+    <Suspense fallback={<main className="app-main">Loading workspace…</main>}>
     <Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<Home />} />
@@ -103,6 +94,7 @@ export default function App() {
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </Suspense>
   );
 }
 

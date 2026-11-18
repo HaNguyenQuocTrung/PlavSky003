@@ -1,5 +1,9 @@
 const accountRoles = ["Student", "Teacher", "Parent", "Admin"];
 
+export const createAccountId = () =>
+  globalThis.crypto?.randomUUID?.() ||
+  `acct-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+
 export const getTeacherRegistrationCodes = (state) =>
   Array.isArray(state.teacherRegistrationCodes)
     ? state.teacherRegistrationCodes
@@ -40,6 +44,8 @@ function makeRegistrationCode(existingCodes) {
 
 export function snapshotAccount(state) {
   const profile = { ...state.profile };
+  if (typeof profile.id !== "string" || !profile.id.trim())
+    profile.id = createAccountId();
   const role = profile.role || "Student";
   profile.role = role;
   return {
@@ -70,6 +76,13 @@ export function getStoredAccounts(state) {
             account.email.trim().toLowerCase() &&
           account.role === account.profile.role &&
           accountRoles.includes(account.role),
+      ).map((account) =>
+        typeof account.profile.id === "string" && account.profile.id.trim()
+          ? account
+          : {
+              ...account,
+              profile: { ...account.profile, id: createAccountId() },
+            },
       )
     : [];
   if (state.authenticated === false) return accounts;
@@ -126,6 +139,7 @@ export function createAuthActions({ state, setState, persistenceStatus }) {
     if (getAccountRegistry(state).some((item) => item.email === normalizedEmail))
       return { error: "This email already belongs to a demo account." };
     const profile = {
+      id: createAccountId(),
       name: name.trim(),
       email: normalizedEmail,
       role: "Admin",
@@ -233,7 +247,7 @@ export function createAuthActions({ state, setState, persistenceStatus }) {
     if (status !== "Active")
       return { error: `This Teacher Registration Code is ${status.toLowerCase()}.` };
 
-    const teacherProfile = { ...profile, email, role: "Teacher" };
+    const teacherProfile = { ...profile, id: createAccountId(), email, role: "Teacher" };
     const teacherState = {
       ...state,
       profile: teacherProfile,

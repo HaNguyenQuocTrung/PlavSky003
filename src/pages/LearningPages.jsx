@@ -16,6 +16,8 @@ import {
 import { TerminalLesson } from "./TerminalLesson";
 import { StudentIdDisplay } from "../components/StudentIdDisplay";
 import { AdminOverview } from "./AdminManagement";
+import { MejinChat } from "../components/MejinChat";
+import { canAccessMejin } from "../services/mejinPolicy";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -1042,6 +1044,12 @@ export function Lesson() {
             <p className="lesson-shortcut-hint">Press <kbd>1</kbd>–<kbd>4</kbd> to choose · <kbd>Enter</kbd> to submit or continue</p>
           </section>
         </div>
+        {canAccessMejin(state.profile.role, "embedded") && (
+          <section className="lesson-mejin" aria-label="Mejin lesson tutor">
+            <div className="lesson-pane-heading"><span className="eyebrow">03 / MEJIN TUTOR</span><span className="studio-mono">LESSON CONTEXT</span></div>
+            <MejinChat context={{ pathId: id, lessonId: lesson.id, lessonTitle: lesson.title, topic: path.title, lessonText: lesson.content }} />
+          </section>
+        )}
         <div className="lesson-actions">
           <Button
             variant="secondary"

@@ -1,59 +1,229 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useDemo } from "./DemoContext";
 import { createMejinResponse } from "../data/mejinResponses";
-const MejinContext = createContext();
-const initial = [];
-function read() {
+
+const MejinContext = createContext(null);
+const REQUEST_TIMEOUT_MS = 20000;
+const MAX_MESSAGE_LENGTH = 4000;
+
+function conversationStorageKey(userId, scope) {
+  return `mejin:conversation:${userId}:${scope}`;
+}
+
+function scopeForContext(context = {}) {
+  const scope = context.lessonId
+    ? `lesson:${String(context.pathId || "path").slice(0, 80)}:${String(context.lessonId).slice(0, 80)}`
+    : "standalone";
+  return scope.replace(/[^a-zA-Z0-9:_-]/g, "_");
+}
+
+function readConversationId(userId, scope) {
   try {
-    return JSON.parse(localStorage.getItem("plavsky-mejin")) || initial;
+    const value = sessionStorage.getItem(conversationStorageKey(userId, scope));
+    return typeof value === "string" && value.trim() && value.length <= 200 ? value : null;
   } catch {
-    return initial;
+    return null;
   }
 }
+
+function saveConversationId(userId, scope, conversationId) {
+  try {
+    if (conversationId) {
+      sessionStorage.setItem(conversationStorageKey(userId, scope), conversationId);
+    } else {
+      sessionStorage.removeItem(conversationStorageKey(userId, scope));
+    }
+  } catch {
+    // Private browsing or storage restrictions must not prevent tutoring.
+  }
+}
+
+function lessonContextFrom(value) {
+  if (!value || typeof value !== "object") return null;
+  const allowed = {};
+  for (const key of ["pathId", "lessonId", "lessonTitle", "topic", "lessonText"]) {
+    if (typeof value[key] === "string") allowed[key] = value[key].slice(0, 1200);
+  }
+  return Object.keys(allowed).length ? allowed : null;
+}
+
+function responseText(payload) {
+  const value = payload?.message ?? payload?.response ?? payload?.assistantMessage;
+  if (typeof value === "string") return value.trim().slice(0, 12000);
+  if (value && typeof value.content === "string") return value.content.trim().slice(0, 12000);
+  return "";
+}
+
 export function MejinProvider({ children }) {
-  const [messages, setMessages] = useState(read);
+  const { state } = useDemo();
+  const userId = state.authenticated === true ? state.profile?.id : null;
+  const [messages, setMessages] = useState([]);
   const [typing, setTyping] = useState(false);
-  useEffect(
-    () => localStorage.setItem("plavsky-mejin", JSON.stringify(messages)),
-    [messages],
-  );
-  const sendMessage = (raw, context) => {
-    const content = raw.trim();
-    if (!content || typing) return false;
-    setMessages((current) => [
-      ...current,
-      {
-        id: `u-${Date.now()}`,
-        role: "user",
-        content,
-        date: new Date().toISOString(),
-      },
-    ]);
+  const [status, setStatus] = useState("idle");
+  const [statusScope, setStatusScope] = useState(null);
+  const [error, setError] = useState("");
+  const [errorScope, setErrorScope] = useState(null);
+  const [failedMessage, setFailedMessage] = useState(null);
+  const previousUserId = useRef(userId);
+  const currentUserIdRef = useRef(userId);
+  const activeRequest = useRef(null);
+  currentUserIdRef.current = userId;
+
+  useEffect(() => {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    const previousId = previousUserId.current;
+    if (previousId && previousId !== userId) {
+      try {
+        const prefix = `mejin:conversation:${previousId}:`;
+        for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+          const key = sessionStorage.key(index);
+          if (key?.startsWith(prefix)) sessionStorage.removeItem(key);
+        }
+      } catch {
+        // Storage restrictions must not prevent account switching.
+      }
+    }
+    previousUserId.current = userId;
+    setMessages([]);
+    setTyping(false);
+    setStatus("idle");
+    setStatusScope(null);
+    setError("");
+    setErrorScope(null);
+    setFailedMessage(null);
+    return () => activeRequest.current?.abort();
+  }, [userId]);
+
+  const clearConversation = useCallback((scope) => {
+    setMessages((current) => current.filter((message) => message.scope !== scope));
+    if (userId && scope) saveConversationId(userId, scope, null);
+    if (statusScope === scope) setStatus("idle");
+    if (errorScope === scope) setError("");
+    if (failedMessage?.scope === scope) setFailedMessage(null);
+  }, [errorScope, failedMessage, statusScope, userId]);
+
+  const sendMessage = useCallback((raw, context = {}) => {
+    const content = typeof raw === "string" ? raw.trim() : "";
+    if (!content || content.length > MAX_MESSAGE_LENGTH || typing) return false;
+    const scopeKey = scopeForContext(context);
+    const currentUserId = userId;
+    const now = new Date().toISOString();
+    const userMessage = { id: `u-${Date.now()}`, role: "user", content, date: now, scope: scopeKey };
+
+    setMessages((current) => [...current, userMessage]);
     setTyping(true);
-    window.setTimeout(() => {
-      setMessages((current) => [
-        ...current,
-        {
+    setStatus("connecting");
+    setStatusScope(scopeKey);
+    setError("");
+    setErrorScope(scopeKey);
+
+    const fallback = (reason) => {
+      setFailedMessage({ content, context, scope: scopeKey });
+      setMessages((current) => [...current, {
+        id: `m-${Date.now()}`,
+        role: "mejin",
+        content: createMejinResponse(content, context),
+        date: new Date().toISOString(),
+        source: "offline",
+        scope: scopeKey,
+      }]);
+      setStatus("offline");
+      setError(reason);
+      setErrorScope(scopeKey);
+      setTyping(false);
+    };
+
+    if (!currentUserId) {
+      fallback("Your demo account has no active identity. A local learning hint is shown below.");
+      return true;
+    }
+
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const conversationId = readConversationId(currentUserId, scopeKey);
+    const body = {
+      ownerId: currentUserId,
+      mode: "plavsky_tutor",
+      message: content,
+      conversationId,
+      lessonContext: lessonContextFrom(context),
+    };
+
+    fetch("/api/mejin/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Mejin service returned HTTP ${response.status}.`);
+        const payload = await response.json();
+        if (currentUserIdRef.current !== currentUserId) return;
+        const answer = responseText(payload);
+        const nextConversationId = payload?.conversationId;
+        if (!answer || typeof nextConversationId !== "string" || !nextConversationId.trim() || nextConversationId.length > 200) {
+          throw new Error("Mejin returned an incomplete response. Please retry.");
+        }
+        saveConversationId(currentUserId, scopeKey, nextConversationId);
+        setMessages((current) => [...current, {
           id: `m-${Date.now()}`,
           role: "mejin",
-          content: createMejinResponse(content, context),
+          content: answer,
           date: new Date().toISOString(),
-        },
-      ]);
-      setTyping(false);
-    }, 650);
+          source: "service",
+          scope: scopeKey,
+        }]);
+        setStatus("ready");
+        setFailedMessage(null);
+      })
+      .catch((requestError) => {
+        if (currentUserIdRef.current !== currentUserId) return;
+        const reason = requestError.name === "AbortError"
+          ? "Mejin took too long to respond. Your message is kept; retry when the service is available."
+          : requestError.message || "Mejin is unavailable. A local learning hint is shown below.";
+        fallback(reason);
+      })
+      .finally(() => {
+        window.clearTimeout(timeout);
+        if (activeRequest.current === controller) activeRequest.current = null;
+        if (currentUserIdRef.current === currentUserId) setTyping(false);
+      });
     return true;
-  };
-  const value = useMemo(
-    () => ({
-      messages,
-      typing,
-      sendMessage,
-      clearConversation: () => setMessages([]),
-    }),
-    [messages, typing],
-  );
-  return (
-    <MejinContext.Provider value={value}>{children}</MejinContext.Provider>
-  );
+  }, [typing, userId]);
+
+  const retryLastMessage = useCallback(() => {
+    if (!failedMessage || typing) return false;
+    return sendMessage(failedMessage.content, failedMessage.context);
+  }, [failedMessage, sendMessage, typing]);
+
+  const value = useMemo(() => ({
+    messages,
+    typing,
+    status,
+    statusScope,
+    error,
+    errorScope,
+    failedMessage,
+    sendMessage,
+    retryLastMessage,
+    clearConversation,
+  }), [messages, typing, status, statusScope, error, errorScope, failedMessage, sendMessage, retryLastMessage, clearConversation]);
+
+  return <MejinContext.Provider value={value}>{children}</MejinContext.Provider>;
 }
-export const useMejin = () => useContext(MejinContext);
+
+export const useMejin = (context = {}) => {
+  const value = useContext(MejinContext);
+  const scope = scopeForContext(context);
+  return {
+    ...value,
+    messages: value.messages.filter((message) => message.scope === scope),
+    status: value.statusScope === scope ? value.status : "idle",
+    error: value.errorScope === scope ? value.error : "",
+    failedMessage: value.failedMessage?.scope === scope ? value.failedMessage : null,
+    retryLastMessage: () => value.failedMessage?.scope === scope ? value.retryLastMessage() : false,
+    clearConversation: () => value.clearConversation(scope),
+  };
+};

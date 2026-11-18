@@ -592,6 +592,28 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .option-result { color: #6ee7b7; font: 700 9px var(--font-mono); }
 .lesson-workspace__submit { display: block; min-height: 48px; margin-top: auto; cursor: pointer; }
 .lesson-workspace__submit:disabled { border-color: var(--studio-border); background: var(--studio-raised); color: var(--studio-text-muted); cursor: not-allowed; }
+.lesson-mejin { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; padding: 18px; border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-panel); }
+.lesson-mejin .mejin-chat { min-height: 360px; border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-panel); color: var(--studio-text); }
+.lesson-mejin .mejin-chat-head, .lesson-mejin .mejin-messages, .lesson-mejin .mejin-compose { border-color: var(--studio-border); background: var(--studio-panel); color: var(--studio-text); }
+.lesson-mejin .mejin-chat-head b, .lesson-mejin .mejin-empty h3, .lesson-mejin .message p { color: var(--studio-text); }
+.lesson-mejin .mejin-chat-head small, .lesson-mejin .mejin-empty p { color: var(--studio-text-secondary); }
+.lesson-mejin .mejin-chat .mejin-chat-head > span:first-child { background: var(--studio-raised); color: var(--studio-cyan); }
+.lesson-mejin .mejin-messages { min-height: 220px; max-height: 360px; }
+.lesson-mejin .message p, .lesson-mejin .mejin-compose textarea { border: 1px solid var(--studio-border); background: var(--studio-raised); color: var(--studio-text); }
+.lesson-mejin .mejin-chat .message > span { background: var(--studio-highlight); color: var(--studio-cyan); }
+.lesson-mejin .mejin-chat .message.user p { background: var(--studio-raised); color: var(--studio-text); }
+.lesson-mejin .mejin-chat .prompt-chips button { border: 1px solid var(--studio-border); background: var(--studio-raised); color: var(--studio-text-secondary); }
+.lesson-mejin .mejin-chat .prompt-chips button:hover { border-color: var(--studio-teal); color: var(--studio-text); }
+.lesson-mejin .mejin-chat .message.typing i { background: var(--studio-cyan); }
+.lesson-mejin .mejin-compose button { min-height: 40px; border: 1px solid var(--studio-teal); border-radius: 5px; background: var(--studio-teal); color: #062b28; }
+.mejin-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 9px 14px; border-top: 1px solid var(--studio-border); background: var(--studio-panel); color: var(--studio-amber); font-size: 11px; }
+.mejin-status button { flex: none; padding: 6px 10px; border: 1px solid var(--studio-highlight); border-radius: 4px; background: var(--studio-raised); color: var(--studio-text); }
+.mejin-status button:focus-visible { outline: 2px solid var(--studio-cyan); outline-offset: 2px; }
+.mejin-message-source { display: block; margin-top: 6px; color: var(--studio-amber); font-size: 10px; }
+.mejin-keyboard-hint { margin: 0; padding: 0 14px 6px; color: var(--studio-text-muted); font-size: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .message.typing i { animation: none; opacity: 1; transform: none; }
+}
 .lesson-feedback { padding: 12px 14px; border: 1px solid var(--studio-border); border-radius: 5px; }
 .lesson-feedback b { font-size: 12px; }
 .lesson-feedback p { margin: 5px 0 0; color: var(--studio-text-secondary); font-size: 12px; line-height: 1.6; }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Card, ProgressBar, Empty } from "../components/UI";
 import { useGoals } from "../context/GoalsContext";
 import { useDemo } from "../context/DemoContext";
@@ -97,6 +97,14 @@ function formatLocalDate(dateStr) {
 function GoalForm({ initial, onSave, onClose }) {
   const [form, setForm] = useState(initial);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   const set = (key, val) => setForm((f) => ({ ...f, [key]: val }));
 

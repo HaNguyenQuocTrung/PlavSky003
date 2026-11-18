@@ -5,6 +5,7 @@ import { paths, pathIcon } from "../data/learningData";
 import { AuthLayout } from "../layouts/Layouts";
 import {
   getStoredAccounts,
+  createAccountId,
   saveAccountSnapshot,
   snapshotAccount,
   useDemo,
@@ -400,6 +401,7 @@ function AuthForm({ register = false }) {
               relationship: data.relationship,
             };
     const profile = {
+      id: createAccountId(),
       name: data.name.trim(),
       email,
       role: data.role,

@@ -2,9 +2,15 @@ import { useState } from "react";
 import { MejinChat } from "../components/MejinChat";
 import { useMejin } from "../context/MejinContext";
 import { Button } from "../components/UI";
+import { Navigate } from "react-router-dom";
+import { useDemo } from "../context/DemoContext";
+import { canAccessMejin } from "../services/mejinPolicy";
 export default function MejinPage() {
+  const { state } = useDemo();
   const { messages, clearConversation } = useMejin();
   const [confirm, setConfirm] = useState(false);
+  if (!canAccessMejin(state.profile.role))
+    return <Navigate to="/dashboard" replace />;
   return (
     <section className="mejin-page" aria-label="Mejin full-screen chat workspace">
       <header className="page-title mejin-title">

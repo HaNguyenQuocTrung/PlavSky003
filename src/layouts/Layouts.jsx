@@ -26,6 +26,7 @@ const studentNav = [
 const roleNav = {
   Teacher: [
     ["/dashboard", "Overview", "⌂"],
+    ["/mejin", "Mejin AI Tutor", "✦"],
     ["/classrooms", "Classrooms", "▦"],
     ["/question-bank", "Question Bank", "▤"],
     ["/assignments", "Assignments", "▣"],
@@ -33,6 +34,7 @@ const roleNav = {
   ],
   Parent: [
     ["/dashboard", "Overview", "⌂"],
+    ["/mejin", "Mejin AI Tutor", "✦"],
     ["/dashboard#children", "Student connections", "♙"],
     ["/dashboard#learning-progress", "Learning overview", "◔"],
     ["/dashboard#parent-assignments", "Assignments", "▣"],
@@ -55,7 +57,6 @@ const knownRoles = ["Student", "Teacher", "Parent", "Admin"];
 const studentRoutes = [
   "/goals",
   "/learning-paths",
-  "/mejin",
   "/practice",
   "/quizzes",
   "/progress",
