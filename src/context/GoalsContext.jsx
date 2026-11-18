@@ -89,16 +89,31 @@ export function GoalsProvider({ children }) {
   const deleteGoal = (id) =>
     setGoals((g) => g.filter((item) => item.id !== id));
 
+  const clearGoals = useCallback(() => {
+    try {
+      globalThis.localStorage?.removeItem("plavsky-goals");
+    } catch {
+      // In-memory goals are still cleared when browser storage is unavailable.
+    }
+    if (persistenceStatusRef.current === "initializing") {
+      pendingUpdates.current.push(() => []);
+    } else if (persistenceStatusRef.current === "ready") {
+      skipInitialWrite.current = false;
+    }
+    setGoalsValue([]);
+  }, []);
+
   const value = useMemo(
     () => ({
       goals,
       addGoal,
       updateGoal,
       deleteGoal,
+      clearGoals,
       persistenceStatus,
       persistenceError,
     }),
-    [goals, persistenceStatus, persistenceError],
+    [goals, persistenceStatus, persistenceError, clearGoals],
   );
 
   return (

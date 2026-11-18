@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
+import { useSettings } from "../context/SettingsContext";
 
 const categories = [
   "Bug Report",
@@ -12,6 +13,7 @@ const categories = [
 
 export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
   const { state, submitFeedback, persistenceStatus, persistenceError } = useDemo();
+  const { t } = useSettings();
   const location = useLocation();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
@@ -30,7 +32,7 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
     setError("");
     setSuccess("");
     if (!category || !subject.trim() || !description.trim()) {
-      setError("Choose a category and complete the subject and description.");
+      setError(t("feedbackRequired"));
       return;
     }
     submissionGuard.current = true;
@@ -50,7 +52,7 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
     setCategory("");
     setSubject("");
     setDescription("");
-    setSuccess("Thank you. Your feedback has been saved in this browser.");
+    setSuccess(t("feedbackThanks"));
   };
 
   return (
@@ -65,26 +67,26 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
         >
           <div className="global-feedback-heading">
             <div>
-              <span className="eyebrow">HELP US IMPROVE</span>
-              <h2 id="global-feedback-title">Share feedback</h2>
+              <span className="eyebrow">{t("feedbackEyebrow")}</span>
+              <h2 id="global-feedback-title">{t("shareFeedback")}</h2>
             </div>
             <button
               type="button"
               className="global-feedback-close"
-              aria-label="Close feedback form"
+              aria-label={t("closeFeedback")}
               onClick={() => setOpen(false)}
             >
               ×
             </button>
           </div>
           <p className="muted">
-            Saved locally in this browser. Sign-in is not required.
+            {t("feedbackLocal")}
             {state.authenticated &&
               ` Submitted as ${state.profile.email} (${state.profile.role || "Student"}).`}
           </p>
           <form onSubmit={submit} noValidate>
             <label>
-              Category
+              {t("category")}
               <select
                 autoFocus
                 value={category}
@@ -94,14 +96,14 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
                 }}
                 required
               >
-                <option value="">Choose a category</option>
+                <option value="">{t("chooseCategory")}</option>
                 {categories.map((item) => (
-                  <option key={item}>{item}</option>
+                  <option key={item} value={item}>{t(({ "Bug Report": "bugReport", "Feature Request": "featureRequest", "UI/UX Improvement": "uiImprovement", "Content Issue": "contentIssue", Other: "other" })[item])}</option>
                 ))}
               </select>
             </label>
             <label>
-              Subject
+              {t("subject")}
               <input
                 value={subject}
                 onChange={(event) => {
@@ -113,7 +115,7 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
               />
             </label>
             <label>
-              Description
+              {t("description")}
               <textarea
                 value={description}
                 onChange={(event) => {
@@ -142,7 +144,7 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
               type="submit"
               disabled={submitting || persistenceStatus !== "ready"}
             >
-              {submitting ? "Saving…" : "Submit feedback"}
+              {submitting ? t("saving") : t("submitFeedback")}
             </button>
           </form>
         </section>
@@ -158,7 +160,7 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
           setSuccess("");
         }}
       >
-        <span aria-hidden="true">✦</span> Feedback
+        <span aria-hidden="true">✦</span> {t("feedbackButton")}
       </button>
     </div>
   );

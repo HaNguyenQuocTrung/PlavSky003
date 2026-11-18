@@ -553,7 +553,7 @@ function StudentClassrooms({ state, context }) {
           </div>
         )}
       </section>
-      <section className="classroom-section">
+      <section className="classroom-section classroom-browse studio-panel">
         <div className="classroom-section-heading">
           <div>
             <h2>Browse classes</h2>
