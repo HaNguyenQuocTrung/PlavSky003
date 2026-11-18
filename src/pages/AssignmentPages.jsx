@@ -338,6 +338,7 @@ function AssignmentCard({
   onPublish,
   onArchive,
   teacher,
+  submissions,
 }) {
   const due = new Date(assignment.dueDate);
   const late = Date.now() > due.getTime();

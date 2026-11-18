@@ -27,7 +27,8 @@
 
 ### In scope
 
-- Align every existing Teacher and Admin route and its page-level components with Graphite Studio Dark.
+- Align every existing Teacher and Admin route and its page-level components with Graphite Studio Dark. The complete Teacher inventory is `TeacherDashboard` (in `LearningPages.jsx`), `ClassroomPage`, `QuestionBankPage`, `TeacherAssignments`, `TeacherAssignmentReview`, and `TeacherAnalytics`.
+- The complete Admin inventory is `AdminDashboard`, `AdminOverview`, `AdminAccounts`, `AdminClassrooms`, `AdminConnections`, `AdminQuestions`, `AdminAssignments`, `AdminFeedback`, `AdminRegistrationCodes`, and `AdminActivity`.
 - Apply consistent typography, surfaces, borders, spacing, controls, focus states, status treatments, and responsive layouts.
 - Preserve the current information architecture, workflows, business rules, and role access.
 - Make route transitions and direct route loads reliable when page content is loaded on demand.
@@ -62,8 +63,8 @@ Include empty, loading, error, disabled, success, and permission-denied states w
 
 ## 7. Measurable acceptance criteria
 
-- **AC-01:** Given a Teacher account, when each existing Teacher route is opened, then its page uses the documented Graphite Studio Dark visual language and all existing page actions remain available.
-- **AC-02:** Given an Admin account, when each existing Admin route is opened, then its page uses the documented Graphite Studio Dark visual language and all existing administrative actions remain available.
+- **AC-01:** Given a Teacher account, when each of the six Teacher pages is opened, then its page uses the documented Graphite Studio Dark visual language and all existing page actions remain available.
+- **AC-02:** Given an Admin account, when each of the ten Admin pages is opened, then its page uses the documented Graphite Studio Dark visual language and all existing administrative actions remain available.
 - **AC-03:** Given any in-scope page, when it is viewed at desktop `1440x900` and mobile `390x844`, then no primary content, labels, or actions are clipped, overlapped, or made unreachable by horizontal overflow.
 - **AC-04:** Given an interactive control on an in-scope page, when operated by keyboard, then it has a visible focus state and performs the same supported action as pointer interaction.
 - **AC-05:** Given a Student or Parent account, when the user opens a Teacher-only or Admin-only route directly or through navigation, then access is denied according to the existing role rules.
@@ -84,7 +85,7 @@ Include empty, loading, error, disabled, success, and permission-denied states w
 
 | ID | Question / assumption | Owner | Resolution needed by |
 |---|---|---|---|
-| Q-01 | Confirm whether any Teacher/Admin route is intentionally excluded from the visual migration. Default assumption: all current role-specific routes are included. | Product owner | Before plan approval |
+| Q-01 | Confirm whether any Teacher/Admin route is intentionally excluded from the visual migration. Resolution: all six Teacher pages and all ten Admin pages listed in Scope are included. | Product owner | Resolved 2026-11-19 |
 | Q-02 | Confirm the repository's current automated test infrastructure and identify any missing Vitest or Playwright setup as a release-blocking task. | Engineering owner | During plan approval |
 
 ## 10. Specification sign-off
@@ -92,4 +93,4 @@ Include empty, loading, error, disabled, success, and permission-denied states w
 - **Author:** [Human / agent preparing draft]
 - **Created:** 2026-11-19
 - **Approval record:** `APPROVAL.md`
-- **Specification status:** `PENDING` until the human reviewer records `APPROVED`.
+- **Specification status:** `APPROVED` by Ha Nguyen Quoc Trung on 2026-11-19; see `APPROVAL.md`.

@@ -18,6 +18,7 @@ import { StudentIdDisplay } from "../components/StudentIdDisplay";
 import { AdminOverview } from "./AdminManagement";
 import { MejinChat } from "../components/MejinChat";
 import { canAccessMejin } from "../services/mejinPolicy";
+import { useSettings } from "../context/SettingsContext";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -41,6 +42,7 @@ function choiceIndexFromKey(e, choiceCount) {
 }
 export function Dashboard() {
   const { state } = useDemo();
+  const { t } = useSettings();
   const role = state.profile.role || "Student";
   if (role === "Teacher") return <TeacherDashboard name={state.profile.name} />;
   if (role === "Parent") return <ParentDashboard name={state.profile.name} />;
@@ -58,13 +60,13 @@ export function Dashboard() {
     <>
       <div className="page-title studio-page-heading">
         <div>
-          <span className="eyebrow">STUDENT LEARNING STUDIO</span>
-          <h1>Keep moving forward.</h1>
-          <p>Continue your current node or open a curriculum section.</p>
+          <span className="eyebrow">{t("studentWorkspace")}</span>
+          <h1>{t("keepMoving")}</h1>
+          <p>{t("continueNode")}</p>
         </div>
         <div className="dashboard-heading-actions">
           <Button to="/learning-paths" variant="secondary">
-            Browse paths
+            {t("browsePaths")}
           </Button>
           {state.profile.role === "Student" && (
             <StudentIdDisplay studentId={state.profile.studentId} compact />
@@ -72,34 +74,34 @@ export function Dashboard() {
         </div>
       </div>
       <div className="stat-strip" aria-label="Learning statistics">
-        <div className="stat-strip__item"><span className="stat-strip__label">TOTAL XP</span><strong className="stat-strip__value">{state.xp.toLocaleString()}</strong></div>
-        <div className="stat-strip__item"><span className="stat-strip__label">LESSONS COMPLETE</span><strong className="stat-strip__value">{total}</strong></div>
-        <div className="stat-strip__item"><span className="stat-strip__label">QUIZZES PASSED</span><strong className="stat-strip__value">{Object.keys(state.quizResults).length}</strong></div>
-        <div className="stat-strip__item"><span className="stat-strip__label">CURRENT PATH</span><strong className="stat-strip__value">{pct}%</strong></div>
+        <div className="stat-strip__item"><span className="stat-strip__label">{t("totalXp")}</span><strong className="stat-strip__value">{state.xp.toLocaleString()}</strong></div>
+        <div className="stat-strip__item"><span className="stat-strip__label">{t("lessonsComplete")}</span><strong className="stat-strip__value">{total}</strong></div>
+        <div className="stat-strip__item"><span className="stat-strip__label">{t("quizzesPassed")}</span><strong className="stat-strip__value">{Object.keys(state.quizResults).length}</strong></div>
+        <div className="stat-strip__item"><span className="stat-strip__label">{t("currentPath")}</span><strong className="stat-strip__value">{pct}%</strong></div>
       </div>
       <section className="progression-section">
-        <div className="section-head compact"><div><span className="eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2>{active.title}</h2></div><Link to={`/learning-paths/${active.id}`}>View curriculum →</Link></div>
+        <div className="section-head compact"><div><span className="eyebrow">{t("pickUp")}</span><h2>{active.title}</h2></div><Link to={`/learning-paths/${active.id}`}>{t("viewCurriculum")} →</Link></div>
         <div className="progression-track">
           {active.lessons.map((lesson, index) => {
             const completed = (state.progress[active.id] || []).includes(lesson.id);
             const current = !completed && active.lessons.find((item) => !(state.progress[active.id] || []).includes(item.id))?.id === lesson.id;
             return <Link key={lesson.id} to={`/learning-paths/${active.id}/lessons/${lesson.id}`} className={`progression-node ${completed ? "is-complete" : current ? "is-current" : "is-upcoming"}`} aria-current={current ? "step" : undefined}>
               <span className="progression-node__marker">{completed ? "✓" : String(index + 1).padStart(2, "0")}</span>
-              <span className="progression-node__copy"><b>{lesson.title}</b><small>{lesson.time} · {completed ? "Completed" : current ? "Ready to continue" : "Up next"}</small></span>
-              {current && <span className="progression-node__action">{activeDoneCount ? "CONTINUE" : "START"} →</span>}
+              <span className="progression-node__copy"><b>{lesson.title}</b><small>{lesson.time} · {completed ? t("completed") : current ? t("readyContinue") : t("upNext")}</small></span>
+              {current && <span className="progression-node__action">{activeDoneCount ? t("continue") : t("start")} →</span>}
             </Link>;
           })}
         </div>
-        <div className="progression-footer"><span>{active.lessons.filter((lesson) => (state.progress[active.id] || []).includes(lesson.id)).length} / {active.lessons.length} nodes complete</span><div className="studio-progress"><i style={{ width: `${pct}%` }} /></div><span className="studio-mono">{pct}%</span></div>
+        <div className="progression-footer"><span>{active.lessons.filter((lesson) => (state.progress[active.id] || []).includes(lesson.id)).length} / {active.lessons.length} {t("nodesComplete")}</span><div className="studio-progress"><i style={{ width: `${pct}%` }} /></div><span className="studio-mono">{pct}%</span></div>
       </section>
       <section className="curriculum-overview">
-        <div className="section-head compact"><div><span className="eyebrow">YOUR CURRICULUM</span><h2>Learning paths</h2></div><Link to="/learning-paths">Browse all →</Link></div>
+        <div className="section-head compact"><div><span className="eyebrow">{t("yourCurriculum")}</span><h2>{t("learningPaths")}</h2></div><Link to="/learning-paths">{t("browseAll")} →</Link></div>
         {paths.map((path) => <details className="curriculum-accordion" key={path.id} open={path.id === active.id}>
           <summary><span><b>{path.title}</b><small>{path.domain} · {path.duration}</small></span><span className="curriculum-accordion__progress">{(state.progress[path.id] || []).length}/{path.lessons.length} · {pathPercent(state, path)}%</span></summary>
           <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => { const complete = (state.progress[path.id] || []).includes(lesson.id); return <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className={`node-dot ${complete ? "is-complete" : ""}`}>{complete ? "✓" : index + 1}</span><span>{lesson.title}</span><small>{complete ? "Done" : lesson.time}</small></Link>; })}</div>
         </details>)}
       </section>
-      <section className="recent-ledger"><div className="section-head compact"><h2>Recent activity</h2><Link to="/history">Open history →</Link></div>{state.history.length ? state.history.slice(0, 5).map((item) => <div className="studio-ledger-row" key={item.id}><span className="ledger-state">✓</span><div><b>{item.label}</b><small>{item.detail}</small></div><time>{new Date(item.date).toLocaleDateString()}</time></div>) : <Empty title="No activity recorded yet">Complete a lesson to add the first entry.</Empty>}</section>
+      <section className="recent-ledger"><div className="section-head compact"><h2>{t("recentActivity")}</h2><Link to="/history">{t("openHistory")} →</Link></div>{state.history.length ? state.history.slice(0, 5).map((item) => <div className="studio-ledger-row" key={item.id}><span className="ledger-state">✓</span><div><b>{item.label}</b><small>{item.detail}</small></div><time>{new Date(item.date).toLocaleDateString()}</time></div>) : <Empty title={t("noActivity")}>{t("completeLesson")}</Empty>}</section>
       <StudentConnections />
     </>
   );
@@ -117,38 +119,39 @@ function RoleDashboardSection({ id, title, description, status, action }) {
 }
 
 function TeacherDashboard({ name }) {
+  const { t } = useSettings();
   return (
     <>
       <div className="page-title">
         <div>
-          <span className="eyebrow">TEACHER WORKSPACE</span>
-          <h1>Welcome, {name.split(" ")[0]}.</h1>
-          <p>Create classes, review requests, and invite Students.</p>
+          <span className="eyebrow">{t("teacherWorkspace")}</span>
+          <h1>{t("welcome")}, {name.split(" ")[0]}.</h1>
+          <p>{t("teacherIntro")}</p>
         </div>
-        <Button to="/classrooms">Manage classrooms →</Button>
+        <Button to="/classrooms">{t("manageClassrooms")} →</Button>
       </div>
       <div className="role-dashboard-grid">
         <RoleDashboardSection
           id="classroom"
-          title="Classroom management"
+          title={t("classroomManagement")}
           description="Your classroom overview will appear here when classroom workflows are introduced."
           status="CLASSROOM"
         />
         <RoleDashboardSection
           id="students"
-          title="Students"
+          title={t("students")}
           description="No student roster is connected in this frontend demo."
           status="LEARNERS"
         />
         <RoleDashboardSection
           id="assignments"
-          title="Assignments"
+          title={t("assignments")}
           description="Assignment creation and tracking are planned for a later phase."
           status="TEACHING"
         />
         <RoleDashboardSection
           id="class-performance"
-          title="Class performance"
+          title={t("classPerformance")}
           description="Class-wide performance insights will be shown when classroom data is available."
           status="OVERVIEW"
         />
@@ -158,6 +161,7 @@ function TeacherDashboard({ name }) {
 }
 
 function ParentDashboard({ name }) {
+  const { t } = useSettings();
   const {
     state,
     requestParentConnection,
@@ -246,18 +250,18 @@ function ParentDashboard({ name }) {
     <>
       <div className="page-title">
         <div>
-          <span className="eyebrow">PARENT WORKSPACE</span>
-          <h1>Welcome, {name.split(" ")[0]}.</h1>
-          <p>Monitor learning progress and support each connected Student.</p>
+          <span className="eyebrow">{t("parentWorkspace")}</span>
+          <h1>{t("welcome")}, {name.split(" ")[0]}.</h1>
+          <p>{t("parentIntro")}</p>
         </div>
       </div>
       <section id="children" className="parent-dashboard-section">
         <div className="section-head compact">
-          <h2>Connected Students</h2>
+          <h2>{t("connectedStudents")}</h2>
         </div>
         <Card className="parent-connect-card">
-          <h3>Connect with a Student</h3>
-          <p>Enter the Student ID shared by the learner. Learning details stay private until approval.</p>
+          <h3>{t("connectStudent")}</h3>
+          <p>{t("connectStudentHelp")}</p>
           <form onSubmit={submitRequest}>
             <label htmlFor="student-connection-id">Student ID</label>
             <div className="connection-form-row">
@@ -269,7 +273,7 @@ function ParentDashboard({ name }) {
                 onChange={(event) => setStudentId(event.target.value)}
               />
               <Button type="submit" disabled={!studentId.trim()}>
-                Send request
+                {t("sendRequest")}
               </Button>
             </div>
           </form>
@@ -277,7 +281,7 @@ function ParentDashboard({ name }) {
         </Card>
         {connectedStudents.length > 0 ? (
           <div className="parent-student-picker">
-            <label htmlFor="parent-student-select">Viewing Student</label>
+            <label htmlFor="parent-student-select">{t("viewingStudent")}</label>
             <select
               id="parent-student-select"
               value={activeEmail}
@@ -364,7 +368,7 @@ function ParentDashboard({ name }) {
           <section className="parent-dashboard-section" id="learning-progress">
             <div className="section-head compact">
               <div>
-                <h2>Learning Progress</h2>
+                <h2>{t("learningProgress")}</h2>
                 <p>{overview.student.name} · Student ID {overview.student.studentId ? `${overview.student.studentId.slice(0, 6)}****` : "Unavailable"}</p>
               </div>
             </div>
@@ -386,7 +390,7 @@ function ParentDashboard({ name }) {
               unavailable, not estimated.
             </p>
             <Card className="parent-progress-card">
-              <h3>Learning Paths</h3>
+              <h3>{t("learningPaths")}</h3>
               {paths.map((path) => {
                 const done = (overview.progress[path.id] || []).length;
                 const percent = path.lessons.length
@@ -408,7 +412,7 @@ function ParentDashboard({ name }) {
             </Card>
             <div className="role-dashboard-grid parent-detail-grid">
               <Card id="parent-quiz-results">
-                <h3>Quiz Results</h3>
+                <h3>{t("quizResults")}</h3>
                 {quizResults.length === 0 ? (
                   <p className="muted">No quiz results are recorded yet.</p>
                 ) : (
@@ -427,7 +431,7 @@ function ParentDashboard({ name }) {
                 )}
               </Card>
               <Card>
-                <h3>Practice Activity</h3>
+                <h3>{t("practiceActivity")}</h3>
                 {history.filter((activity) =>
                   activity.label?.toLowerCase().includes("practice"),
                 ).length === 0 ? (
@@ -447,7 +451,7 @@ function ParentDashboard({ name }) {
               </Card>
             </div>
             <Card className="parent-activity-card">
-              <h3>Recent Learning Activities</h3>
+              <h3>{t("recentLearningActivities")}</h3>
               {datedHistory.length === 0 ? (
                 <p className="muted">No dated learning activities are available.</p>
               ) : (
@@ -479,7 +483,7 @@ function ParentDashboard({ name }) {
           <section className="parent-dashboard-section" id="parent-assignments">
             <div className="section-head compact">
               <div>
-                <h2>Assignments</h2>
+                <h2>{t("assignments")}</h2>
                 <p>Read-only status and grading information for {overview.student.name}.</p>
               </div>
             </div>
@@ -536,7 +540,7 @@ function ParentDashboard({ name }) {
           <section className="parent-dashboard-section" id="parent-goals">
             <div className="section-head compact parent-goals-heading">
               <div>
-                <h2>Learning Goals</h2>
+                <h2>{t("learningGoals")}</h2>
                 <p>Parent-created goals for {overview.student.name}.</p>
               </div>
               <Button
@@ -787,13 +791,14 @@ function StudentConnections() {
 }
 
 function AdminDashboard({ state }) {
+  const { t } = useSettings();
   return (
     <>
       <div className="page-title">
         <div>
-          <span className="eyebrow">ADMIN MANAGEMENT</span>
-          <h1>Management overview.</h1>
-          <p>Current account, question, and feedback records in this demo.</p>
+          <span className="eyebrow">{t("adminManagement")}</span>
+          <h1>{t("managementOverview")}</h1>
+          <p>{t("managementDescription")}</p>
         </div>
       </div>
       <AdminOverview state={state} />

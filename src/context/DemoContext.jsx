@@ -302,6 +302,14 @@ export function DemoProvider({ children }) {
         : [],
     }));
   }, [setState]);
+  const resetDemoWorkspace = useCallback(() => {
+    try {
+      globalThis.localStorage?.removeItem("plavsky-demo");
+    } catch {
+      // The in-memory workspace is still reset when browser storage is unavailable.
+    }
+    setState({ ...blank, authenticated: false });
+  }, [setState]);
   const value = useMemo(
     () => ({
       state,
@@ -355,10 +363,11 @@ export function DemoProvider({ children }) {
       saveParentGoal,
       deleteParentGoal,
       logout,
+      resetDemoWorkspace,
       persistenceStatus,
       persistenceError,
     }),
-    [state, persistenceStatus, persistenceError, logout],
+    [state, persistenceStatus, persistenceError, logout, resetDemoWorkspace],
   );
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }

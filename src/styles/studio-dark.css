@@ -151,6 +151,48 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .badge--danger { border-color: rgb(239 68 68 / 35%); background: rgb(239 68 68 / 12%); color: #fca5a5; }
 .app-shell hr { border-color: var(--studio-border); }
 .app-shell .student-id-value { color: var(--studio-text); }
+.app-shell .admin-filters, .app-shell .question-bank-filters, .app-shell .analytics-roster-tools { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(140px, 1fr)); gap: 12px; margin: 0 0 18px; padding: 18px; border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-panel); }
+.app-shell .admin-filters label, .app-shell .question-bank-filters label, .app-shell .analytics-roster-tools label { display: grid; min-width: 0; gap: 7px; color: var(--studio-text-secondary); font-size: 11px; font-weight: 700; }
+.app-shell .admin-filters input, .app-shell .admin-filters select, .app-shell .question-bank-filters input, .app-shell .question-bank-filters select, .app-shell .analytics-roster-tools input, .app-shell .analytics-roster-tools select { width: 100%; min-width: 0; min-height: 40px; }
+.app-shell .admin-record-list, .app-shell .registration-code-list, .app-shell .question-bank-list, .app-shell .assignment-list { display: grid; gap: 14px; }
+.app-shell .admin-record, .app-shell .registration-code-card, .app-shell .question-bank-record, .app-shell .assignment-card { display: grid; min-width: 0; gap: 14px; padding: 20px; }
+.app-shell .admin-record-heading, .app-shell .registration-code-header, .app-shell .assignment-card-header, .app-shell .analytics-roster-heading, .app-shell .analytics-student-heading { display: flex; min-width: 0; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.app-shell .admin-record-heading h2, .app-shell .registration-code-header h2 { margin: 0 0 5px; font-size: 15px; }
+.app-shell .admin-record-heading p, .app-shell .registration-code-meta, .app-shell .admin-feedback-meta { margin: 0; overflow-wrap: anywhere; font-size: 11px; }
+.app-shell .admin-detail-list, .app-shell .admin-metrics, .app-shell .admin-role-counts, .app-shell .analytics-metrics, .app-shell .analytics-class-metrics, .app-shell .analytics-overview-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+.app-shell .admin-role-counts { margin-bottom: 16px; }
+.app-shell .admin-role-counts > .card, .app-shell .admin-metrics > .card { display: grid; gap: 7px; padding: 14px; }
+.app-shell .admin-role-counts > .card span, .app-shell .admin-metrics > .card span { color: var(--studio-text-secondary); font-size: 11px; }
+.app-shell .admin-role-counts > .card b, .app-shell .admin-metrics > .card b { color: var(--studio-cyan); font: 600 22px/1.2 var(--font-mono); }
+.app-shell .admin-relationship-summary, .app-shell .admin-recent-activity { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.app-shell .admin-relationship-summary > .card, .app-shell .admin-recent-activity > .card { min-width: 0; padding: 18px; }
+.app-shell .role-dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.app-shell .role-dashboard-card { display: grid; align-content: start; gap: 10px; min-width: 0; min-height: 170px; padding: 20px; }
+.app-shell .role-dashboard-card h2 { margin: 0; font-size: 15px; }
+.app-shell .role-dashboard-card p { margin: 0; font-size: 12px; line-height: 1.65; }
+.app-shell .admin-detail-list > div, .app-shell .admin-metric, .app-shell .admin-metrics > div, .app-shell .analytics-metric, .app-shell .analytics-class-metrics > div { min-width: 0; padding: 12px; border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-raised); }
+.app-shell .admin-detail-list dt { color: var(--studio-text-muted); font-size: 10px; }
+.app-shell .admin-detail-list dd { margin: 4px 0 0; color: var(--studio-text); font-size: 12px; overflow-wrap: anywhere; }
+.app-shell .admin-system-actions, .app-shell .admin-account-control, .app-shell .registration-code-actions, .app-shell .question-bank-actions, .app-shell .question-editor-actions, .app-shell .assignment-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.app-shell .admin-record details, .app-shell .question-bank-record details { padding-top: 12px; border-top: 1px solid var(--studio-border); }
+.app-shell .admin-record summary, .app-shell .question-bank-record summary { color: var(--studio-cyan); font-size: 12px; cursor: pointer; }
+.app-shell .admin-record details h3 { margin: 14px 0 6px; font-size: 12px; }
+.app-shell .admin-record details p { overflow-wrap: anywhere; font-size: 11px; }
+.app-shell .question-editor, .app-shell .question-preview, .app-shell .question-bank-admin-section, .app-shell .analytics-section, .app-shell .analytics-roster-card, .app-shell .analytics-student-detail, .app-shell .analytics-detail-card { min-width: 0; padding: 20px; border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-panel); color: var(--studio-text); }
+.app-shell .question-editor-grid, .app-shell .assignment-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.app-shell .question-editor label, .app-shell .assignment-editor label, .app-shell .assignment-review-card label { display: grid; min-width: 0; gap: 7px; color: var(--studio-text-secondary); font-size: 11px; font-weight: 700; }
+.app-shell .question-editor input, .app-shell .question-editor select, .app-shell .question-editor textarea, .app-shell .assignment-editor input, .app-shell .assignment-editor select, .app-shell .assignment-editor textarea, .app-shell .assignment-review-card input, .app-shell .assignment-review-card textarea { width: 100%; min-width: 0; }
+.app-shell .question-choice-editor, .app-shell .question-choice-input, .app-shell .assignment-question-row, .app-shell .assignment-preview-question, .app-shell .assignment-response-card { min-width: 0; padding: 14px; border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-raised); }
+.app-shell .analytics-metric { display: grid; gap: 6px; }
+.app-shell .analytics-metric > b { color: var(--studio-cyan); font: 600 22px/1.2 var(--font-mono); }
+.app-shell .analytics-metric > span { color: var(--studio-text-secondary); font-size: 11px; }
+.app-shell .analytics-detail-grid, .app-shell .analytics-class-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.app-shell .analytics-path-row, .app-shell .analytics-record-row, .app-shell .analytics-attention-card, .app-shell .analytics-roster-meta { display: grid; gap: 7px; padding: 12px 0; border-bottom: 1px solid var(--studio-border); }
+.app-shell .analytics-path-row:last-child, .app-shell .analytics-record-row:last-child { border-bottom: 0; }
+.app-shell .analytics-path-row small, .app-shell .analytics-record-row small { color: var(--studio-text-muted); font-size: 10px; }
+.app-shell .analytics-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--studio-border); border-radius: 6px; }
+.app-shell .analytics-table { width: 100%; min-width: 620px; border-collapse: collapse; }
+.app-shell .analytics-table th, .app-shell .analytics-table td { padding: 11px 12px; border-bottom: 1px solid var(--studio-border); text-align: left; font-size: 11px; }
 .app-shell .global-feedback .global-feedback-trigger { border-color: var(--studio-border); background: var(--studio-panel); color: var(--studio-text); box-shadow: none; }
 .app-shell .global-feedback .global-feedback-panel { border-color: var(--studio-border); background: var(--studio-panel); color: var(--studio-text); box-shadow: 0 16px 48px rgb(0 0 0 / 40%); }
 
@@ -329,6 +371,11 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 /* Classroom cards and empty panels keep headings and copy off their edges. */
 .app-shell .classroom-form-card, .app-shell .classroom-card, .app-shell .classroom-section > .card, .app-shell .classroom-list > .card:has(.empty) { padding: 24px; }
 .app-shell .classroom-section.studio-panel { display: grid; gap: 14px; margin: 0 0 20px; padding: 24px; border: 1px solid #32373e; border-radius: 8px; background: #202327; color: #f3f4f6; }
+.app-shell .classroom-browse > .classroom-section-heading { margin: 0; }
+.app-shell .classroom-browse .classroom-filters { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(150px, 1fr)); gap: 14px; padding: 20px; }
+.app-shell .classroom-browse .classroom-filters label { min-width: 0; }
+.app-shell .classroom-browse .classroom-filters input,
+.app-shell .classroom-browse .classroom-filters select { width: 100%; min-width: 0; min-height: 42px; }
 .app-shell .classroom-subsection { padding: 16px; }
 .app-shell .classroom-section > .card .empty, .app-shell .classroom-list > .card:has(.empty) .empty { padding: 20px 8px; }
 
@@ -341,6 +388,10 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 @media (max-width: 900px) {
   .app-shell .progress-overview { grid-template-columns: minmax(0, 1fr); }
   .app-shell .available-track-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .classroom-browse .classroom-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .classroom-browse .classroom-filters label:first-child { grid-column: 1 / -1; }
+  .app-shell .admin-filters, .app-shell .question-bank-filters, .app-shell .analytics-roster-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .admin-filters label:first-child, .app-shell .question-bank-filters label:first-child { grid-column: 1 / -1; }
 }
 
 /* Three-card public curriculum overview */
@@ -395,6 +446,14 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .auth-form .form-foot { color: var(--studio-text-secondary); }
 
 @media (max-width: 620px) {
+  .app-shell .classroom-section.studio-panel { padding: 18px; }
+  .app-shell .classroom-browse .classroom-filters { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .app-shell .classroom-browse .classroom-filters label:first-child { grid-column: auto; }
+  .app-shell .admin-filters, .app-shell .question-bank-filters, .app-shell .analytics-roster-tools { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .app-shell .admin-filters label:first-child, .app-shell .question-bank-filters label:first-child { grid-column: auto; }
+  .app-shell .admin-record, .app-shell .registration-code-card, .app-shell .question-bank-record, .app-shell .assignment-card, .app-shell .question-editor, .app-shell .question-preview, .app-shell .question-bank-admin-section, .app-shell .analytics-section, .app-shell .analytics-roster-card, .app-shell .analytics-student-detail, .app-shell .analytics-detail-card { padding: 16px; }
+  .app-shell .question-editor-grid, .app-shell .assignment-form-grid, .app-shell .analytics-detail-grid, .app-shell .analytics-class-metrics { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .role-dashboard-grid, .app-shell .admin-relationship-summary, .app-shell .admin-recent-activity { grid-template-columns: minmax(0, 1fr); }
   .app-shell .topbar-tools { gap: 6px; }
   .app-shell .topbar .global-feedback-trigger, .app-shell .topbar .mejin-fab { min-height: 32px; padding: 6px 8px; font-size: 10px; }
   .app-shell .topbar .mejin-compact { position: fixed; top: 62px; right: 12px; }

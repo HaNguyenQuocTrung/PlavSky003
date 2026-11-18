@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   NavLink,
   Link,
@@ -11,6 +11,17 @@ import { Logo } from "../components/BrandLogo";
 import { useDemo } from "../context/DemoContext";
 import { MejinWidget } from "../components/MejinChat";
 import { GlobalFeedback } from "../components/GlobalFeedback";
+import { SettingsDrawer } from "../components/SettingsDrawer";
+import { useSettings } from "../context/SettingsContext";
+const navTranslationKeys = {
+  Overview: "overview", Classrooms: "classrooms", Assignments: "assignments",
+  "My Goals": "goals", "Learning paths": "learningPaths", "Mejin AI Tutor": "mejin",
+  Practice: "practice", Quizzes: "quizzes", Progress: "progress", History: "history",
+  Accounts: "accounts", "Parent–Student Connections": "connections", Questions: "questions",
+  Feedback: "feedback", "Registration Codes": "registrationCodes", "Activity History": "activity",
+  "Question Bank": "questionBank", Analytics: "analytics", "Student connections": "studentConnections",
+  "Learning overview": "learningOverview", "Learning goals": "learningGoals",
+};
 const studentNav = [
   ["/dashboard", "Overview", "⌂"],
   ["/classrooms", "Classrooms", "▦"],
@@ -96,11 +107,14 @@ export function PublicLayout() {
 }
 export function AppLayout() {
   const { state, persistenceStatus, logout } = useDemo();
+  const { t } = useSettings();
   const location = useLocation();
   const navigate = useNavigate();
   const topbarToolsRef = useRef(null);
   const [mejinOpen, setMejinOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const focusMode =
     /^\/learning-paths\/[^/]+\/lessons\/[^/]+\/?$/.test(location.pathname) ||
     /^\/quizzes\/[^/]+\/?$/.test(location.pathname);
@@ -206,7 +220,7 @@ export function AppLayout() {
           </button>
         </div>
         <p className="sidebar-label">
-          {role === "Student" ? "LEARN" : `${role.toUpperCase()} WORKSPACE`}
+          {t(`${role.toLowerCase()}Workspace`)}
         </p>
         <nav>
           {appNav.map(([to, label, icon]) => (
@@ -223,26 +237,22 @@ export function AppLayout() {
                   ? "active"
                   : "";
               }}
-              aria-label={label}
+              aria-label={t(navTranslationKeys[label] || label)}
               data-label={label}
             >
               <i>{icon}</i>
-              <span>{label}</span>
+              <span>{t(navTranslationKeys[label] || label)}</span>
             </NavLink>
           ))}
         </nav>
         <div className="side-bottom">
-          <NavLink
-            to="/profile"
-            aria-label="Profile"
-            data-label={state.profile.name}
-          >
-            <span className="avatar">{initials}</span>
-            <span>
-              <b>{state.profile.name}</b>
-              <small>{role} demo account</small>
-            </span>
-          </NavLink>
+          <div className="settings-profile-card">
+            <NavLink to="/profile" aria-label={state.profile.name} data-label={state.profile.name}>
+              <span className="avatar">{initials}</span>
+              <span><b>{state.profile.name}</b><small>{role} {t("demoAccount")}</small></span>
+            </NavLink>
+            <button type="button" className="settings-profile-trigger" onClick={() => setSettingsOpen(true)} aria-label={t("settings")} title={t("settings")}>⚙</button>
+          </div>
         </div>
       </aside>
       <div className="app-content">
@@ -250,7 +260,7 @@ export function AppLayout() {
           <div className="mobile-brand">
             <Logo variant="compact" />
           </div>
-          <span className="demo-chip">● Demo workspace</span>
+          <span className="demo-chip">● {t("demoWorkspace")}</span>
           <div className="topbar-tools" ref={topbarToolsRef}>
             {role === "Student" && (
               <MejinWidget
@@ -268,10 +278,10 @@ export function AppLayout() {
                 if (nextOpen) setMejinOpen(false);
               }}
             />
-            <NavLink className="top-profile" to="/profile">
-              <span className="avatar">{initials}</span>
-              {state.profile.name}
-            </NavLink>
+            <div className="settings-top-profile">
+              <NavLink className="top-profile" to="/profile" aria-label={state.profile.name}><span className="avatar">{initials}</span>{state.profile.name}</NavLink>
+              <button className="settings-top-trigger" type="button" onClick={() => setSettingsOpen(true)} aria-label={t("settings")} title={t("settings")}>⚙</button>
+            </div>
           </div>
         </header>
         <main className="app-main">
@@ -281,15 +291,16 @@ export function AppLayout() {
           {appNav.slice(0, 5).map(([to, label, icon]) => (
             <NavLink key={to} to={to} end={to === "/dashboard"}>
               <i>{icon}</i>
-              <span>{label}</span>
+              <span>{t(navTranslationKeys[label] || label)}</span>
             </NavLink>
           ))}
           <button type="button" onClick={handleLogout} aria-label="Log out">
             <i aria-hidden="true">↪</i>
-            <span>Log out</span>
+            <span>{t("logout")}</span>
           </button>
         </nav>
       </div>
+      <SettingsDrawer open={settingsOpen} onClose={closeSettings} />
     </div>
   );
 }

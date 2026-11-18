@@ -1,13 +1,13 @@
 # Technical Plan — Teacher & Admin Graphite Studio Dark Migration
 
-> Draft prepared for review. Implementation tasks and code changes are blocked until `APPROVAL.md` records `SPEC_STATUS: APPROVED` and then `PLAN_STATUS: APPROVED`.
+> Approved implementation plan. Human approval is recorded in `APPROVAL.md`.
 
 ## 1. Approved specification reference
 
 - **Feature folder:** `specs/001-teacher-admin-dark-studio/`
-- **Specification revision / commit:** Draft in current working tree; approval pending.
+- **Specification revision / commit:** Complete Teacher/Admin page inventory and acceptance criteria; human approval recorded 2026-11-19 in `APPROVAL.md`.
 - **Acceptance criteria:** AC-01 through AC-09.
-- **Open questions:** Q-01 route inventory confirmation; Q-02 test infrastructure inventory.
+- **Open questions:** Q-01 resolved: all six Teacher and ten Admin page components are in scope; Q-02 resolved: Vitest and Playwright are configured and the route matrix has been added.
 
 ## 2. Architecture and design
 
@@ -23,19 +23,21 @@
 |---|---|---|---|
 | Route definitions | `src/App.jsx` | Introduce lazy page imports and route loading boundaries for appropriate Teacher/Admin pages; preserve paths and route elements | Direct loads and navigation show a stable loading state |
 | Shared role shell | `src/layouts/Layouts.jsx` | Review shell, navigation, role guards, and loading presentation; change only where needed | Consistent role navigation and protected route behavior |
+| Teacher dashboard | `src/pages/LearningPages.jsx` (`TeacherDashboard`) | Verify and align dashboard overview | Consistent Teacher landing page |
 | Teacher classrooms | `src/pages/ClassroomPage.jsx` | Align Teacher classroom states, forms, lists, and actions | Consistent dark workspace |
 | Teacher analytics | `src/pages/TeacherAnalytics.jsx` | Align analytics hierarchy, tables, and responsive data views | Readable analytics |
 | Teacher question bank | `src/pages/QuestionBankPage.jsx` | Align question list, editing, filters, and admin manager section | Consistent question workflows |
 | Teacher assignments | `src/pages/AssignmentPages.jsx` | Align Teacher assignment and review views; preserve Student exports/behavior used by shared module | Consistent Teacher workflow |
+| Admin dashboard and overview | `src/pages/LearningPages.jsx` (`AdminDashboard`) and `src/pages/AdminManagement.jsx` (`AdminOverview`) | Verify both dashboard surfaces and shared overview | Consistent Admin landing and overview |
 | Admin account/content pages | `src/pages/AdminManagement.jsx` | Align accounts, questions, and feedback pages | Consistent Admin pages |
 | Admin oversight pages | `src/pages/AdminSystemManagement.jsx` | Align classrooms, connections, assignments, and activity pages | Consistent Admin pages |
 | Admin registration codes | `src/pages/AdminRegistrationCodes.jsx` | Align code creation and management states | Consistent Admin page |
 | Styles | `src/styles/studio-dark.css`, `src/styles/app.css`, `src/styles/pages.css`, `src/styles/components.css` | Trace ownership, add scoped replacements, remove only verified obsolete overrides | Consistent surfaces and responsive behavior |
 
-Route inventory to verify against `src/App.jsx` and `src/layouts/Layouts.jsx` before implementation:
+Complete route/page inventory verified against `src/App.jsx`, `src/layouts/Layouts.jsx`, and named exports:
 
-- Teacher: `/classrooms`, `/question-bank`, `/assignments`, `/assignments/:assignmentId/submissions`, `/teacher-analytics`.
-- Admin: `/admin/accounts`, `/admin/classrooms`, `/admin/connections`, `/admin/questions`, `/admin/assignments`, `/admin/feedback`, `/admin/registration-codes`, `/admin/activity`.
+- Teacher pages: `TeacherDashboard` (`/dashboard`), `ClassroomPage` (`/classrooms`), `QuestionBankPage` (`/question-bank`), `TeacherAssignments` (`/assignments`), `TeacherAssignmentReview` (`/assignments/:assignmentId/submissions`), `TeacherAnalytics` (`/teacher-analytics`).
+- Admin pages: `AdminDashboard` (`/dashboard`), `AdminOverview` (rendered within `AdminDashboard`), `AdminAccounts` (`/admin/accounts`), `AdminClassrooms` (`/admin/classrooms`), `AdminConnections` (`/admin/connections`), `AdminQuestions` (`/admin/questions`), `AdminAssignments` (`/admin/assignments`), `AdminFeedback` (`/admin/feedback`), `AdminRegistrationCodes` (`/admin/registration-codes`), `AdminActivity` (`/admin/activity`).
 - Shared route `/assignments` renders role-dependent content and must be handled without changing Student behavior.
 
 ## 4. Data schema and persistence
@@ -102,4 +104,4 @@ Confirm test runner availability and existing scripts before finalizing commands
 - **Author:** [Human / agent preparing draft]
 - **Created:** 2026-11-19
 - **Approval record:** `APPROVAL.md`
-- **Plan status:** `PENDING` until the human reviewer records `APPROVED`.
+- **Plan status:** `APPROVED` by Ha Nguyen Quoc Trung on 2026-11-19; see `APPROVAL.md`.
