@@ -11,6 +11,7 @@ import {
 } from "../data/learningData";
 import { useDemo, pathPercent } from "../context/DemoContext";
 import { useAuth } from "../context/AuthContext";
+import { gradeQuizAttempt } from "../services/gradingService";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -202,12 +203,9 @@ export function QuizAttempt() {
   const submit = () => {
     if (!quiz) return;
     if (Object.keys(answersRef.current).length < quiz.questions.length) return;
-    const score = quiz.questions.reduce(
-      (n, item) => n + (answersRef.current[item.id] === item.answer ? 1 : 0),
-      0,
-    );
-    saveQuiz(quiz.id, score, quiz.questions.length);
-    nav(`/quizzes/${quiz.id}/result`, { state: { answers: answersRef.current, score } });
+    const result = gradeQuizAttempt(quiz.questions, answersRef.current);
+    saveQuiz(quiz.id, result.score, result.total, answersRef.current);
+    nav(`/quizzes/${quiz.id}/result`, { state: { answers: answersRef.current, score: result.score } });
   };
   useEffect(() => {
     const handler = (e) => {
@@ -268,7 +266,7 @@ export function QuizResult() {
   const location = useLocation();
   const { state } = useDemo();
   const result = state.quizResults[quizId];
-  const answers = location.state?.answers || {};
+  const answers = location.state?.answers || result?.answers || {};
   if (!quiz || !result)
     return (
       <Empty title="No quiz result yet">
@@ -370,6 +368,17 @@ export function Progress() {
           )}
         </Card>
       </div>
+      <section className="available-tracks" aria-labelledby="assignment-results-heading">
+        <div className="section-head compact"><div><span className="eyebrow">ASSESSED WORK</span><h2 id="assignment-results-heading">Assignment results</h2></div></div>
+        {state.assignmentSubmissions.filter((submission) => submission.studentEmail === state.profile.email?.trim().toLowerCase() && submission.status !== "in_progress").length ? (
+          <div className="track-list">
+            {state.assignmentSubmissions.filter((submission) => submission.studentEmail === state.profile.email?.trim().toLowerCase() && submission.status !== "in_progress").sort((a, b) => new Date(b.updatedAt || b.submittedAt) - new Date(a.updatedAt || a.submittedAt)).map((submission) => {
+              const assignment = state.assignments.find((item) => item.id === submission.assignmentId);
+              return <Card key={submission.id} className="track-row"><span><b>{assignment?.title || "Assignment"}</b><small>{submission.status === "graded" ? "Graded" : "Awaiting teacher review"} · {new Date(submission.submittedAt).toLocaleDateString()}</small></span><strong>{submission.score === null ? "Pending" : `${submission.score}/${submission.totalPoints}`}</strong></Card>;
+            })}
+          </div>
+        ) : <p className="progress-empty">Completed assignment results will appear here.</p>}
+      </section>
       <section className="available-tracks">
         <div className="section-head compact"><div><span className="eyebrow">READY WHEN YOU ARE</span><h2>Available tracks</h2></div><span>{availableTracks.length} paths</span></div>
         <div className="available-track-grid">

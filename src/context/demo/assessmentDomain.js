@@ -1,4 +1,5 @@
 import { getClassrooms, isStudentAssignmentMember } from "./classroomDomain";
+import { calculateAssignmentScore } from "../../services/gradingService";
 
 export const getQuestionBank = (state) =>
   Array.isArray(state.questionBank) ? state.questionBank : [];
@@ -92,24 +93,7 @@ export function snapshotAssignmentQuestion(question, points) {
   };
 }
 
-export function calculateAssignmentScore(questions, answers, grades = {}) {
-  let score = 0;
-  for (const question of questions) {
-    if (question.type === "Short Answer") {
-      const grade = grades[question.questionId];
-      if (grade && Number.isFinite(grade.score)) score += grade.score;
-      continue;
-    }
-    const answer = answers[question.questionId];
-    if (
-      typeof answer === "string" &&
-      answer.trim().toLowerCase() ===
-        String(question.correctAnswer).trim().toLowerCase()
-    )
-      score += question.points;
-  }
-  return score;
-}
+export { calculateAssignmentScore };
 
 export function studentSubmissionView(submission) {
   if (!submission) return null;
@@ -180,6 +164,7 @@ export function createAssessmentActions({ state, setState, persistenceStatus }) 
           ? { ...question, ...validated.value, updatedAt }
           : question,
       ),
+      ...(role === "Admin" ? { adminActivity: [{ id: createQuestionId(), action: "question_updated", recordType: "question", recordId: questionId, summary: `Updated Question Bank question ${questionId}`, actorEmail: email, actorName: state.profile.name || email, timestamp: updatedAt }, ...(Array.isArray(current.adminActivity) ? current.adminActivity : [])].slice(0, 500) } : {}),
     }));
     return { success: true };
   };
@@ -216,6 +201,7 @@ export function createAssessmentActions({ state, setState, persistenceStatus }) 
             }
           : question,
       ),
+      ...(role === "Admin" ? { adminActivity: [{ id: createQuestionId(), action: archived ? "question_archived" : "question_restored", recordType: "question", recordId: questionId, summary: `${archived ? "Archived" : "Restored"} Question Bank question ${questionId}`, actorEmail: email, actorName: state.profile.name || email, timestamp: updatedAt }, ...(Array.isArray(current.adminActivity) ? current.adminActivity : [])].slice(0, 500) } : {}),
     }));
     return { success: true };
   };
@@ -678,6 +664,8 @@ export function createAssessmentActions({ state, setState, persistenceStatus }) 
       return { error: "Start this assignment before saving progress." };
     if (assignment.status !== "published" && !submission.submittedAt)
       return { error: "This archived assignment no longer accepts new work." };
+    if (!assignment.allowLateSubmissions && Date.now() > new Date(assignment.dueDate).getTime())
+      return { error: "The deadline has passed. This assignment does not allow further changes." };
     const validIds = new Set(submission.questionSnapshots.map((item) => item.questionId));
     if (Object.keys(answers).some((questionId) => !validIds.has(questionId)))
       return { error: "Answers include an unavailable question." };

@@ -39,6 +39,7 @@ import { createParentActions, getParentStudentConnections, getParentGoals } from
 import { createAssessmentActions, getQuestionBank, getAssignments, getAssignmentSubmissions } from "./demo/assessmentDomain";
 import { createAdminActions } from "./demo/adminDomain";
 import { createAnalyticsActions } from "./demo/analyticsDomain";
+import { hydrateWorkspaceRepositories, persistWorkspaceRepositories } from "../services/workspaceRepository";
 
 export { createAccountId, getStoredAccounts, saveAccountSnapshot, snapshotAccount };
 
@@ -49,6 +50,7 @@ export function DemoProvider({ children }) {
   const persistenceStatusRef = useRef("initializing");
   const initializationStarted = useRef(false);
   const pendingUpdates = useRef([]);
+  const repositoryWriteQueue = useRef(Promise.resolve());
   const skipInitialWrite = useRef(true);
   const setState = useCallback((update) => {
     if (persistenceStatusRef.current === "initializing") {
@@ -73,24 +75,27 @@ export function DemoProvider({ children }) {
       return;
     }
 
-    const updates = pendingUpdates.current.splice(0);
-    if (updates.length > 0) skipInitialWrite.current = false;
-    persistenceStatusRef.current = "ready";
-    setStateValue((loadedState) => {
-      const initialized = {
-        ...result.data,
-        profile: {
-          ...result.data.profile,
-          id: result.data.profile?.id || createAccountId(),
-        },
-      };
-      return updates.reduce(
-        (current, update) =>
-          typeof update === "function" ? update(current) : update,
-        initialized,
-      );
+    const initialized = {
+      ...result.data,
+      profile: {
+        ...result.data.profile,
+        id: result.data.profile?.id || createAccountId(),
+      },
+    };
+    hydrateWorkspaceRepositories(initialized).then((hydrated) => {
+      const updates = pendingUpdates.current.splice(0);
+      if (updates.length > 0) skipInitialWrite.current = false;
+      persistenceStatusRef.current = "ready";
+      setStateValue((loadedState) => updates.reduce(
+        (current, update) => typeof update === "function" ? update(current) : update,
+        hydrated,
+      ));
+      setPersistenceStatus("ready");
+    }).catch((error) => {
+      persistenceStatusRef.current = "blocked";
+      setPersistenceError({ code: "REPOSITORY_READ_FAILED", message: error.message || "Learning repositories could not be loaded." });
+      setPersistenceStatus("blocked");
     });
-    setPersistenceStatus("ready");
   }, []);
 
   useEffect(() => {
@@ -105,7 +110,15 @@ export function DemoProvider({ children }) {
       persistenceStatusRef.current = "blocked";
       setPersistenceError(result.error);
       setPersistenceStatus("blocked");
+      return;
     }
+    repositoryWriteQueue.current = repositoryWriteQueue.current
+      .then(() => persistWorkspaceRepositories(state))
+      .catch((error) => {
+        persistenceStatusRef.current = "blocked";
+        setPersistenceError({ code: "REPOSITORY_WRITE_FAILED", message: error.message || "Learning repositories could not be saved." });
+        setPersistenceStatus("blocked");
+      });
   }, [persistenceStatus, state]);
 
   useEffect(() => {
@@ -245,7 +258,7 @@ export function DemoProvider({ children }) {
       };
     });
   };
-  const saveQuiz = (quizId, score, total) => {
+  const saveQuiz = (quizId, score, total, answers = {}) => {
     const date = new Date().toISOString();
     const historyActivity = {
       id: Date.now(),
@@ -260,14 +273,14 @@ export function DemoProvider({ children }) {
           ...s,
           quizResults: {
             ...s.quizResults,
-            [quizId]: { score, total, date },
+            [quizId]: { score, total, date, answers },
           },
         };
       return {
         ...s,
         quizResults: {
           ...s.quizResults,
-          [quizId]: { score, total, date },
+          [quizId]: { score, total, date, answers },
         },
         xp: s.xp + Math.round((score / total) * 40),
         history: [historyActivity, ...s.history],
