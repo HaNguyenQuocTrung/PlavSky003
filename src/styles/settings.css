@@ -181,6 +181,11 @@ html[data-theme="light"] .google-picker { background: var(--studio-panel); }
 .settings-profile-card > a small { color: var(--studio-text-muted); font-size: 9px; }
 .app-shell .settings-profile-trigger { display: grid; width: 30px; height: 30px; flex: none; place-items: center; border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-raised); color: var(--studio-text-secondary); cursor: pointer; }
 .app-shell .settings-profile-trigger:hover, .app-shell .settings-profile-trigger:focus-visible { border-color: var(--studio-cyan); color: var(--studio-cyan); }
+.app-shell.sidebar-collapsed .settings-profile-card { flex-direction: column; justify-content: center; gap: 10px; }
+.app-shell.sidebar-collapsed .settings-profile-card > a { flex: none; justify-content: center; padding: 4px 0; }
+.app-shell.sidebar-collapsed .settings-profile-card > a > span:last-child { display: none; }
+.app-shell.sidebar-collapsed .settings-profile-card .avatar { width: 34px; height: 34px; aspect-ratio: 1; flex: 0 0 34px; border-radius: 50%; }
+.app-shell.sidebar-collapsed .settings-profile-trigger { width: 30px; height: 30px; }
 .settings-top-profile { display: flex; align-items: center; gap: 8px; }
 .app-shell .settings-top-trigger { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-raised); color: var(--studio-text-secondary); cursor: pointer; }
 .app-shell .settings-top-trigger:hover { border-color: var(--studio-cyan); color: var(--studio-cyan); }

@@ -1,28 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMejin } from "../context/MejinContext";
+import { useUiText } from "../context/SettingsContext";
 const prompts = [
-  "Explain this concept simply.",
-  "Give me a coding example.",
-  "Help me understand this error.",
-  "Quiz me on this lesson.",
+  ["Explain fractions with a simple example.", "Giải thích phân số bằng một ví dụ đơn giản."],
+  ["Help me solve a one-step equation.", "Giúp tôi giải phương trình một bước."],
+  ["Show me how to find the area of a triangle.", "Hướng dẫn tôi tính diện tích tam giác."],
+  ["Quiz me on basic algebra.", "Kiểm tra kiến thức đại số cơ bản của tôi."],
 ];
 export function MejinChat({ compact = false, onClose, context = {} }) {
   const { messages, typing, status, error, failedMessage, sendMessage, retryLastMessage } = useMejin(context);
+  const uiText = useUiText();
   const [draft, setDraft] = useState("");
   const end = useRef(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [messages, typing]);
-  useEffect(() => {
-    if (failedMessage) setDraft((current) => current || failedMessage.content);
-  }, [failedMessage]);
   const submit = (e) => {
     e?.preventDefault();
     if (sendMessage(draft, context)) setDraft("");
   };
   const keyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
+      if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
       e.preventDefault();
       submit();
     }
@@ -85,7 +85,9 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
       <div className="mejin-composer">
         {!compact ? (
           <div className="prompt-chips">
-            {prompts.map((prompt) => (
+            {prompts.map(([promptEn, promptVi]) => {
+              const prompt = uiText(promptEn, promptVi);
+              return (
               <button
                 key={prompt}
                 onClick={() => {
@@ -94,7 +96,8 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
               >
                 {prompt}
               </button>
-            ))}
+              );
+            })}
           </div>
         ) : null}
         <p className="mejin-keyboard-hint">Enter to send · Shift+Enter for a new line</p>

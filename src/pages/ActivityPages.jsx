@@ -12,6 +12,7 @@ import {
 import { useDemo, pathPercent } from "../context/DemoContext";
 import { useAuth } from "../context/AuthContext";
 import { gradeQuizAttempt } from "../services/gradingService";
+import { useUiText } from "../context/SettingsContext";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -39,6 +40,7 @@ export function Practice() {
     [submitted, setSubmitted] = useState(false),
     [done, setDone] = useState(false);
   const { addActivity } = useDemo();
+  const uiText = useUiText();
   const recorded = useRef(false);
   useEffect(() => {
     if (done && !recorded.current) {
@@ -50,6 +52,7 @@ export function Practice() {
     }
   }, [done]);
   const q = practiceQuestions[index];
+  const options = q?.choices?.slice(0, 4) || [];
   const indexRef = useRef(index);
   indexRef.current = index;
   const selectedRef = useRef(selected);
@@ -131,7 +134,7 @@ export function Practice() {
       </div>
       <div className="lesson-workspace practice-workspace">
         <section className="lesson-workspace__theory"><span className="eyebrow">01 / QUICK REVIEW</span><h2>{q.topic}</h2><div className="lesson-summary"><b>KEY IDEA</b><p>{q.explanation}</p></div><div className="lesson-theory-copy"><h3>Practice routine</h3><p>Read the question carefully, compare each option, then choose the answer that best fits the concept.</p></div><div className="lesson-formula-callout"><span className="eyebrow">SESSION PROGRESS</span><p className="studio-mono">{index + 1} / {practiceQuestions.length} questions</p><div className="studio-progress"><i style={{ width: `${((index + 1) / practiceQuestions.length) * 100}%` }} /></div></div></section>
-        <section className="lesson-workspace__practice"><div className="lesson-pane-heading"><span className="eyebrow">02 / PRACTICE QUESTION</span><Badge>{q.topic}</Badge></div><h2 className="studio-question-title">{q.question}</h2><div className="lesson-workspace__options">{q.choices.slice(0, 4).map((choice, i) => <button type="button" key={choice} className="lesson-workspace__option" aria-pressed={selected === i} disabled={submitted} onClick={() => setSelected(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === q.answer && <b className="option-result">CORRECT</b>}</button>)}</div>{submitted && <div className={`lesson-feedback ${selected === q.answer ? "is-correct" : "is-incorrect"}`} role="status"><b>{selected === q.answer ? "Correct" : "Review this concept"}</b><p>{q.explanation}</p></div>}<button type="button" className="lesson-workspace__submit" disabled={!submitted && selected === null} onClick={submitted ? next : () => setSubmitted(true)}>{submitted ? index === practiceQuestions.length - 1 ? "FINISH PRACTICE [Enter]" : "NEXT QUESTION [Enter] →" : "SUBMIT [Enter]"}</button><p className="lesson-shortcut-hint">Press <kbd>1</kbd>–<kbd>4</kbd> to choose · <kbd>Enter</kbd> to submit or advance</p></section>
+        <section className="lesson-workspace__practice"><div className="lesson-pane-heading"><span className="eyebrow">02 / PRACTICE QUESTION</span><Badge>{q.topic}</Badge></div><h2 className="studio-question-title">{q.question}</h2><div className="lesson-workspace__options">{options.map((choice, i) => <button type="button" key={choice} className="lesson-workspace__option" aria-pressed={selected === i} disabled={submitted} onClick={() => setSelected(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === q.answer && <b className="option-result">CORRECT</b>}</button>)}</div>{submitted && <div className={`lesson-feedback ${selected === q.answer ? "is-correct" : "is-incorrect"}`} role="status"><b>{selected === q.answer ? "Correct" : "Review this concept"}</b><p>{q.explanation}</p></div>}<button type="button" className="lesson-workspace__submit" disabled={!submitted && selected === null} onClick={submitted ? next : () => setSubmitted(true)}>{submitted ? index === practiceQuestions.length - 1 ? "FINISH PRACTICE [Enter]" : "NEXT QUESTION [Enter] →" : "SUBMIT [Enter]"}</button><p className="lesson-shortcut-hint" data-testid="practice-shortcut-hint">{uiText("Press", "Nhấn")} <kbd>1</kbd>–<kbd>{options.length}</kbd> {uiText("to choose", "để chọn")} · <kbd>Enter</kbd> {uiText("to submit or advance", "để nộp hoặc chuyển câu")}</p></section>
       </div>
     </div>
   );
