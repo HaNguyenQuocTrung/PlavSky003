@@ -112,6 +112,7 @@ export function AppLayout() {
   const { t } = useSettings();
   const location = useLocation();
   const navigate = useNavigate();
+  const role = state.profile.role || "Student";
   const topbarToolsRef = useRef(null);
   const [mejinOpen, setMejinOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -124,6 +125,11 @@ export function AppLayout() {
   useEffect(() => {
     setCollapsed(focusMode);
   }, [focusMode, location.pathname]);
+  useEffect(() => {
+    if (role !== "Parent" || location.pathname !== "/dashboard" || !location.hash) return;
+    const target = document.getElementById(location.hash.slice(1));
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [role, location.pathname, location.hash]);
   useEffect(() => {
     const closePopovers = (event) => {
       if (event.key === "Escape") {
@@ -150,7 +156,6 @@ export function AppLayout() {
       document.removeEventListener("pointerdown", closeOnOutsideClick);
     };
   }, []);
-  const role = state.profile.role || "Student";
   const appNav = role === "Student" ? studentNav : roleNav[role] || [];
   const studentOnlyRoute = studentRoutes.some(
     (route) =>
@@ -242,6 +247,12 @@ export function AppLayout() {
               }}
               aria-label={t(navTranslationKeys[label] || label)}
               data-label={label}
+              onClick={() => {
+                if (role === "Parent" && to.startsWith("/dashboard#")) {
+                  const targetId = to.split("#")[1];
+                  document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }
+              }}
             >
               <i>{icon}</i>
               <span>{t(navTranslationKeys[label] || label)}</span>

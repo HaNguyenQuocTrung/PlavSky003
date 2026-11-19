@@ -12,9 +12,10 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
   const { messages, typing, status, error, failedMessage, sendMessage, retryLastMessage } = useMejin(context);
   const uiText = useUiText();
   const [draft, setDraft] = useState("");
-  const end = useRef(null);
+  const messagesContainer = useRef(null);
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
+    const container = messagesContainer.current;
+    if (container) container.scrollTop = container.scrollHeight;
   }, [messages, typing]);
   const submit = (e) => {
     e?.preventDefault();
@@ -51,7 +52,7 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
           </div>
         ) : null}
       </header>
-      <div className="mejin-messages" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">
+      <div ref={messagesContainer} className="mejin-messages" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">
         {messages.length === 0 ? (
           <div className="mejin-empty">
             <span>✦</span>
@@ -79,7 +80,6 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
             </p>
           </div>
         )}
-        <div ref={end} />
       </div>
       {error && <div className="mejin-status" role="status"><span>{error}</span>{failedMessage && <button type="button" disabled={typing} onClick={() => { if (retryLastMessage()) setDraft(""); }}>Retry</button>}</div>}
       <div className="mejin-composer">

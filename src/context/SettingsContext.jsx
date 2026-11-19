@@ -86,6 +86,7 @@ const translations = {
     category: "Category", chooseCategory: "Choose a category", subject: "Subject", description: "Description", submitFeedback: "Submit feedback", saving: "Saving…",
     feedbackRequired: "Choose a category and complete the subject and description.", feedbackThanks: "Thank you. Your feedback has been saved in this browser.",
     bugReport: "Bug Report", featureRequest: "Feature Request", uiImprovement: "UI/UX Improvement", contentIssue: "Content Issue", other: "Other",
+    goalDeadlinePast: "The deadline cannot be in the past.",
   },
   VI: {
     overview: "Tổng quan", classrooms: "Lớp học", assignments: "Bài tập",
@@ -128,6 +129,7 @@ const translations = {
     category: "Danh mục", chooseCategory: "Chọn danh mục", subject: "Tiêu đề", description: "Mô tả", submitFeedback: "Gửi phản hồi", saving: "Đang lưu…",
     feedbackRequired: "Hãy chọn danh mục và nhập tiêu đề cùng mô tả.", feedbackThanks: "Cảm ơn bạn. Phản hồi đã được lưu trong trình duyệt này.",
     bugReport: "Báo lỗi", featureRequest: "Yêu cầu tính năng", uiImprovement: "Cải thiện giao diện/trải nghiệm", contentIssue: "Lỗi nội dung", other: "Khác",
+    goalDeadlinePast: "Hạn chót không được nằm trong quá khứ.",
   },
 };
 

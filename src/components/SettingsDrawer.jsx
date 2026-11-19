@@ -41,7 +41,7 @@ export function SettingsDrawer({ open, onClose }) {
   useEffect(() => {
     if (!open) return undefined;
     const previousFocus = document.activeElement;
-    firstFieldRef.current?.focus();
+    firstFieldRef.current?.focus({ preventScroll: true });
     const onKeyDown = (event) => {
       if (event.key === "Escape") {
         event.stopPropagation();
@@ -54,17 +54,17 @@ export function SettingsDrawer({ open, onClose }) {
         const last = items[items.length - 1];
         if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();
-          last.focus();
+          last.focus({ preventScroll: true });
         } else if (!event.shiftKey && document.activeElement === last) {
           event.preventDefault();
-          first.focus();
+          first.focus({ preventScroll: true });
         }
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      previousFocus?.focus?.();
+      previousFocus?.focus?.({ preventScroll: true });
       setPasswords({ current: "", next: "", confirm: "" });
       setAuthenticator(null);
       setBackupCodes([]);

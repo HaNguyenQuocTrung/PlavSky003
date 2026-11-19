@@ -39,6 +39,10 @@ function initialAssignment() {
   };
 }
 
+function currentLocalDateTime() {
+  return localDateTimeValue(new Date()).slice(0, 16);
+}
+
 function AssignmentForm({
   classes,
   activeQuestions,
@@ -116,6 +120,10 @@ function AssignmentForm({
   const save = (event) => {
     event.preventDefault();
     setError("");
+    if (form.dueDate && form.dueDate < currentLocalDateTime()) {
+      setError(t("The due date and time cannot be in the past.", "Ngày và giờ đến hạn không được ở trong quá khứ."));
+      return;
+    }
     const result = onSave({
       ...form,
       questionSelections: form.questionSelections.map(
@@ -199,6 +207,7 @@ function AssignmentForm({
             {t("Due date and time", "Ngày và giờ đến hạn")}
             <input
               type="datetime-local"
+              min={currentLocalDateTime()}
               value={form.dueDate}
               onChange={(event) =>
                 setForm((current) => ({
