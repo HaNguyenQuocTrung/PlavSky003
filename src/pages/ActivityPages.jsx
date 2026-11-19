@@ -10,6 +10,7 @@ import {
   pathIcon,
 } from "../data/learningData";
 import { useDemo, pathPercent } from "../context/DemoContext";
+import { useAuth } from "../context/AuthContext";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -631,6 +632,7 @@ export function History() {
 export function Profile() {
   const { state, setState, updateCurrentProfile, persistenceStatus, logout } = useDemo();
   const navigate = useNavigate();
+  const { signOut } = useAuth();
   const [form, setForm] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -656,7 +658,8 @@ export function Profile() {
     setIsDirty(false);
     setSaved(true);
   };
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try { await signOut(); } catch { /* Clear the local workspace even if the provider is unreachable. */ }
     logout();
     navigate("/login", { replace: true });
   };

@@ -222,8 +222,19 @@ test("logout and account switch clear the previous Mejin conversation pointer", 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
+  await page.evaluate(async () => {
+    const password = "demo1234";
+    const salt = "mejin-e2e-salt";
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+    const digest = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 120_000, hash: "SHA-256" }, key, 256);
+    const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    sessionStorage.setItem("plavsky_demo_credential:second@example.test", JSON.stringify({ salt, hash }));
+  });
   await page.getByLabel("Email").fill("second@example.test");
   await page.getByLabel("Password").fill("demo1234");
+  const challenge = await page.locator(".captcha-widget label strong").innerText();
+  const [left, right] = challenge.match(/\d+/g).map(Number);
+  await page.getByLabel(/Verify: solve/).locator("..").getByRole("textbox").fill(String(left + right));
   await page.getByRole("button", { name: /Sign in to demo/ }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("link", { name: /Second Student/ })).toBeVisible();

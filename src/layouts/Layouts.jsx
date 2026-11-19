@@ -13,6 +13,7 @@ import { MejinWidget } from "../components/MejinChat";
 import { GlobalFeedback } from "../components/GlobalFeedback";
 import { SettingsDrawer } from "../components/SettingsDrawer";
 import { useSettings } from "../context/SettingsContext";
+import { useAuth } from "../context/AuthContext";
 const navTranslationKeys = {
   Overview: "overview", Classrooms: "classrooms", Assignments: "assignments",
   "My Goals": "goals", "Learning paths": "learningPaths", "Mejin AI Tutor": "mejin",
@@ -107,6 +108,7 @@ export function PublicLayout() {
 }
 export function AppLayout() {
   const { state, persistenceStatus, logout } = useDemo();
+  const { signOut } = useAuth();
   const { t } = useSettings();
   const location = useLocation();
   const navigate = useNavigate();
@@ -201,7 +203,8 @@ export function AppLayout() {
     .map((x) => x[0])
     .slice(0, 2)
     .join("");
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try { await signOut(); } catch { /* Clear the local workspace even if the provider is unreachable. */ }
     logout();
     navigate("/login", { replace: true });
   };

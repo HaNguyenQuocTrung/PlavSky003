@@ -5,6 +5,7 @@ import { DemoProvider } from "./context/DemoContext";
 import { MejinProvider } from "./context/MejinContext";
 import { GoalsProvider } from "./context/GoalsContext";
 import { SettingsProvider } from "./context/SettingsContext";
+import { AuthProvider } from "./context/AuthContext";
 import App from "./App";
 import "./styles/global.css";
 import "./styles/layout.css";
@@ -21,6 +22,7 @@ createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>
       <DemoProvider>
+        <AuthProvider>
         <MejinProvider>
           <SettingsProvider>
             <GoalsProvider>
@@ -28,6 +30,7 @@ createRoot(document.getElementById("root")).render(
             </GoalsProvider>
           </SettingsProvider>
         </MejinProvider>
+        </AuthProvider>
       </DemoProvider>
     </BrowserRouter>
   </React.StrictMode>,
