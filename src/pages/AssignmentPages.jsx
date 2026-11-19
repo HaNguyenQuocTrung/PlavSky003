@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import { useDemo } from "../context/DemoContext";
 import { getAssignableQuestions } from "../data/adminData";
+import { useUiText } from "../context/SettingsContext";
 
 const questionTypes = ["Multiple Choice", "True / False", "Short Answer"];
 const difficultyLabels = {
@@ -38,6 +39,10 @@ function initialAssignment() {
   };
 }
 
+function currentLocalDateTime() {
+  return localDateTimeValue(new Date()).slice(0, 16);
+}
+
 function AssignmentForm({
   classes,
   activeQuestions,
@@ -45,6 +50,7 @@ function AssignmentForm({
   onSave,
   onCancel,
 }) {
+  const t = useUiText();
   const [form, setForm] = useState(() => {
     if (!initialValue) return initialAssignment();
     return {
@@ -114,6 +120,10 @@ function AssignmentForm({
   const save = (event) => {
     event.preventDefault();
     setError("");
+    if (form.dueDate && form.dueDate < currentLocalDateTime()) {
+      setError(t("The due date and time cannot be in the past.", "Ngày và giờ đến hạn không được ở trong quá khứ."));
+      return;
+    }
     const result = onSave({
       ...form,
       questionSelections: form.questionSelections.map(
@@ -136,11 +146,11 @@ function AssignmentForm({
 
   return (
     <Card className="assignment-editor">
-      <h2>{initialValue ? "Edit assignment" : "Create assignment draft"}</h2>
+      <h2>{initialValue ? t("Edit assignment", "Chỉnh sửa bài tập") : t("Create assignment draft", "Tạo bản nháp bài tập")}</h2>
       <form onSubmit={save} noValidate>
         <div className="assignment-form-grid">
           <label>
-            Class
+            {t("Class", "Lớp học")}
             <select
               value={form.classId}
               onChange={(event) =>
@@ -151,7 +161,7 @@ function AssignmentForm({
               }
               required
             >
-              <option value="">Choose a class</option>
+              <option value="">{t("Choose a class", "Chọn lớp học")}</option>
               {classes
                 .filter(
                   (classroom) =>
@@ -166,7 +176,7 @@ function AssignmentForm({
             </select>
           </label>
           <label>
-            Assignment title
+            {t("Assignment title", "Tên bài tập")}
             <input
               value={form.title}
               onChange={(event) =>
@@ -180,7 +190,7 @@ function AssignmentForm({
             />
           </label>
           <label>
-            Start date and time
+            {t("Start date and time", "Ngày và giờ bắt đầu")}
             <input
               type="datetime-local"
               value={form.startDate}
@@ -194,9 +204,10 @@ function AssignmentForm({
             />
           </label>
           <label>
-            Due date and time
+            {t("Due date and time", "Ngày và giờ đến hạn")}
             <input
               type="datetime-local"
+              min={currentLocalDateTime()}
               value={form.dueDate}
               onChange={(event) =>
                 setForm((current) => ({
@@ -209,7 +220,7 @@ function AssignmentForm({
           </label>
         </div>
         <label>
-          Instructions
+          {t("Instructions", "Hướng dẫn")}
           <textarea
             rows={3}
             maxLength={5000}
@@ -234,14 +245,13 @@ function AssignmentForm({
               }))
             }
           />
-          Allow submissions after the due date
+          {t("Allow submissions after the due date", "Cho phép nộp bài sau hạn")}
         </label>
         <fieldset className="assignment-question-picker">
-          <legend>Select active Question Bank questions</legend>
+          <legend>{t("Select active Question Bank questions", "Chọn câu hỏi đang hoạt động trong ngân hàng câu hỏi")}</legend>
           {questions.length === 0 ? (
             <p className="muted">
-              No active questions are available. Add questions in the Question
-              Bank first.
+              {t("No active questions are available. Add questions in the Question Bank first.", "Chưa có câu hỏi đang hoạt động. Hãy thêm câu hỏi vào Ngân hàng câu hỏi trước.")}
             </p>
           ) : (
             questions.map((question) => {
@@ -269,7 +279,7 @@ function AssignmentForm({
                   </label>
                   {selected && (
                     <label className="assignment-points">
-                      Points
+                      {t("Points", "Điểm")}
                       <input
                         type="number"
                         min="0.5"
@@ -295,12 +305,12 @@ function AssignmentForm({
           )}
         </fieldset>
         <div className="assignment-preview">
-          <span className="eyebrow">PREVIEW BEFORE PUBLISHING</span>
-          <h3>{form.title.trim() || "Assignment title"}</h3>
-          <p>{form.instructions.trim() || "Assignment instructions"}</p>
+          <span className="eyebrow">{t("PREVIEW BEFORE PUBLISHING", "XEM TRƯỚC KHI ĐĂNG")}</span>
+          <h3>{form.title.trim() || t("Assignment title", "Tên bài tập")}</h3>
+          <p>{form.instructions.trim() || t("Assignment instructions", "Hướng dẫn bài tập")}</p>
           <p>
             {classes.find((classroom) => classroom.id === form.classId)?.name ||
-              "No class selected"}
+              t("No class selected", "Chưa chọn lớp")}
             {" · "}
             {selectedQuestions.length} question
             {selectedQuestions.length === 1 ? "" : "s"}
@@ -325,10 +335,10 @@ function AssignmentForm({
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="assignment-form-actions">
-          <Button type="submit">{initialValue ? "Save changes" : "Save draft"}</Button>
+          <Button type="submit">{initialValue ? t("Save changes", "Lưu thay đổi") : t("Save draft", "Lưu bản nháp")}</Button>
           {onCancel && (
             <Button type="button" variant="secondary" onClick={onCancel}>
-              Cancel
+              {t("Cancel", "Hủy")}
             </Button>
           )}
         </div>
@@ -346,6 +356,7 @@ function AssignmentCard({
   teacher,
   submissions,
 }) {
+  const t = useUiText();
   const due = validDate(assignment.dueDate);
   const late = due ? Date.now() > due.getTime() : false;
   const isOverdue = teacher === false && !submission && late;
@@ -359,7 +370,7 @@ function AssignmentCard({
       <div className="assignment-card-header">
         <div>
           <span className={`feedback-status ${assignment.status === "published" ? "resolved" : assignment.status === "archived" ? "closed" : ""}`}>
-            {teacher ? assignment.status : studentStatus}
+            {teacher ? t(assignment.status, ({ draft: "Bản nháp", published: "Đã đăng", archived: "Đã lưu trữ" })[assignment.status] || assignment.status) : t(studentStatus, ({ "Not Started": "Chưa bắt đầu", "In Progress": "Đang thực hiện", Submitted: "Đã nộp", Graded: "Đã chấm", Overdue: "Quá hạn" })[studentStatus])}
           </span>
           <h2>{assignment.title}</h2>
         </div>
@@ -368,55 +379,55 @@ function AssignmentCard({
       <p className="assignment-card-class">{assignment.className}</p>
       <p>{assignment.instructions}</p>
       <div className="assignment-card-meta">
-        <span>{assignment.questions.length} questions</span>
+        <span>{assignment.questions.length} {t("questions", "câu hỏi")}</span>
         {teacher && submissions && (
           <span>{submissions.length} submission{submissions.length === 1 ? "" : "s"}</span>
         )}
-        <span>{due ? `Due ${due.toLocaleString()}` : "No due date set"}</span>
-        {assignment.allowLateSubmissions && <span>Late submissions allowed</span>}
+        <span>{due ? `${t("Due", "Hạn nộp") } ${due.toLocaleString()}` : t("No due date set", "Chưa đặt hạn nộp")}</span>
+        {assignment.allowLateSubmissions && <span>{t("Late submissions allowed", "Cho phép nộp muộn")}</span>}
       </div>
       {teacher ? (
         <div className="assignment-card-actions">
           {assignment.status !== "archived" && (
             <Button type="button" variant="secondary" onClick={() => onEdit(assignment)}>
-              Edit
+              {t("Edit", "Chỉnh sửa")}
             </Button>
           )}
           {assignment.status === "draft" && (
             <Button type="button" onClick={() => onPublish(assignment)}>
-              Publish
+              {t("Publish", "Đăng bài")}
             </Button>
           )}
           {assignment.status !== "archived" && (
             <Button type="button" variant="ghost" onClick={() => onArchive(assignment)}>
-              Archive
+              {t("Archive", "Lưu trữ")}
             </Button>
           )}
           {assignment.status !== "draft" && (
             <Button to={`/assignments/${assignment.id}/submissions`} variant="secondary">
-              Review submissions
+              {t("Review submissions", "Xem bài đã nộp")}
             </Button>
           )}
         </div>
       ) : (
         <div className="assignment-card-actions">
           {isOverdue && !assignment.allowLateSubmissions ? (
-            <span className="feedback-status closed">Deadline passed</span>
+            <span className="feedback-status closed">{t("Deadline passed", "Đã quá hạn")}</span>
           ) : (
             <Button to={`/assignments/${assignment.id}`} variant="secondary">
               {submission?.status === "graded"
-                ? "View result"
+                ? t("View result", "Xem kết quả")
                 : submission?.status === "submitted"
-                  ? "View submission"
+                  ? t("View submission", "Xem bài đã nộp")
                   : submission?.status === "in_progress"
-                    ? "Continue"
-                    : "Open assignment"}
+                    ? t("Continue", "Tiếp tục")
+                    : t("Open assignment", "Mở bài tập")}
             </Button>
           )}
           {submission?.score !== null &&
             submission?.score !== undefined && (
               <span className="assignment-score">
-                Score {submission.score}/{submission.totalPoints}
+                {t("Score", "Điểm")} {submission.score}/{submission.totalPoints}
               </span>
             )}
         </div>
@@ -426,6 +437,7 @@ function AssignmentCard({
 }
 
 export function TeacherAssignments() {
+  const t = useUiText();
   const {
     state,
     persistenceStatus,
@@ -457,30 +469,30 @@ export function TeacherAssignments() {
     if (result.success) {
       setEditing(result.assignment || editing);
       setMessage(
-        editing?.id ? "Assignment changes saved." : "Draft saved. Review the preview before publishing.",
+        editing?.id ? t("Assignment changes saved.", "Đã lưu thay đổi bài tập.") : t("Draft saved. Review the preview before publishing.", "Đã lưu bản nháp. Hãy xem trước nội dung trước khi đăng."),
       );
     }
     return result;
   };
   const publish = (assignment) => {
-    if (!window.confirm(`Publish "${assignment.title}" to ${assignment.className}?`))
+    if (!window.confirm(`${t("Publish", "Đăng bài")} “${assignment.title}” ${t("to", "cho lớp")} ${assignment.className}?`))
       return;
     const result = publishAssignment(assignment.id);
-    setMessage(result.error || "Assignment published.");
+    setMessage(result.error || t("Assignment published.", "Đã đăng bài tập."));
   };
   const archive = (assignment) => {
-    if (!window.confirm(`Archive "${assignment.title}"? Students will no longer be able to start it.`))
+    if (!window.confirm(`${t("Archive", "Lưu trữ")} “${assignment.title}”? ${t("Students will no longer be able to start it.", "Học sinh sẽ không thể bắt đầu bài tập này nữa.")}`))
       return;
     const result = archiveAssignment(assignment.id);
-    setMessage(result.error || "Assignment archived.");
+    setMessage(result.error || t("Assignment archived.", "Đã lưu trữ bài tập."));
   };
   return (
     <>
       <div className="page-title">
         <div>
-          <span className="eyebrow">TEACHER WORKSPACE</span>
-          <h1>Assignments</h1>
-          <p>Create and manage assignments for classes you own.</p>
+          <span className="eyebrow">{t("TEACHER WORKSPACE", "KHÔNG GIAN GIÁO VIÊN")}</span>
+          <h1>{t("Assignments", "Bài tập")}</h1>
+          <p>{t("Create and manage assignments for classes you own.", "Tạo và quản lý bài tập cho các lớp của bạn.")}</p>
         </div>
         {editing === undefined && (
           <Button
@@ -490,7 +502,7 @@ export function TeacherAssignments() {
             }}
             disabled={!classes.some((classroom) => classroom.status === "active")}
           >
-            Create assignment
+            {t("Create assignment", "Tạo bài tập")}
           </Button>
         )}
       </div>
@@ -511,23 +523,23 @@ export function TeacherAssignments() {
         />
       )}
       <div className="assignment-list-heading">
-        <h2>Your assignments</h2>
+        <h2>{t("Your assignments", "Bài tập của bạn")}</h2>
         <label>
-          Status
+          {t("Status", "Trạng thái")}
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-            <option>All</option>
-            <option value="draft">Draft</option>
-            <option value="published">Published</option>
-            <option value="archived">Archived</option>
+            <option value="All">{t("All", "Tất cả")}</option>
+            <option value="draft">{t("Draft", "Bản nháp")}</option>
+            <option value="published">{t("Published", "Đã đăng")}</option>
+            <option value="archived">{t("Archived", "Đã lưu trữ")}</option>
           </select>
         </label>
       </div>
       {assignments.length === 0 ? (
         <Card>
-          <Empty title="No assignments yet">
+          <Empty title={t("No assignments yet", "Chưa có bài tập") }>
             {classes.length
-              ? "Create a draft and add active Question Bank questions."
-              : "Create an active class before setting up an assignment."}
+              ? t("Create a draft and add active Question Bank questions.", "Tạo bản nháp và thêm câu hỏi đang hoạt động từ Ngân hàng câu hỏi.")
+              : t("Create an active class before setting up an assignment.", "Tạo lớp đang hoạt động trước khi thiết lập bài tập.")}
           </Empty>
         </Card>
       ) : (
@@ -564,6 +576,7 @@ const studentBuckets = [
 ];
 
 export function StudentAssignments() {
+  const t = useUiText();
   const {
     state,
     getAssignmentsForCurrentUser,
@@ -588,12 +601,12 @@ export function StudentAssignments() {
     <>
       <div className="page-title">
         <div>
-          <span className="eyebrow">YOUR CLASSROOMS</span>
-          <h1>Assignments</h1>
-          <p>View work from classes where your membership is approved.</p>
+          <span className="eyebrow">{t("YOUR CLASSROOMS", "LỚP HỌC CỦA BẠN")}</span>
+          <h1>{t("Assignments", "Bài tập")}</h1>
+          <p>{t("View work from classes where your membership is approved.", "Xem bài tập từ các lớp mà bạn đã được duyệt tham gia.")}</p>
         </div>
       </div>
-      <div className="assignment-buckets" role="tablist" aria-label="Assignment status">
+      <div className="assignment-buckets" role="tablist" aria-label={t("Assignment status", "Trạng thái bài tập")}>
         {studentBuckets.map((item) => (
           <button
             type="button"
@@ -689,6 +702,7 @@ function AssignmentQuestion({ question, value, onChange, disabled }) {
 }
 
 export function StudentAssignmentAttempt() {
+  const t = useUiText();
   const { assignmentId } = useParams();
   const navigate = useNavigate();
   const {
@@ -721,19 +735,19 @@ export function StudentAssignmentAttempt() {
     setError("");
     const result = startStudentAssignment(assignment.id);
     if (result.error) setError(result.error);
-    else setMessage("Assignment started. Your progress is saved in this browser.");
+    else setMessage(t("Assignment started. Your progress is saved in this browser.", "Đã bắt đầu bài tập. Tiến độ được lưu trong trình duyệt này."));
   };
   const save = () => {
     const result = saveStudentAssignmentProgress(assignment.id, answers);
     setError(result.error || "");
-    setMessage(result.error ? "" : "Progress saved.");
+    setMessage(result.error ? "" : t("Progress saved.", "Đã lưu tiến độ."));
   };
   const submit = () => {
-    if (!window.confirm("Submit your answers? You cannot edit them afterward."))
+    if (!window.confirm(t("Submit your answers? You cannot edit them afterward.", "Nộp câu trả lời? Bạn sẽ không thể chỉnh sửa sau đó.")))
       return;
     const result = submitStudentAssignment(assignment.id, answers);
     setError(result.error || "");
-    setMessage(result.error ? "" : "Assignment submitted successfully.");
+    setMessage(result.error ? "" : t("Assignment submitted successfully.", "Đã nộp bài tập thành công."));
   };
   return (
     <>
@@ -743,38 +757,38 @@ export function StudentAssignmentAttempt() {
           <h1>{assignment.title}</h1>
           <p>{assignment.instructions}</p>
         </div>
-        <Button to="/assignments" variant="secondary">Back to assignments</Button>
+        <Button to="/assignments" variant="secondary">{t("Back to assignments", "Quay lại danh sách bài tập")}</Button>
       </div>
       <Card className="assignment-summary">
-        <span>{assignment.questions.length} questions · {assignment.totalPoints} points</span>
-        <span>{dueTime ? `Due ${dueTime.toLocaleString()}` : "No due date set"}</span>
+        <span>{assignment.questions.length} {t("questions", "câu hỏi")} · {assignment.totalPoints} {t("points", "điểm")}</span>
+        <span>{dueTime ? `${t("Due", "Hạn nộp")} ${dueTime.toLocaleString()}` : t("No due date set", "Chưa đặt hạn nộp")}</span>
         <span className={`feedback-status ${submission?.status === "graded" ? "resolved" : ""}`}>
-          {submission ? difficultyLabels[submission.status] : "Not Started"}
+          {submission ? t(difficultyLabels[submission.status], ({ "In Progress": "Đang thực hiện", Submitted: "Đã nộp", Graded: "Đã chấm" })[difficultyLabels[submission.status]]) : t("Not Started", "Chưa bắt đầu")}
         </span>
         {submission?.score !== null && submission?.score !== undefined && (
-          <b>Score: {submission.score}/{submission.totalPoints}</b>
+          <b>{t("Score:", "Điểm:")} {submission.score}/{submission.totalPoints}</b>
         )}
       </Card>
       {assignment.status === "archived" && (
         <p className="form-error" role="status">
-          This assignment was archived; existing work is available for review only.
+          {t("This assignment was archived; existing work is available for review only.", "Bài tập đã được lưu trữ; bạn chỉ có thể xem lại bài làm hiện có.")}
         </p>
       )}
       {notOpen && !submission && (
-        <Card><p>This assignment opens {startTime.toLocaleString()}.</p></Card>
+        <Card><p>{t("This assignment opens", "Bài tập sẽ mở vào")} {startTime.toLocaleString()}.</p></Card>
       )}
       {!submission && !notOpen && assignment.status === "published" && (
         <Card className="assignment-start-card">
           <p>
             {pastDue && !assignment.allowLateSubmissions
-              ? "The deadline has passed and late submissions are not allowed."
-              : "Start when you are ready. Your answers can be saved before submission."}
+              ? t("The deadline has passed and late submissions are not allowed.", "Đã quá hạn và không cho phép nộp muộn.")
+              : t("Start when you are ready. Your answers can be saved before submission.", "Bắt đầu khi bạn sẵn sàng. Bạn có thể lưu câu trả lời trước khi nộp.")}
           </p>
           <Button
             onClick={begin}
             disabled={pastDue && !assignment.allowLateSubmissions}
           >
-            Start assignment
+            {t("Start assignment", "Bắt đầu làm bài")}
           </Button>
         </Card>
       )}
@@ -807,7 +821,7 @@ export function StudentAssignmentAttempt() {
           </div>
           {submission.feedback && (
             <Card className="assignment-teacher-feedback">
-              <h2>Teacher feedback</h2>
+              <h2>{t("Teacher feedback", "Nhận xét của giáo viên")}</h2>
               <p>{submission.feedback}</p>
             </Card>
           )}
@@ -815,12 +829,12 @@ export function StudentAssignmentAttempt() {
           {message && <p className="form-success" role="status">{message}</p>}
           {!submitted && (
             <div className="assignment-form-actions">
-              <Button variant="secondary" onClick={save}>Save progress</Button>
+              <Button variant="secondary" onClick={save}>{t("Save progress", "Lưu tiến độ")}</Button>
               <Button
                 onClick={submit}
                 disabled={!canSubmit || assignment.status !== "published"}
               >
-                Submit assignment
+                {t("Submit assignment", "Nộp bài tập")}
               </Button>
               {!canSubmit && (
                 <span className="form-error">
@@ -831,7 +845,7 @@ export function StudentAssignmentAttempt() {
           )}
           {submitted && (
             <Card className="assignment-submission-confirmation" role="status">
-              <h2>{submission.status === "graded" ? "Grading complete" : "Submission received"}</h2>
+              <h2>{submission.status === "graded" ? t("Grading complete", "Đã chấm xong") : t("Submission received", "Đã nhận bài nộp")}</h2>
               <p>
                 Submitted {new Date(submission.submittedAt).toLocaleString()}.
                 {submission.status === "submitted"
@@ -850,6 +864,7 @@ export function StudentAssignmentAttempt() {
 }
 
 export function TeacherAssignmentReview() {
+  const t = useUiText();
   const { assignmentId } = useParams();
   const {
     state,
@@ -884,7 +899,7 @@ export function TeacherAssignmentReview() {
     );
     setMessages((current) => ({
       ...current,
-      [submission.id]: result.error || "Grading saved.",
+      [submission.id]: result.error || t("Grading saved.", "Đã lưu kết quả chấm."),
     }));
   };
   return (
@@ -892,13 +907,13 @@ export function TeacherAssignmentReview() {
       <div className="page-title">
         <div>
           <span className="eyebrow">{assignment.className}</span>
-          <h1>Review submissions</h1>
+          <h1>{t("Review submissions", "Chấm và xem bài nộp")}</h1>
           <p>{assignment.title} · {assignment.totalPoints} total points</p>
         </div>
-        <Button to="/assignments" variant="secondary">Back to assignments</Button>
+        <Button to="/assignments" variant="secondary">{t("Back to assignments", "Quay lại danh sách bài tập")}</Button>
       </div>
       {submissions.length === 0 ? (
-        <Card><Empty title="No submissions yet">Student submissions will appear here.</Empty></Card>
+        <Card><Empty title={t("No submissions yet", "Chưa có bài nộp")}>{t("Student submissions will appear here.", "Bài nộp của học sinh sẽ hiển thị tại đây.")}</Empty></Card>
       ) : (
         <div className="assignment-list">
           {submissions.map((submission) => (
@@ -950,8 +965,8 @@ export function TeacherAssignmentReview() {
                     return (
                       <div className="assignment-manual-grade" key={question.questionId}>
                         <h3>{question.question}</h3>
-                        <p><b>Student answer:</b> {submission.answers[question.questionId]}</p>
-                        <p><b>Accepted answer:</b> {question.correctAnswer}</p>
+                        <p><b>{t("Student answer:", "Câu trả lời của học sinh:")}</b> {submission.answers[question.questionId]}</p>
+                        <p><b>{t("Accepted answer:", "Đáp án chấp nhận:")}</b> {question.correctAnswer}</p>
                         <label>
                           Mark (0–{question.points})
                           <input
@@ -1012,7 +1027,7 @@ export function TeacherAssignmentReview() {
                   />
                 </label>
                 <div className="assignment-review-actions">
-                  <Button type="submit">Save grading</Button>
+                  <Button type="submit">{t("Save grading", "Lưu kết quả chấm")}</Button>
                   {messages[submission.id] && (
                     <span role="status">{messages[submission.id]}</span>
                   )}

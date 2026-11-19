@@ -11,6 +11,8 @@ import {
 } from "../data/learningData";
 import { useDemo, pathPercent } from "../context/DemoContext";
 import { useAuth } from "../context/AuthContext";
+import { gradeQuizAttempt } from "../services/gradingService";
+import { useUiText } from "../context/SettingsContext";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -38,6 +40,7 @@ export function Practice() {
     [submitted, setSubmitted] = useState(false),
     [done, setDone] = useState(false);
   const { addActivity } = useDemo();
+  const uiText = useUiText();
   const recorded = useRef(false);
   useEffect(() => {
     if (done && !recorded.current) {
@@ -49,6 +52,7 @@ export function Practice() {
     }
   }, [done]);
   const q = practiceQuestions[index];
+  const options = q?.choices?.slice(0, 4) || [];
   const indexRef = useRef(index);
   indexRef.current = index;
   const selectedRef = useRef(selected);
@@ -130,7 +134,7 @@ export function Practice() {
       </div>
       <div className="lesson-workspace practice-workspace">
         <section className="lesson-workspace__theory"><span className="eyebrow">01 / QUICK REVIEW</span><h2>{q.topic}</h2><div className="lesson-summary"><b>KEY IDEA</b><p>{q.explanation}</p></div><div className="lesson-theory-copy"><h3>Practice routine</h3><p>Read the question carefully, compare each option, then choose the answer that best fits the concept.</p></div><div className="lesson-formula-callout"><span className="eyebrow">SESSION PROGRESS</span><p className="studio-mono">{index + 1} / {practiceQuestions.length} questions</p><div className="studio-progress"><i style={{ width: `${((index + 1) / practiceQuestions.length) * 100}%` }} /></div></div></section>
-        <section className="lesson-workspace__practice"><div className="lesson-pane-heading"><span className="eyebrow">02 / PRACTICE QUESTION</span><Badge>{q.topic}</Badge></div><h2 className="studio-question-title">{q.question}</h2><div className="lesson-workspace__options">{q.choices.slice(0, 4).map((choice, i) => <button type="button" key={choice} className="lesson-workspace__option" aria-pressed={selected === i} disabled={submitted} onClick={() => setSelected(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === q.answer && <b className="option-result">CORRECT</b>}</button>)}</div>{submitted && <div className={`lesson-feedback ${selected === q.answer ? "is-correct" : "is-incorrect"}`} role="status"><b>{selected === q.answer ? "Correct" : "Review this concept"}</b><p>{q.explanation}</p></div>}<button type="button" className="lesson-workspace__submit" disabled={!submitted && selected === null} onClick={submitted ? next : () => setSubmitted(true)}>{submitted ? index === practiceQuestions.length - 1 ? "FINISH PRACTICE [Enter]" : "NEXT QUESTION [Enter] →" : "SUBMIT [Enter]"}</button><p className="lesson-shortcut-hint">Press <kbd>1</kbd>–<kbd>4</kbd> to choose · <kbd>Enter</kbd> to submit or advance</p></section>
+        <section className="lesson-workspace__practice"><div className="lesson-pane-heading"><span className="eyebrow">02 / PRACTICE QUESTION</span><Badge>{q.topic}</Badge></div><h2 className="studio-question-title">{q.question}</h2><div className="lesson-workspace__options">{options.map((choice, i) => <button type="button" key={choice} className="lesson-workspace__option" aria-pressed={selected === i} disabled={submitted} onClick={() => setSelected(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === q.answer && <b className="option-result">CORRECT</b>}</button>)}</div>{submitted && <div className={`lesson-feedback ${selected === q.answer ? "is-correct" : "is-incorrect"}`} role="status"><b>{selected === q.answer ? "Correct" : "Review this concept"}</b><p>{q.explanation}</p></div>}<button type="button" className="lesson-workspace__submit" disabled={!submitted && selected === null} onClick={submitted ? next : () => setSubmitted(true)}>{submitted ? index === practiceQuestions.length - 1 ? "FINISH PRACTICE [Enter]" : "NEXT QUESTION [Enter] →" : "SUBMIT [Enter]"}</button><p className="lesson-shortcut-hint" data-testid="practice-shortcut-hint">{uiText("Press", "Nhấn")} <kbd>1</kbd>–<kbd>{options.length}</kbd> {uiText("to choose", "để chọn")} · <kbd>Enter</kbd> {uiText("to submit or advance", "để nộp hoặc chuyển câu")}</p></section>
       </div>
     </div>
   );
@@ -202,12 +206,9 @@ export function QuizAttempt() {
   const submit = () => {
     if (!quiz) return;
     if (Object.keys(answersRef.current).length < quiz.questions.length) return;
-    const score = quiz.questions.reduce(
-      (n, item) => n + (answersRef.current[item.id] === item.answer ? 1 : 0),
-      0,
-    );
-    saveQuiz(quiz.id, score, quiz.questions.length);
-    nav(`/quizzes/${quiz.id}/result`, { state: { answers: answersRef.current, score } });
+    const result = gradeQuizAttempt(quiz.questions, answersRef.current);
+    saveQuiz(quiz.id, result.score, result.total, answersRef.current);
+    nav(`/quizzes/${quiz.id}/result`, { state: { answers: answersRef.current, score: result.score } });
   };
   useEffect(() => {
     const handler = (e) => {
@@ -268,7 +269,7 @@ export function QuizResult() {
   const location = useLocation();
   const { state } = useDemo();
   const result = state.quizResults[quizId];
-  const answers = location.state?.answers || {};
+  const answers = location.state?.answers || result?.answers || {};
   if (!quiz || !result)
     return (
       <Empty title="No quiz result yet">
@@ -370,6 +371,17 @@ export function Progress() {
           )}
         </Card>
       </div>
+      <section className="available-tracks" aria-labelledby="assignment-results-heading">
+        <div className="section-head compact"><div><span className="eyebrow">ASSESSED WORK</span><h2 id="assignment-results-heading">Assignment results</h2></div></div>
+        {state.assignmentSubmissions.filter((submission) => submission.studentEmail === state.profile.email?.trim().toLowerCase() && submission.status !== "in_progress").length ? (
+          <div className="track-list">
+            {state.assignmentSubmissions.filter((submission) => submission.studentEmail === state.profile.email?.trim().toLowerCase() && submission.status !== "in_progress").sort((a, b) => new Date(b.updatedAt || b.submittedAt) - new Date(a.updatedAt || a.submittedAt)).map((submission) => {
+              const assignment = state.assignments.find((item) => item.id === submission.assignmentId);
+              return <Card key={submission.id} className="track-row"><span><b>{assignment?.title || "Assignment"}</b><small>{submission.status === "graded" ? "Graded" : "Awaiting teacher review"} · {new Date(submission.submittedAt).toLocaleDateString()}</small></span><strong>{submission.score === null ? "Pending" : `${submission.score}/${submission.totalPoints}`}</strong></Card>;
+            })}
+          </div>
+        ) : <p className="progress-empty">Completed assignment results will appear here.</p>}
+      </section>
       <section className="available-tracks">
         <div className="section-head compact"><div><span className="eyebrow">READY WHEN YOU ARE</span><h2>Available tracks</h2></div><span>{availableTracks.length} paths</span></div>
         <div className="available-track-grid">

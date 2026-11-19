@@ -31,10 +31,18 @@ a {
   text-decoration: none;
 }
 button,
-input,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 textarea,
 select {
   font: inherit;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  padding: 0;
+  vertical-align: middle;
 }
 button {
   cursor: pointer;

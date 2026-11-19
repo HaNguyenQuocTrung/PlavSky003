@@ -58,7 +58,9 @@ export function createAnalyticsActions({ state, setState, persistenceStatus }) {
           const submittedTime = submission?.submittedAt
             ? new Date(submission.submittedAt).getTime()
             : null;
-          const status = submission
+          const status = assignment.status === "archived"
+            ? "Archived"
+            : submission
             ? submission.status === "graded"
               ? "Graded"
               : submission.status === "submitted"

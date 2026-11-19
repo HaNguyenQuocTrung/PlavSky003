@@ -217,9 +217,13 @@ export function MejinProvider({ children }) {
 export const useMejin = (context = {}) => {
   const value = useContext(MejinContext);
   const scope = scopeForContext(context);
+  const messages = useMemo(
+    () => value.messages.filter((message) => message.scope === scope),
+    [value.messages, scope],
+  );
   return {
     ...value,
-    messages: value.messages.filter((message) => message.scope === scope),
+    messages,
     status: value.statusScope === scope ? value.status : "idle",
     error: value.errorScope === scope ? value.error : "",
     failedMessage: value.failedMessage?.scope === scope ? value.failedMessage : null,

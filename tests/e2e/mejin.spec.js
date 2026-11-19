@@ -81,14 +81,14 @@ test("Mejin keeps local fallback guidance when its service is offline", async ({
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Local fallback guidance")).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: /Mejin|failed|Failed/ })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Message Mejin" })).toHaveValue("Explain JavaScript");
+  await expect(page.getByRole("textbox", { name: "Message Mejin" })).toHaveValue("");
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("The service is back. Let's continue.")).toBeVisible();
   expect(attempts).toBe(2);
 });
 
-test("Mejin rejects malformed service responses and keeps the draft recoverable", async ({ page }) => {
+test("Mejin rejects malformed service responses and clears the submitted draft", async ({ page }) => {
   await page.route("**/api/mejin/chat", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -99,7 +99,7 @@ test("Mejin rejects malformed service responses and keeps the draft recoverable"
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Local fallback guidance")).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Mejin returned an incomplete response" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Message Mejin" })).toHaveValue("Explain loops");
+  await expect(page.getByRole("textbox", { name: "Message Mejin" })).toHaveValue("");
 });
 
 test("chat composer supports Shift+Enter for newlines and Enter to send", async ({ page }) => {

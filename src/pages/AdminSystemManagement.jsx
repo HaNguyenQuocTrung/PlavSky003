@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import { useDemo } from "../context/DemoContext";
+import { useUiText } from "../context/SettingsContext";
 
 function AdminOnly({ children }) {
   const { state } = useDemo();
@@ -11,10 +12,11 @@ function AdminOnly({ children }) {
 }
 
 function Header({ title, description }) {
+  const t = useUiText();
   return (
     <div className="page-title">
       <div>
-        <span className="eyebrow">ADMIN MANAGEMENT</span>
+        <span className="eyebrow">{t("ADMIN MANAGEMENT", "QUẢN TRỊ HỆ THỐNG")}</span>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
@@ -23,23 +25,24 @@ function Header({ title, description }) {
 }
 
 function FilterBar({ query, setQuery, status, setStatus, statuses, placeholder }) {
+  const t = useUiText();
   return (
     <div className="admin-filters">
       <label>
-        Search records
-        <input
+        {t("Search records", "Tìm kiếm dữ liệu")}
+          <input
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={placeholder}
+            placeholder={t(placeholder, ({ "Classroom or Teacher": "Lớp học hoặc giáo viên", "Parent or Student email / ID": "Email hoặc mã Phụ huynh / Học sinh", "Assignment, Teacher, or classroom": "Bài tập, giáo viên hoặc lớp học" })[placeholder] || placeholder)}
         />
       </label>
       <label>
-        Status
+        {t("Status", "Trạng thái")}
         <select value={status} onChange={(event) => setStatus(event.target.value)}>
-          <option value="All">All</option>
+          <option value="All">{t("All", "Tất cả")}</option>
           {statuses.map((item) => (
-            <option key={item} value={item}>{item}</option>
+            <option key={item} value={item}>{t(item, ({ active: "Đang hoạt động", archived: "Đã lưu trữ", approved: "Đã phê duyệt", pending: "Đang chờ", rejected: "Đã từ chối", disconnected: "Đã ngắt kết nối", draft: "Bản nháp", published: "Đã đăng" })[item] || item)}</option>
           ))}
         </select>
       </label>
@@ -48,6 +51,7 @@ function FilterBar({ query, setQuery, status, setStatus, statuses, placeholder }
 }
 
 export function AdminClassrooms() {
+  const t = useUiText();
   const { state, setAdminClassroomStatus } = useDemo();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
@@ -63,17 +67,17 @@ export function AdminClassrooms() {
   });
   const changeStatus = (classroom) => {
     const archived = classroom.status !== "archived";
-    if (!window.confirm(`${archived ? "Archive" : "Restore"} “${classroom.name}”? Existing memberships and assignments will be preserved.`))
+    if (!window.confirm(`${archived ? t("Archive", "Lưu trữ") : t("Restore", "Khôi phục")} “${classroom.name}”? ${t("Existing memberships and assignments will be preserved.", "Thành viên và bài tập hiện có sẽ được giữ nguyên.")}`))
       return;
     const result = setAdminClassroomStatus(classroom.id, archived ? "archived" : "active");
     setError(result.error || "");
   };
   return (
     <AdminOnly>
-      <Header title="Classroom management" description="Inspect all classrooms and preserve their membership and assignment records when archiving or restoring." />
+      <Header title={t("Classroom management", "Quản lý lớp học")} description={t("Inspect all classrooms and preserve their membership and assignment records when archiving or restoring.", "Xem các lớp học và bảo toàn thành viên cùng bài tập khi lưu trữ hoặc khôi phục.")} />
       <FilterBar query={query} setQuery={setQuery} status={status} setStatus={setStatus} statuses={["active", "archived"]} placeholder="Classroom or Teacher" />
       {error && <p className="form-error" role="alert">{error}</p>}
-      {!filtered.length ? <Card><Empty title="No classrooms found">Classrooms will appear here when Teachers create them.</Empty></Card> : (
+      {!filtered.length ? <Card><Empty title={t("No classrooms found", "Không tìm thấy lớp học")}>{t("Classrooms will appear here when Teachers create them.", "Lớp học sẽ xuất hiện tại đây khi giáo viên tạo lớp.")}</Empty></Card> : (
         <div className="admin-record-list">
           {filtered.map((classroom) => {
             const teacher = accounts.find((account) => account.email === classroom.teacherEmail);
@@ -83,29 +87,29 @@ export function AdminClassrooms() {
               <Card className="admin-record" key={classroom.id}>
                 <div className="admin-record-heading">
                   <div><h2>{classroom.name}</h2><p>{classroom.subject} · {classroom.gradeLevel}</p></div>
-                  <span className="badge">{classroom.status}</span>
+                  <span className="badge">{t(classroom.status, ({ active: "Đang hoạt động", archived: "Đã lưu trữ" })[classroom.status])}</span>
                 </div>
-                <p>Teacher: {teacher?.profile?.name || "Account unavailable"} · {classroom.teacherEmail}</p>
-                <p>{(classroom.members || []).length} enrolled · {requests.filter((item) => item.status === "pending").length} pending requests · {classAssignments.length} assignments</p>
+                <p>{t("Teacher:", "Giáo viên:")} {teacher?.profile?.name || t("Account unavailable", "Tài khoản không khả dụng")} · {classroom.teacherEmail}</p>
+                <p>{(classroom.members || []).length} {t("enrolled", "đã tham gia")} · {requests.filter((item) => item.status === "pending").length} {t("pending requests", "yêu cầu đang chờ")} · {classAssignments.length} {t("assignments", "bài tập")}</p>
                 <details>
-                  <summary>Inspect classroom contents</summary>
+                  <summary>{t("Inspect classroom contents", "Xem nội dung lớp học")}</summary>
                   <div className="admin-detail-list">
-                    <div><dt>Description</dt><dd>{classroom.description || "Unavailable"}</dd></div>
-                    <div><dt>Created</dt><dd>{classroom.createdAt ? new Date(classroom.createdAt).toLocaleString() : "Unavailable in existing record"}</dd></div>
+                    <div><dt>{t("Description", "Mô tả")}</dt><dd>{classroom.description || t("Unavailable", "Không có dữ liệu")}</dd></div>
+                    <div><dt>{t("Created", "Ngày tạo")}</dt><dd>{classroom.createdAt ? new Date(classroom.createdAt).toLocaleString() : t("Unavailable in existing record", "Không có trong dữ liệu hiện tại")}</dd></div>
                   </div>
-                  <h3>Enrolled Students</h3>
+                  <h3>{t("Enrolled Students", "Học sinh đã tham gia")}</h3>
                   {(classroom.members || []).length ? (classroom.members || []).map((email) => {
                     const student = accounts.find((account) => account.email === email);
-                    return <p key={email}>{student?.profile?.name || "Student account unavailable"} · {email}</p>;
-                  }) : <p className="muted">No enrolled Students.</p>}
-                  <h3>Join requests</h3>
-                  {requests.length ? requests.map((request) => <p key={request.id}>{request.studentEmail} · {request.status}{request.requestedAt ? ` · ${new Date(request.requestedAt).toLocaleString()}` : ""}</p>) : <p className="muted">No request records.</p>}
-                  <h3>Assignments</h3>
-                  {classAssignments.length ? classAssignments.map((item) => <p key={item.id}>{item.title} · {item.status} · due {item.dueDate ? new Date(item.dueDate).toLocaleDateString() : "Unavailable"}</p>) : <p className="muted">No assignments.</p>}
+                    return <p key={email}>{student?.profile?.name || t("Student account unavailable", "Tài khoản học sinh không khả dụng")} · {email}</p>;
+                  }) : <p className="muted">{t("No enrolled Students.", "Chưa có học sinh tham gia.")}</p>}
+                  <h3>{t("Join requests", "Yêu cầu tham gia")}</h3>
+                  {requests.length ? requests.map((request) => <p key={request.id}>{request.studentEmail} · {t(request.status, ({ pending: "Đang chờ", approved: "Đã duyệt", rejected: "Đã từ chối" })[request.status])}{request.requestedAt ? ` · ${new Date(request.requestedAt).toLocaleString()}` : ""}</p>) : <p className="muted">{t("No request records.", "Chưa có yêu cầu nào.")}</p>}
+                  <h3>{t("Assignments", "Bài tập")}</h3>
+                  {classAssignments.length ? classAssignments.map((item) => <p key={item.id}>{item.title} · {t(item.status, ({ draft: "Bản nháp", published: "Đã đăng", archived: "Đã lưu trữ" })[item.status])} · {t("due", "hạn")} {item.dueDate ? new Date(item.dueDate).toLocaleDateString() : t("Unavailable", "Không có dữ liệu")}</p>) : <p className="muted">{t("No assignments.", "Chưa có bài tập.")}</p>}
                 </details>
                 <div className="admin-system-actions">
                   <Button type="button" variant="secondary" onClick={() => changeStatus(classroom)}>
-                    {classroom.status === "archived" ? "Restore classroom" : "Archive classroom"}
+                    {classroom.status === "archived" ? t("Restore classroom", "Khôi phục lớp học") : t("Archive classroom", "Lưu trữ lớp học")}
                   </Button>
                   {error && <span role="alert">{error}</span>}
                 </div>
@@ -119,6 +123,7 @@ export function AdminClassrooms() {
 }
 
 export function AdminConnections() {
+  const t = useUiText();
   const { state, setAdminConnectionStatus } = useDemo();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
@@ -131,17 +136,17 @@ export function AdminConnections() {
   );
   const updateStatus = (connection, nextStatus) => {
     if (nextStatus === connection.status) return;
-    if (!window.confirm(`Change this relationship from ${connection.status} to ${nextStatus}? This administrative action will be recorded.`))
+    if (!window.confirm(`${t("Change this relationship from", "Thay đổi kết nối này từ")} ${t(connection.status, ({ pending: "Đang chờ", approved: "Đã duyệt", rejected: "Đã từ chối", disconnected: "Đã ngắt kết nối" })[connection.status])} ${t("to", "thành")} ${t(nextStatus, ({ pending: "Đang chờ", approved: "Đã duyệt", rejected: "Đã từ chối", disconnected: "Đã ngắt kết nối" })[nextStatus])}? ${t("This administrative action will be recorded.", "Thao tác quản trị này sẽ được ghi nhận.")}`))
       return;
     const result = setAdminConnectionStatus(connection.id, nextStatus);
     setError(result.error || "");
   };
   return (
     <AdminOnly>
-      <Header title="Parent–Student connections" description="Inspect relationship status and its recorded changes. Pending requests are never automatically approved." />
+      <Header title={t("Parent–Student connections", "Kết nối Phụ huynh–Học sinh")} description={t("Inspect relationship status and its recorded changes. Pending requests are never automatically approved.", "Theo dõi trạng thái kết nối và lịch sử thay đổi. Yêu cầu đang chờ sẽ không được tự động phê duyệt.")} />
       <FilterBar query={query} setQuery={setQuery} status={status} setStatus={setStatus} statuses={["approved", "pending", "rejected", "disconnected"]} placeholder="Parent or Student email / ID" />
       {error && <p className="form-error" role="alert">{error}</p>}
-      {!filtered.length ? <Card><Empty title="No connection records">Relationship records will appear here.</Empty></Card> : (
+      {!filtered.length ? <Card><Empty title={t("No connection records", "Chưa có yêu cầu kết nối")}>{t("Relationship records will appear here.", "Các yêu cầu kết nối sẽ hiển thị tại đây.")}</Empty></Card> : (
         <div className="admin-record-list">
           {filtered.map((connection) => {
             const parent = accounts.find((account) => account.email === connection.parentEmail);
@@ -149,22 +154,22 @@ export function AdminConnections() {
             return (
               <Card className="admin-record" key={connection.id}>
                 <div className="admin-record-heading">
-                  <div><h2>{parent?.profile?.name || "Parent"} ↔ {student?.profile?.name || "Student"}</h2><p>{connection.parentEmail} · {connection.studentEmail}</p></div>
-                  <span className="badge">{connection.status}</span>
+                  <div><h2>{parent?.profile?.name || t("Parent", "Phụ huynh")} ↔ {student?.profile?.name || t("Student", "Học sinh")}</h2><p>{connection.parentEmail} · {connection.studentEmail}</p></div>
+                  <span className="badge">{t(connection.status, ({ approved: "Đã phê duyệt", pending: "Đang chờ", rejected: "Đã từ chối", disconnected: "Đã ngắt kết nối" })[connection.status])}</span>
                 </div>
-                <p>Student ID: {connection.studentId || student?.profile?.studentId || "Unavailable"} · Requested: {connection.requestedAt ? new Date(connection.requestedAt).toLocaleString() : "Date unavailable"}</p>
+                <p>{t("Student ID:", "Mã học sinh:")} {connection.studentId || student?.profile?.studentId || t("Unavailable", "Không có dữ liệu")} · {t("Requested:", "Ngày gửi:")} {connection.requestedAt ? new Date(connection.requestedAt).toLocaleString() : t("Date unavailable", "Không có ngày")}</p>
                 <details>
-                  <summary>Inspect relationship history</summary>
+                  <summary>{t("Inspect relationship history", "Xem lịch sử kết nối")}</summary>
                   {(connection.statusHistory || []).length ? connection.statusHistory.map((entry, index) => (
                     <p key={`${connection.id}:${index}`}>
-                      {entry.fromStatus} → {entry.status} · {new Date(entry.changedAt).toLocaleString()} · {entry.changedBy}
+                      {t(entry.fromStatus, ({ approved: "Đã phê duyệt", pending: "Đang chờ", rejected: "Đã từ chối", disconnected: "Đã ngắt kết nối" })[entry.fromStatus])} → {t(entry.status, ({ approved: "Đã phê duyệt", pending: "Đang chờ", rejected: "Đã từ chối", disconnected: "Đã ngắt kết nối" })[entry.status])} · {new Date(entry.changedAt).toLocaleString()} · {entry.changedBy}
                     </p>
-                  )) : <p className="muted">No administrative status changes are recorded. Earlier relationship history was not retained.</p>}
+                  )) : <p className="muted">{t("No administrative status changes are recorded. Earlier relationship history was not retained.", "Chưa ghi nhận thay đổi trạng thái quản trị. Lịch sử trước đây không được lưu.")}</p>}
                 </details>
                 <label className="admin-inline-status">
-                  Change relationship status
+                  {t("Change relationship status", "Thay đổi trạng thái kết nối")}
                   <select value={connection.status} onChange={(event) => updateStatus(connection, event.target.value)}>
-                    {["pending", "approved", "rejected", "disconnected"].map((item) => <option key={item}>{item}</option>)}
+                    {["pending", "approved", "rejected", "disconnected"].map((item) => <option key={item} value={item}>{t(item, ({ pending: "Đang chờ", approved: "Đã phê duyệt", rejected: "Đã từ chối", disconnected: "Đã ngắt kết nối" })[item])}</option>)}
                   </select>
                 </label>
               </Card>
@@ -177,6 +182,7 @@ export function AdminConnections() {
 }
 
 export function AdminAssignments() {
+  const t = useUiText();
   const { state, setAdminAssignmentArchived } = useDemo();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
@@ -193,17 +199,17 @@ export function AdminAssignments() {
   }), [accounts, assignments, classrooms, query, status]);
   const changeArchived = (assignment) => {
     const archived = assignment.status !== "archived";
-    if (!window.confirm(`${archived ? "Archive" : "Restore"} “${assignment.title}”? Existing submissions and grading records will be preserved.`))
+    if (!window.confirm(`${archived ? t("Archive", "Lưu trữ") : t("Restore", "Khôi phục")} “${assignment.title}”? ${t("Existing submissions and grading records will be preserved.", "Bài nộp và kết quả chấm hiện có sẽ được giữ nguyên.")}`))
       return;
     const result = setAdminAssignmentArchived(assignment.id, archived);
     setError(result.error || "");
   };
   return (
     <AdminOnly>
-      <Header title="Assignment oversight" description="Inspect Teacher assignments and submission totals. Published question snapshots and grading records are not editable here." />
+      <Header title={t("Assignment oversight", "Giám sát bài tập")} description={t("Inspect Teacher assignments and submission totals. Published question snapshots and grading records are not editable here.", "Theo dõi bài tập và số lượng bài nộp của giáo viên. Bản chụp câu hỏi đã đăng và kết quả chấm không thể chỉnh sửa tại đây.")} />
       <FilterBar query={query} setQuery={setQuery} status={status} setStatus={setStatus} statuses={["draft", "published", "archived"]} placeholder="Assignment, Teacher, or classroom" />
       {error && <p className="form-error" role="alert">{error}</p>}
-      {!filtered.length ? <Card><Empty title="No assignments found">Assignments will appear here when created by Teachers.</Empty></Card> : (
+      {!filtered.length ? <Card><Empty title={t("No assignments found", "Không tìm thấy bài tập")}>{t("Assignments will appear here when created by Teachers.", "Bài tập sẽ xuất hiện tại đây khi giáo viên tạo.")}</Empty></Card> : (
         <div className="admin-record-list">
           {filtered.map((assignment) => {
             const related = submissions.filter((item) => item.assignmentId === assignment.id);
@@ -212,14 +218,14 @@ export function AdminAssignments() {
             return (
               <Card className="admin-record" key={assignment.id}>
                 <div className="admin-record-heading">
-                  <div><h2>{assignment.title}</h2><p>{classroom?.name || assignment.className || "Class unavailable"} · {teacher?.profile?.name || assignment.teacherEmail}</p></div>
-                  <span className="badge">{assignment.status}</span>
+                  <div><h2>{assignment.title}</h2><p>{classroom?.name || assignment.className || t("Class unavailable", "Lớp không khả dụng")} · {teacher?.profile?.name || assignment.teacherEmail}</p></div>
+                  <span className="badge">{t(assignment.status, ({ draft: "Bản nháp", published: "Đã đăng", archived: "Đã lưu trữ" })[assignment.status])}</span>
                 </div>
-                <p>Due: {assignment.dueDate ? new Date(assignment.dueDate).toLocaleString() : "Unavailable"} · {assignment.questions?.length || 0} questions · {assignment.totalPoints ?? "—"} points</p>
-                <p>{related.length} submissions · {related.filter((item) => item.status === "submitted").length} awaiting grading · {related.filter((item) => item.status === "graded").length} graded</p>
+                <p>{t("Due:", "Hạn nộp:")} {assignment.dueDate ? new Date(assignment.dueDate).toLocaleString() : t("Unavailable", "Không có dữ liệu")} · {assignment.questions?.length || 0} {t("questions", "câu hỏi")} · {assignment.totalPoints ?? "—"} {t("points", "điểm")}</p>
+                <p>{related.length} {t("submissions", "bài nộp")} · {related.filter((item) => item.status === "submitted").length} {t("awaiting grading", "chờ chấm")} · {related.filter((item) => item.status === "graded").length} {t("graded", "đã chấm")}</p>
                 <details>
-                  <summary>Inspect assignment and submissions</summary>
-                  <p>{assignment.instructions || "No instructions recorded."}</p>
+                  <summary>{t("Inspect assignment and submissions", "Xem bài tập và bài nộp")}</summary>
+                  <p>{assignment.instructions || t("No instructions recorded.", "Chưa có hướng dẫn.")}</p>
                   {(assignment.questions || []).map((question, index) => (
                     <p key={question.questionId || `${assignment.id}:${index}`}>
                       {index + 1}. {question.question} · {question.points} points · {question.type}
@@ -227,14 +233,14 @@ export function AdminAssignments() {
                   ))}
                   {related.map((submission) => (
                     <p key={submission.id}>
-                      {submission.studentEmail} · {submission.status}
+                      {submission.studentEmail} · {t(submission.status, ({ submitted: "Đã nộp", graded: "Đã chấm", in_progress: "Đang thực hiện" })[submission.status])}
                       {Number.isFinite(submission.score) ? ` · ${submission.score}/${submission.totalPoints}` : " · score unavailable"}
                       {submission.submittedAt ? ` · ${new Date(submission.submittedAt).toLocaleString()}` : ""}
                     </p>
                   ))}
                 </details>
                 <Button type="button" variant="secondary" onClick={() => changeArchived(assignment)}>
-                  {assignment.status === "archived" ? "Restore assignment" : "Archive assignment"}
+                  {assignment.status === "archived" ? t("Restore assignment", "Khôi phục bài tập") : t("Archive assignment", "Lưu trữ bài tập")}
                 </Button>
               </Card>
             );
@@ -246,20 +252,21 @@ export function AdminAssignments() {
 }
 
 export function AdminActivity() {
+  const t = useUiText();
   const { state } = useDemo();
   const entries = Array.isArray(state.adminActivity) ? state.adminActivity : [];
   return (
     <AdminOnly>
-      <Header title="Administrative activity" description="Recorded Admin actions from the time activity tracking was introduced." />
-      {!entries.length ? <Card><Empty title="No administrative activity recorded">Past actions are not backfilled.</Empty></Card> : (
+      <Header title={t("Administrative activity", "Hoạt động quản trị")} description={t("Recorded Admin actions from the time activity tracking was introduced.", "Các thao tác quản trị được ghi nhận kể từ khi tính năng theo dõi hoạt động được triển khai.")} />
+      {!entries.length ? <Card><Empty title={t("No administrative activity recorded", "Chưa có hoạt động quản trị")}>{t("Past actions are not backfilled.", "Các thao tác trước đây không được bổ sung vào lịch sử.")}</Empty></Card> : (
         <div className="admin-record-list">
           {entries.map((entry) => (
             <Card className="admin-record" key={entry.id}>
               <div className="admin-record-heading">
                 <h2>{entry.summary}</h2>
-                <span className="badge">{entry.action}</span>
+                <span className="badge">{t(entry.action, ({ account_suspended: "Tạm khóa tài khoản", account_reactivated: "Mở khóa tài khoản", classroom_archived: "Lưu trữ lớp học", classroom_restored: "Khôi phục lớp học", relationship_status_changed: "Đổi trạng thái kết nối", assignment_archived: "Lưu trữ bài tập", assignment_restored: "Khôi phục bài tập", feedback_updated: "Cập nhật phản hồi", question_updated: "Cập nhật câu hỏi", question_archived: "Lưu trữ câu hỏi", question_restored: "Khôi phục câu hỏi" })[entry.action])}</span>
               </div>
-              <p>{entry.recordType} · {entry.recordId}</p>
+              <p>{t(entry.recordType, ({ registration_code: "Mã đăng ký", account: "Tài khoản", classroom: "Lớp học", parent_student_connection: "Kết nối Phụ huynh–Học sinh", assignment: "Bài tập", feedback: "Phản hồi", question: "Câu hỏi" })[entry.recordType])} · {entry.recordId}</p>
               <small>{new Date(entry.timestamp).toLocaleString()} · {entry.actorName} ({entry.actorEmail})</small>
             </Card>
           ))}

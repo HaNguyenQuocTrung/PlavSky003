@@ -26,6 +26,34 @@ export function isApprovedParentConnection(state, parentEmail, studentEmail) {
 export const getParentGoals = (state) =>
   Array.isArray(state.parentGoals) ? state.parentGoals : [];
 
+export function createParentConnectionRequest(state, parentProfile, learnerEmail) {
+  const parentEmail = parentProfile?.email?.trim().toLowerCase();
+  const studentEmail = learnerEmail?.trim().toLowerCase();
+  if (!parentEmail || !studentEmail || parentEmail === studentEmail) return null;
+  const accounts = getStoredAccounts(state);
+  const student = accounts.find(
+    (account) => account.role === "Student" && account.email === studentEmail,
+  );
+  const existing = getParentStudentConnections(state).find(
+    (connection) => connection.parentEmail === parentEmail && connection.studentEmail === studentEmail,
+  );
+  if (existing?.status === "pending" || existing?.status === "approved") return existing;
+  const requestedAt = new Date().toISOString();
+  return {
+    id: `${parentEmail}:${studentEmail}`,
+    parentEmail,
+    studentEmail,
+    studentId: student?.profile?.studentId || "",
+    studentFirstName: student?.profile?.name?.trim().split(/\s+/)[0] || "Student",
+    status: "pending",
+    requestedAt,
+    statusHistory: [
+      ...(Array.isArray(existing?.statusHistory) ? existing.statusHistory : []),
+      { fromStatus: existing?.status || null, status: "pending", changedAt: requestedAt, changedBy: parentEmail },
+    ],
+  };
+}
+
 export function createParentActions({ state, setState, persistenceStatus }) {
   const requestParentConnection = (studentId) => {
     if ((state.profile.role || "Student") !== "Parent")
@@ -350,11 +378,23 @@ export function createParentActions({ state, setState, persistenceStatus }) {
       )
     )
       return [];
-    return getParentGoals(state).filter(
-      (goal) =>
-        goal.parentEmail === parentEmail &&
-        goal.studentEmail === normalizedStudentEmail,
-    );
+    const today = new Date().toISOString().slice(0, 10);
+    return getParentGoals(state)
+      .filter(
+        (goal) =>
+          goal.parentEmail === parentEmail &&
+          goal.studentEmail === normalizedStudentEmail,
+      )
+      .map((goal) => ({
+        ...goal,
+        status: goal.progress >= 100
+          ? "completed"
+          : goal.deadline && goal.deadline < today
+            ? "overdue"
+            : goal.progress > 0
+              ? "in-progress"
+              : "not-started",
+      }));
   };
 
   const saveParentGoal = (studentEmail, goal) => {
@@ -397,10 +437,10 @@ export function createParentActions({ state, setState, persistenceStatus }) {
     const status =
       progress >= 100
         ? "completed"
-        : progress > 0
-          ? "in-progress"
-          : deadline && deadline < new Date().toISOString().slice(0, 10)
-            ? "overdue"
+        : deadline && deadline < new Date().toISOString().slice(0, 10)
+          ? "overdue"
+          : progress > 0
+            ? "in-progress"
             : "not-started";
     const currentGoals = getParentGoals(state);
     const existing = goal.id

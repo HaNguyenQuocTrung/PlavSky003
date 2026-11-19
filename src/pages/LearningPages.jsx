@@ -20,6 +20,11 @@ import { MejinChat } from "../components/MejinChat";
 import { canAccessMejin } from "../services/mejinPolicy";
 import { useSettings } from "../context/SettingsContext";
 
+function localDateInputValue(date = new Date()) {
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 10);
+}
+
 function isTypingTarget() {
   const el = document.activeElement;
   const tag = el?.tagName;
@@ -566,6 +571,11 @@ function ParentDashboard({ name }) {
                 <form
                   onSubmit={(event) => {
                     event.preventDefault();
+                    if (goalForm.deadline && goalForm.deadline < localDateInputValue()) {
+                      setGoalError(t("goalDeadlinePast"));
+                      setGoalNotice("");
+                      return;
+                    }
                     const result = saveParentGoal(activeEmail, goalForm);
                     if (result.error) {
                       setGoalError(result.error);
@@ -576,6 +586,7 @@ function ParentDashboard({ name }) {
                       setGoalForm(null);
                     }
                   }}
+                noValidate
                 >
                   <label>
                     Title
@@ -610,6 +621,7 @@ function ParentDashboard({ name }) {
                       Deadline
                       <input
                         type="date"
+                        min={localDateInputValue()}
                         value={goalForm.deadline}
                         onChange={(event) => setGoalForm((current) => ({ ...current, deadline: event.target.value }))}
                       />

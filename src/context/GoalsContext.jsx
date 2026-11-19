@@ -8,16 +8,24 @@ import {
   useState,
 } from "react";
 import { readGoals, writeGoals } from "../services/studentRepository";
+import { useDemo } from "./DemoContext";
+import { migrateLegacyGoals } from "../utils/migrations";
 
 const GoalsContext = createContext();
 const blank = [];
 
 export function GoalsProvider({ children }) {
+  const { state: demoState } = useDemo();
+  const accountKey = demoState.authenticated === true
+    ? String(demoState.profile.id || demoState.profile.email || "anonymous").trim().toLowerCase()
+    : "signed-out";
+  const storageKey = `plavsky-goals:${accountKey}`;
   const [goals, setGoalsValue] = useState(blank);
   const [persistenceStatus, setPersistenceStatus] = useState("initializing");
   const [persistenceError, setPersistenceError] = useState(null);
+  const [loadedStorageKey, setLoadedStorageKey] = useState(null);
   const persistenceStatusRef = useRef("initializing");
-  const initializationStarted = useRef(false);
+  const initializedStorageKey = useRef(null);
   const pendingUpdates = useRef([]);
   const skipInitialWrite = useRef(true);
   const setGoals = useCallback((update) => {
@@ -33,9 +41,14 @@ export function GoalsProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (initializationStarted.current) return;
-    initializationStarted.current = true;
-    const result = readGoals();
+    if (initializedStorageKey.current === storageKey) return;
+    initializedStorageKey.current = storageKey;
+    persistenceStatusRef.current = "initializing";
+    setPersistenceStatus("initializing");
+    setPersistenceError(null);
+    setLoadedStorageKey(null);
+    if (accountKey !== "signed-out") migrateLegacyGoals(globalThis.localStorage, accountKey);
+    const result = readGoals(storageKey);
     if (result.status === "error") {
       persistenceStatusRef.current = "blocked";
       setPersistenceError(result.error);
@@ -53,23 +66,24 @@ export function GoalsProvider({ children }) {
         result.status === "missing" ? blank : result.data,
       ),
     );
+    setLoadedStorageKey(storageKey);
     setPersistenceStatus("ready");
-  }, []);
+  }, [storageKey]);
 
   useEffect(() => {
-    if (persistenceStatus !== "ready") return;
+    if (persistenceStatus !== "ready" || loadedStorageKey !== storageKey) return;
     if (skipInitialWrite.current) {
       skipInitialWrite.current = false;
       return;
     }
 
-    const result = writeGoals(goals);
+    const result = writeGoals(goals, storageKey);
     if (result.status === "error") {
       persistenceStatusRef.current = "blocked";
       setPersistenceError(result.error);
       setPersistenceStatus("blocked");
     }
-  }, [goals, persistenceStatus]);
+  }, [goals, persistenceStatus, storageKey, loadedStorageKey]);
 
   const addGoal = (goal) => {
     const newGoal = {

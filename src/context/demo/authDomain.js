@@ -122,6 +122,22 @@ export function createStudentId(enrollmentYear, sequence) {
 }
 
 export function createAuthActions({ state, setState, persistenceStatus }) {
+  const withAdminActivity = (current, action, recordId, summary) => ({
+    ...current,
+    adminActivity: [
+      {
+        id: globalThis.crypto?.randomUUID?.() || `admin-action-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        action,
+        recordType: "registration_code",
+        recordId,
+        summary,
+        actorEmail: state.profile.email.trim().toLowerCase(),
+        actorName: state.profile.name || state.profile.email,
+        timestamp: new Date().toISOString(),
+      },
+      ...(Array.isArray(current.adminActivity) ? current.adminActivity : []),
+    ].slice(0, 500),
+  });
   const hasDemoAdmin = () =>
     getAccountRegistry(state).some((account) => account.role === "Admin");
 
@@ -207,13 +223,10 @@ export function createAuthActions({ state, setState, persistenceStatus }) {
       status: "active",
       usages: [],
     };
-    setState((current) => ({
+    setState((current) => withAdminActivity({
       ...current,
-      teacherRegistrationCodes: [
-        ...getTeacherRegistrationCodes(current),
-        record,
-      ],
-    }));
+      teacherRegistrationCodes: [...getTeacherRegistrationCodes(current), record],
+    }, "registration_code_created", record.id, `Created Teacher Registration Code ${record.code}`));
     return { success: true, code };
   };
 
@@ -225,12 +238,12 @@ export function createAuthActions({ state, setState, persistenceStatus }) {
     );
     if (!code || registrationCodeStatus(code) !== "Active")
       return { error: "Only active registration codes can be revoked." };
-    setState((current) => ({
+    setState((current) => withAdminActivity({
       ...current,
       teacherRegistrationCodes: getTeacherRegistrationCodes(current).map(
         (item) => item.id === codeId ? { ...item, status: "revoked" } : item,
       ),
-    }));
+    }, "registration_code_revoked", codeId, `Revoked Teacher Registration Code ${code.code}`));
     return { success: true };
   };
 

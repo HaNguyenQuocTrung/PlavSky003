@@ -6,6 +6,7 @@ import { AuthLayout } from "../layouts/Layouts";
 import { useSettings } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
 import { CaptchaWidget } from "../components/CaptchaWidget";
+import { createParentConnectionRequest } from "../context/demo/parentDomain";
 import { createDemoCredential, createEmailOtp, createLoginLockout, getPasswordRequirements, normalizeEmail, readRememberedEmail, verifyDemoCredential, verifyEmailOtp, writeRememberedEmail } from "../domain/authDomain";
 import {
   getStoredAccounts,
@@ -352,6 +353,7 @@ function AuthForm({ register = false }) {
     }
     if (registration.existingDemo) {
       const account = registration.account;
+      if (account.status === "suspended") return setError(t("This account is suspended. Contact an administrator.", "Tài khoản này đã bị tạm khóa. Vui lòng liên hệ quản trị viên."));
       setState((current) => ({ ...current, profile: account.profile, accountStatus: account.status || "active", registeredAt: account.registeredAt || null, progress: account.progress || {}, xp: account.xp || 0, history: account.history || [], quizResults: account.quizResults || {}, preferences: account.preferences || { compact: false, reminders: true }, authenticated: true }));
       nav("/dashboard", { replace: true });
       return;
@@ -362,7 +364,29 @@ function AuthForm({ register = false }) {
     } else {
       const accountState = { profile: registration.profile, accountStatus: "active", registeredAt: new Date().toISOString(), progress: {}, xp: 0, history: [], quizResults: {}, preferences: { compact: false, reminders: true } };
       const account = snapshotAccount(accountState);
-      setState((current) => ({ ...current, ...(registration.profile.role === "Student" ? { studentSequence: registration.sequence + 1 } : {}), profile: registration.profile, progress: {}, xp: 0, history: [], quizResults: {}, preferences: accountState.preferences, authenticated: true, accounts: saveAccountSnapshot(getStoredAccounts(current), account) }));
+      setState((current) => {
+        const connectionRequest = registration.profile.role === "Parent"
+          ? createParentConnectionRequest(current, registration.profile, registration.profile.learnerEmail)
+          : null;
+        return {
+          ...current,
+          ...(registration.profile.role === "Student" ? { studentSequence: registration.sequence + 1 } : {}),
+          profile: registration.profile,
+          progress: {}, xp: 0, history: [], quizResults: {},
+          preferences: accountState.preferences,
+          authenticated: true,
+          accounts: saveAccountSnapshot(getStoredAccounts(current), account),
+          ...(connectionRequest ? {
+            parentStudentConnections: [
+              ...((current.parentStudentConnections || []).filter((item) =>
+                item.parentEmail !== connectionRequest.parentEmail ||
+                item.studentEmail !== connectionRequest.studentEmail,
+              )),
+              connectionRequest,
+            ],
+          } : {}),
+        };
+      });
     }
     nav("/dashboard", { replace: true });
   };
@@ -502,6 +526,7 @@ function AuthForm({ register = false }) {
       const account = accounts.find((item) => item.email === email);
       const demoCredential = sessionStorage.getItem(`plavsky_demo_credential:${email}`);
       if (account && !demoCredential) {
+        if (account.status === "suspended") return setError(t("This account is suspended. Contact an administrator.", "Tài khoản này đã bị tạm khóa. Vui lòng liên hệ quản trị viên."));
         if (!passwordStrong) return setError(t("Set a strong 12-character password to verify this demo account in the current session.", "Hãy đặt mật khẩu mạnh tối thiểu 12 ký tự để xác minh tài khoản demo trong phiên này."));
         startVerification({ profile: account.profile, password: data.password, existingDemo: true, account }).catch(() => setError(t("Unable to start demo account verification. Please try again.", "Không thể bắt đầu xác minh tài khoản demo. Vui lòng thử lại.")));
         return;

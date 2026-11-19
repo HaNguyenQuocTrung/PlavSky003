@@ -261,7 +261,8 @@ export function createAdminActions({ state, setState, persistenceStatus }) {
     if (!status && !normalizedNote)
       return { error: "Choose a status or enter an internal note." };
     const updatedAt = new Date().toISOString();
-    setState((current) => ({
+    const actor = { email: state.profile.email.trim().toLowerCase(), name: state.profile.name };
+    setState((current) => appendAdminActivity({
       ...current,
       feedback: (Array.isArray(current.feedback) ? current.feedback : []).map(
         (item) => {
@@ -297,6 +298,11 @@ export function createAdminActions({ state, setState, persistenceStatus }) {
           };
         },
       ),
+    }, actor, {
+      action: "feedback_updated",
+      recordType: "feedback",
+      recordId: feedbackId,
+      summary: `Updated feedback ${feedbackId}${status ? ` to ${status}` : ""}${normalizedNote ? " with an internal note" : ""}`,
     }));
     return { success: true };
   };

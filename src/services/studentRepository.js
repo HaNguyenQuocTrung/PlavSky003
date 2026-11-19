@@ -349,10 +349,10 @@ export function writeStudentData(state) {
   );
 }
 
-export function readGoals() {
-  return readStoredValue(GOALS_KEY, validateGoals);
+export function readGoals(storageKey = GOALS_KEY) {
+  return readStoredValue(storageKey, validateGoals);
 }
 
-export function writeGoals(goals) {
-  return writeStoredValue(GOALS_KEY, goals, validateGoals);
+export function writeGoals(goals, storageKey = GOALS_KEY) {
+  return writeStoredValue(storageKey, goals, validateGoals);
 }
