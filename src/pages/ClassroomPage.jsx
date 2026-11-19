@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import { getStoredAccounts, useDemo } from "../context/DemoContext";
+import { useUiText } from "../context/SettingsContext";
 
 const emptyClassForm = {
   name: "",
@@ -11,23 +12,25 @@ const emptyClassForm = {
 };
 
 function ClassInformation({ classroom }) {
+  const t = useUiText();
   return (
     <>
       <div className="classroom-tags">
         <span>{classroom.subject}</span>
         <span>{classroom.gradeLevel}</span>
         <span className={`classroom-state ${classroom.status}`}>
-          {classroom.status}
+          {t(classroom.status, ({ active: "Đang hoạt động", archived: "Đã lưu trữ" })[classroom.status] || classroom.status)}
         </span>
       </div>
       <p className="classroom-description">
-        {classroom.description || "No description provided."}
+        {classroom.description || t("No description provided.", "Chưa có mô tả.")}
       </p>
     </>
   );
 }
 
 function TeacherClassrooms({ state, context }) {
+  const t = useUiText();
   const [form, setForm] = useState(emptyClassForm);
   const [editingId, setEditingId] = useState("");
   const [error, setError] = useState("");
@@ -80,17 +83,17 @@ function TeacherClassrooms({ state, context }) {
     <>
       <div className="page-title">
         <div>
-          <span className="eyebrow">TEACHER WORKSPACE</span>
-          <h1>Classrooms</h1>
-          <p>Create classes, review join requests, and invite Students.</p>
+          <span className="eyebrow">{t("TEACHER WORKSPACE", "KHÔNG GIAN GIÁO VIÊN")}</span>
+          <h1>{t("Classrooms", "Lớp học")}</h1>
+          <p>{t("Create classes, review join requests, and invite Students.", "Tạo lớp, xem yêu cầu tham gia và mời học sinh.")}</p>
         </div>
       </div>
       <Card className="classroom-form-card" id="owned">
-        <span className="eyebrow">{editingId ? "EDIT CLASS" : "NEW CLASS"}</span>
-        <h2>{editingId ? "Update class information" : "Create a class"}</h2>
+        <span className="eyebrow">{editingId ? t("EDIT CLASS", "CHỈNH SỬA LỚP") : t("NEW CLASS", "LỚP MỚI")}</span>
+        <h2>{editingId ? t("Update class information", "Cập nhật thông tin lớp") : t("Create a class", "Tạo lớp học")}</h2>
         <form className="classroom-form" onSubmit={saveClass}>
           <label>
-            Class name
+            {t("Class name", "Tên lớp")}
             <input
               required
               value={form.name}
@@ -100,7 +103,7 @@ function TeacherClassrooms({ state, context }) {
             />
           </label>
           <label>
-            Subject
+            {t("Subject", "Môn học")}
             <input
               required
               value={form.subject}
@@ -110,7 +113,7 @@ function TeacherClassrooms({ state, context }) {
             />
           </label>
           <label>
-            Grade level
+            {t("Grade level", "Khối lớp")}
             <input
               required
               value={form.gradeLevel}
@@ -120,7 +123,7 @@ function TeacherClassrooms({ state, context }) {
             />
           </label>
           <label className="classroom-form-wide">
-            Description
+            {t("Description", "Mô tả")}
             <textarea
               rows="3"
               value={form.description}
@@ -132,7 +135,7 @@ function TeacherClassrooms({ state, context }) {
           {error && <p className="form-error classroom-form-wide">{error}</p>}
           <div className="classroom-form-actions classroom-form-wide">
             <Button type="submit">
-              {editingId ? "Save class" : "Create class"}
+              {editingId ? t("Save class", "Lưu lớp") : t("Create class", "Tạo lớp")}
             </Button>
             {editingId && (
               <Button
@@ -144,7 +147,7 @@ function TeacherClassrooms({ state, context }) {
                   setError("");
                 }}
               >
-                Cancel
+                {t("Cancel", "Hủy")}
               </Button>
             )}
           </div>
@@ -152,23 +155,23 @@ function TeacherClassrooms({ state, context }) {
       </Card>
 
       <div className="classroom-section-heading">
-        <h2>Your classes</h2>
+        <h2>{t("Your classes", "Lớp học của bạn")}</h2>
         <Button
           variant="ghost"
           onClick={() => setShowArchived((value) => !value)}
         >
-          {showArchived ? "Hide archived" : "Show archived"}
+          {showArchived ? t("Hide archived", "Ẩn lớp đã lưu trữ") : t("Show archived", "Hiện lớp đã lưu trữ")}
         </Button>
       </div>
       <div className="classroom-list">
         {classrooms.length === 0 ? (
           <Card>
             <Empty
-              title={showArchived ? "No classes found" : "No active classes"}
+              title={showArchived ? t("No classes found", "Không tìm thấy lớp học") : t("No active classes", "Chưa có lớp đang hoạt động")}
             >
               {showArchived
-                ? "Classes you create will be listed here."
-                : "Create a class to begin managing your classroom."}
+                ? t("Classes you create will be listed here.", "Các lớp bạn tạo sẽ được liệt kê tại đây.")
+                : t("Create a class to begin managing your classroom.", "Tạo lớp học để bắt đầu quản lý lớp.")}
             </Empty>
           </Card>
         ) : (
@@ -181,7 +184,7 @@ function TeacherClassrooms({ state, context }) {
                     <h3>{classroom.name}</h3>
                     <ClassInformation classroom={classroom} />
                   </div>
-                  <span>{classroom.members.length} enrolled</span>
+                  <span>{classroom.members.length} {t("enrolled", "đã tham gia")}</span>
                 </div>
                 <div className="classroom-card-actions">
                   <Button
@@ -189,21 +192,21 @@ function TeacherClassrooms({ state, context }) {
                     disabled={classroom.status !== "active"}
                     onClick={() => editClass(classroom)}
                   >
-                    Edit
+                    {t("Edit", "Chỉnh sửa")}
                   </Button>
                   {classroom.status === "active" && (
                     <Button
                       variant="ghost"
                       onClick={() => context.archiveClassroom(classroom.id)}
                     >
-                      Archive
+                      {t("Archive", "Lưu trữ")}
                     </Button>
                   )}
                 </div>
                 {classroom.status === "active" && (
                   <div className="classroom-invite-form">
                     <label htmlFor={`invite-${classroom.id}`}>
-                      Invite a Student by Student ID
+                      {t("Invite a Student by Student ID", "Mời học sinh bằng mã học sinh")}
                     </label>
                     <div className="classroom-inline-form">
                       <input
@@ -350,6 +353,7 @@ function TeacherClassrooms({ state, context }) {
 }
 
 function StudentClassrooms({ state, context }) {
+  const t = useUiText();
   const [search, setSearch] = useState("");
   const [subjectFilter, setSubjectFilter] = useState("");
   const [gradeFilter, setGradeFilter] = useState("");
@@ -446,17 +450,17 @@ function StudentClassrooms({ state, context }) {
     <>
       <div className="page-title">
         <div>
-          <span className="eyebrow">STUDENT WORKSPACE</span>
-          <h1>Classrooms</h1>
-          <p>Find a class, review the details, and request to join.</p>
+          <span className="eyebrow">{t("STUDENT WORKSPACE", "KHÔNG GIAN HỌC SINH")}</span>
+          <h1>{t("Classrooms", "Lớp học")}</h1>
+          <p>{t("Find a class, review the details, and request to join.", "Tìm lớp, xem thông tin và gửi yêu cầu tham gia.")}</p>
         </div>
       </div>
       <section className="classroom-section studio-panel" id="enrolled">
-        <h2>My classes</h2>
+        <h2>{t("My classes", "Lớp học của tôi")}</h2>
         {enrolled.length === 0 ? (
           <Card>
-            <Empty title="You are not enrolled in a class yet">
-              Browse active classes below or accept a Teacher invitation.
+            <Empty title={t("You are not enrolled in a class yet", "Bạn chưa tham gia lớp học nào") }>
+              {t("Browse active classes below or accept a Teacher invitation.", "Xem các lớp đang hoạt động bên dưới hoặc chấp nhận lời mời từ giáo viên.")}
             </Empty>
           </Card>
         ) : (
@@ -473,7 +477,7 @@ function StudentClassrooms({ state, context }) {
         )}
       </section>
       <section className="classroom-section studio-panel">
-        <h2>My join requests</h2>
+        <h2>{t("My join requests", "Yêu cầu tham gia của tôi")}</h2>
         {allClasses.some((classroom) =>
           classroom.joinRequests.some(
             (request) => request.studentEmail === studentEmail,
@@ -498,18 +502,18 @@ function StudentClassrooms({ state, context }) {
           </div>
         ) : (
           <Card>
-            <Empty title="No join requests">
-              Requests you send will be listed here.
+            <Empty title={t("No join requests", "Chưa có yêu cầu tham gia") }>
+              {t("Requests you send will be listed here.", "Các yêu cầu bạn gửi sẽ hiển thị tại đây.")}
             </Empty>
           </Card>
         )}
       </section>
       <section className="classroom-section studio-panel">
-        <h2>Teacher invitations</h2>
+        <h2>{t("Teacher invitations", "Lời mời từ giáo viên")}</h2>
         {invitations.length === 0 ? (
           <Card>
-            <Empty title="No pending invitations">
-              New invitations will appear here.
+            <Empty title={t("No pending invitations", "Không có lời mời đang chờ") }>
+              {t("New invitations will appear here.", "Lời mời mới sẽ hiển thị tại đây.")}
             </Empty>
           </Card>
         ) : (
@@ -529,7 +533,7 @@ function StudentClassrooms({ state, context }) {
                         )
                       }
                     >
-                      Accept invitation
+                      {t("Accept invitation", "Chấp nhận lời mời")}
                     </Button>
                     <Button
                       variant="secondary"
@@ -541,7 +545,7 @@ function StudentClassrooms({ state, context }) {
                         )
                       }
                     >
-                      Decline
+                      {t("Decline", "Từ chối")}
                     </Button>
                   </div>
                   {errors[classroom.id] && (
@@ -556,38 +560,38 @@ function StudentClassrooms({ state, context }) {
       <section className="classroom-section classroom-browse studio-panel">
         <div className="classroom-section-heading">
           <div>
-            <h2>Browse classes</h2>
-            <p className="muted">Only active classes can accept requests.</p>
+            <h2>{t("Browse classes", "Tìm lớp học")}</h2>
+            <p className="muted">{t("Only active classes can accept requests.", "Chỉ lớp đang hoạt động mới nhận yêu cầu tham gia.")}</p>
           </div>
         </div>
         <div className="classroom-filters">
           <label>
-            Search classes
+            {t("Search classes", "Tìm kiếm lớp học")}
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Name, subject, grade, or description"
+              placeholder={t("Name, subject, grade, or description", "Tên, môn học, khối lớp hoặc mô tả")}
             />
           </label>
           <label>
-            Subject
+            {t("Subject", "Môn học")}
             <select
               value={subjectFilter}
               onChange={(event) => setSubjectFilter(event.target.value)}
             >
-              <option value="">All subjects</option>
+              <option value="">{t("All subjects", "Tất cả môn học")}</option>
               {subjects.map((subject) => (
                 <option key={subject}>{subject}</option>
               ))}
             </select>
           </label>
           <label>
-            Grade level
+            {t("Grade level", "Khối lớp")}
             <select
               value={gradeFilter}
               onChange={(event) => setGradeFilter(event.target.value)}
             >
-              <option value="">All grade levels</option>
+              <option value="">{t("All grade levels", "Tất cả khối lớp")}</option>
               {grades.map((grade) => (
                 <option key={grade}>{grade}</option>
               ))}
@@ -596,8 +600,8 @@ function StudentClassrooms({ state, context }) {
         </div>
         {available.length === 0 ? (
           <Card>
-            <Empty title="No matching available classes">
-              Try changing your search or filters.
+            <Empty title={t("No matching available classes", "Không có lớp học phù hợp") }>
+              {t("Try changing your search or filters.", "Hãy thay đổi từ khóa hoặc bộ lọc.")}
             </Empty>
           </Card>
         ) : (
@@ -607,12 +611,12 @@ function StudentClassrooms({ state, context }) {
                 classroom,
                 <>
                   <details className="classroom-details">
-                    <summary>View class details</summary>
+                    <summary>{t("View class details", "Xem thông tin lớp")}</summary>
                     <p>
-                      {classroom.description || "No description provided."}
+                      {classroom.description || t("No description provided.", "Chưa có mô tả.")}
                     </p>
                     <p>
-                      Teacher:{" "}
+                      {t("Teacher:", "Giáo viên:")}{" "}
                       {accounts.find(
                         (account) =>
                           account.email === classroom.teacherEmail,
@@ -625,7 +629,7 @@ function StudentClassrooms({ state, context }) {
                       entry.status === "pending",
                   ) ? (
                     <span className="classroom-state pending">
-                      Join request pending
+                      {t("Join request pending", "Yêu cầu tham gia đang chờ")}
                     </span>
                   ) : (
                     <>
@@ -635,11 +639,11 @@ function StudentClassrooms({ state, context }) {
                           entry.status === "rejected",
                       ) && (
                         <span className="classroom-state rejected">
-                          Previous request rejected
+                          {t("Previous request rejected", "Yêu cầu trước đó đã bị từ chối")}
                         </span>
                       )}
                       <Button onClick={() => requestMembership(classroom.id)}>
-                        Request to join
+                        {t("Request to join", "Gửi yêu cầu tham gia")}
                       </Button>
                     </>
                   )}

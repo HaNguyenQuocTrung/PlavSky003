@@ -200,3 +200,10 @@ export const useSettings = () => {
   if (!value) throw new Error("useSettings must be used within SettingsProvider");
   return value;
 };
+
+export const useUiText = () => {
+  const { preferences } = useSettings();
+  return useCallback((english, vietnamese) =>
+    preferences.language === "VI" ? vietnamese : english,
+  [preferences.language]);
+};

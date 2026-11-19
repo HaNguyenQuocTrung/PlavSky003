@@ -3,6 +3,7 @@ import { Button, Card, ProgressBar, Empty } from "../components/UI";
 import { useGoals } from "../context/GoalsContext";
 import { useDemo } from "../context/DemoContext";
 import { paths } from "../data/learningData";
+import { useUiText } from "../context/SettingsContext";
 
 // ── Progress calculation (read-only from DemoContext — no XP awarded) ───────
 
@@ -95,6 +96,7 @@ function formatLocalDate(dateStr) {
 // ── GoalForm modal ───────────────────────────────────────────────────────────
 
 function GoalForm({ initial, onSave, onClose }) {
+  const t = useUiText();
   const [form, setForm] = useState(initial);
   const [error, setError] = useState("");
 
@@ -110,19 +112,19 @@ function GoalForm({ initial, onSave, onClose }) {
 
   const submit = (e) => {
     e.preventDefault();
-    if (!form.title.trim()) return setError("Please enter a goal title.");
+    if (!form.title.trim()) return setError(t("Please enter a goal title.", "Vui lòng nhập tên mục tiêu."));
     if (form.type === "path" && !form.targetPathId)
-      return setError("Please select a learning path.");
+      return setError(t("Please select a learning path.", "Vui lòng chọn lộ trình học."));
     if (
       (form.type === "lessons" || form.type === "quiz") &&
       (!form.targetCount || form.targetCount < 1)
     )
-      return setError("Please enter a valid target number.");
+      return setError(t("Please enter a valid target number.", "Vui lòng nhập số mục tiêu hợp lệ."));
     const today = todayLocalStr();
     const deadlineChanged = form.deadline !== (initial.deadline || "");
     if (form.deadline && form.deadline < today && deadlineChanged)
       return setError(
-        "Deadline cannot be in the past. Please choose today or a future date.",
+        t("Deadline cannot be in the past. Please choose today or a future date.", "Hạn chót không thể ở quá khứ. Vui lòng chọn hôm nay hoặc một ngày trong tương lai."),
       );
     setError("");
     onSave(form);
@@ -140,12 +142,12 @@ function GoalForm({ initial, onSave, onClose }) {
     >
       <div className="goal-modal" onClick={(event) => event.stopPropagation()}>
         <h2 id="goal-modal-title">
-          {initial.id ? "Edit goal" : "Create a new goal"}
+          {initial.id ? t("Edit goal", "Chỉnh sửa mục tiêu") : t("Create a new goal", "Tạo mục tiêu mới")}
         </h2>
-        <p>Set a clear learning target with a deadline.</p>
+        <p>{t("Set a clear learning target with a deadline.", "Đặt mục tiêu học tập rõ ràng cùng thời hạn hoàn thành.")}</p>
         <form onSubmit={submit} noValidate>
           <label>
-            Goal title
+            {t("Goal title", "Tên mục tiêu")}
             <input
               value={form.title}
               onChange={(e) => set("title", e.target.value)}
@@ -155,9 +157,9 @@ function GoalForm({ initial, onSave, onClose }) {
           </label>
 
           <label>
-            Description{" "}
+            {t("Description", "Mô tả")}{" "}
             <span style={{ fontWeight: 400, color: "var(--muted)" }}>
-              (optional)
+              ({t("optional", "không bắt buộc")})
             </span>
             <textarea
               value={form.description}
@@ -167,7 +169,7 @@ function GoalForm({ initial, onSave, onClose }) {
           </label>
 
           <label>
-            Goal type
+            {t("Goal type", "Loại mục tiêu")}
             <select
               value={form.type}
               onChange={(e) => set("type", e.target.value)}
@@ -182,7 +184,7 @@ function GoalForm({ initial, onSave, onClose }) {
 
           {form.type === "path" && (
             <label>
-              Target learning path
+              {t("Target learning path", "Lộ trình học mục tiêu")}
               <select
                 value={form.targetPathId}
                 onChange={(e) => set("targetPathId", e.target.value)}
@@ -194,7 +196,7 @@ function GoalForm({ initial, onSave, onClose }) {
                 ))}
               </select>
               <span className="goal-type-hint">
-                Progress is calculated from your completed lessons in this path.
+                {t("Progress is calculated from your completed lessons in this path.", "Tiến độ được tính dựa trên các bài học bạn đã hoàn thành trong lộ trình này.")}
               </span>
             </label>
           )}
@@ -249,9 +251,9 @@ function GoalForm({ initial, onSave, onClose }) {
           )}
 
           <label>
-            Target deadline{" "}
+              {t("Target deadline", "Thời hạn mục tiêu")}{" "}
             <span style={{ fontWeight: 400, color: "var(--muted)" }}>
-              (optional)
+              ({t("optional", "không bắt buộc")})
             </span>
             <input
               type="date"
@@ -271,10 +273,10 @@ function GoalForm({ initial, onSave, onClose }) {
 
           <div className="goal-modal-actions">
             <Button variant="secondary" type="button" onClick={onClose}>
-              Cancel
+              {t("Cancel", "Hủy")}
             </Button>
             <Button type="submit">
-              {initial.id ? "Save changes" : "Create goal"}
+              {initial.id ? t("Save changes", "Lưu thay đổi") : t("Create goal", "Tạo mục tiêu")}
             </Button>
           </div>
         </form>
@@ -286,6 +288,7 @@ function GoalForm({ initial, onSave, onClose }) {
 // ── GoalCard ─────────────────────────────────────────────────────────────────
 
 function GoalCard({ goal, progress, status, onEdit, onDelete }) {
+  const t = useUiText();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const pathTitle =
@@ -304,18 +307,18 @@ function GoalCard({ goal, progress, status, onEdit, onDelete }) {
     <Card className="goal-card">
       <div className="goal-card-head">
         <h3>{goal.title}</h3>
-        <span className={`goal-status ${status}`}>{STATUS_LABELS[status]}</span>
+        <span className={`goal-status ${status}`}>{t(STATUS_LABELS[status], ({ completed: "✓ Hoàn thành", "in-progress": "▶ Đang thực hiện", overdue: "⚠ Quá hạn", "not-started": "○ Chưa bắt đầu" })[status])}</span>
       </div>
 
       {goal.description && <p className="goal-desc">{goal.description}</p>}
 
-      <ProgressBar value={progress} label="Progress" />
+      <ProgressBar value={progress} label={t("Progress", "Tiến độ")} />
 
       <div className="goal-meta">
         <span>◫ {targetLabel}</span>
         {goal.deadline && <span>◷ {formatLocalDate(goal.deadline)}</span>}
         <span style={{ marginLeft: "auto", fontSize: "10px" }}>
-          Created {new Date(goal.createdAt).toLocaleDateString()}
+          {t("Created", "Đã tạo")} {new Date(goal.createdAt).toLocaleDateString()}
         </span>
       </div>
 
@@ -328,16 +331,16 @@ function GoalCard({ goal, progress, status, onEdit, onDelete }) {
               fontWeight: 700,
             }}
           >
-            Delete this goal?
+            {t("Delete this goal?", "Xóa mục tiêu này?")}
           </span>
-          <button onClick={() => onDelete(goal.id)}>Yes, delete</button>
-          <button onClick={() => setConfirmDelete(false)}>Cancel</button>
+          <button onClick={() => onDelete(goal.id)}>{t("Yes, delete", "Có, xóa")}</button>
+          <button onClick={() => setConfirmDelete(false)}>{t("Cancel", "Hủy")}</button>
         </div>
       ) : (
         <div className="goal-actions">
-          <button onClick={() => onEdit(goal)}>Edit</button>
+          <button onClick={() => onEdit(goal)}>{t("Edit", "Chỉnh sửa")}</button>
           <button className="delete-btn" onClick={() => setConfirmDelete(true)}>
-            Delete
+            {t("Delete", "Xóa")}
           </button>
         </div>
       )}
@@ -348,6 +351,7 @@ function GoalCard({ goal, progress, status, onEdit, onDelete }) {
 // ── GoalsPage (main export) ──────────────────────────────────────────────────
 
 export default function GoalsPage() {
+  const t = useUiText();
   const { goals, addGoal, updateGoal, deleteGoal } = useGoals();
   const { state: demoState } = useDemo();
   const [showForm, setShowForm] = useState(false);
@@ -396,11 +400,11 @@ export default function GoalsPage() {
       {/* Page header */}
       <div className="page-title">
         <div>
-          <span className="eyebrow">MY GOALS</span>
-          <h1>Track your learning goals.</h1>
-          <p>Set a target, stay focused, and watch your progress build.</p>
+          <span className="eyebrow">{t("MY GOALS", "MỤC TIÊU CỦA TÔI")}</span>
+          <h1>{t("Track your learning goals.", "Theo dõi mục tiêu học tập.")}</h1>
+          <p>{t("Set a target, stay focused, and watch your progress build.", "Đặt mục tiêu, duy trì tập trung và theo dõi tiến độ của bạn.")}</p>
         </div>
-        <Button onClick={openCreate}>+ New goal</Button>
+        <Button onClick={openCreate}>+ {t("New goal", "Mục tiêu mới")}</Button>
       </div>
 
       {/* Summary row */}
@@ -408,29 +412,29 @@ export default function GoalsPage() {
         <div className="goals-summary">
           <Card>
             <b>{totalGoals}</b>
-            <span>Total goals</span>
+            <span>{t("Total goals", "Tổng mục tiêu")}</span>
           </Card>
           <Card>
             <b>{activeGoals}</b>
-            <span>Active</span>
+            <span>{t("Active", "Đang thực hiện")}</span>
           </Card>
           <Card>
             <b>{completedGoals}</b>
-            <span>Completed</span>
+            <span>{t("Completed", "Hoàn thành")}</span>
           </Card>
           <Card>
             <b style={overdueGoals > 0 ? { color: "var(--danger)" } : {}}>
               {overdueGoals}
             </b>
-            <span>Overdue</span>
+            <span>{t("Overdue", "Quá hạn")}</span>
           </Card>
         </div>
       )}
 
       {/* Goals grid or empty state */}
       {goals.length === 0 ? (
-        <Empty title="No goals yet">
-          Create your first learning goal to start tracking your progress.
+        <Empty title={t("No goals yet", "Chưa có mục tiêu") }>
+          {t("Create your first learning goal to start tracking your progress.", "Tạo mục tiêu học tập đầu tiên để bắt đầu theo dõi tiến độ.")}
         </Empty>
       ) : (
         <div className="goals-grid">

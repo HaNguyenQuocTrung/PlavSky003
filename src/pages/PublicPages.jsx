@@ -6,6 +6,7 @@ import { AuthLayout } from "../layouts/Layouts";
 import { useSettings } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
 import { CaptchaWidget } from "../components/CaptchaWidget";
+import { createParentConnectionRequest } from "../context/demo/parentDomain";
 import { createDemoCredential, createEmailOtp, createLoginLockout, getPasswordRequirements, normalizeEmail, readRememberedEmail, verifyDemoCredential, verifyEmailOtp, writeRememberedEmail } from "../domain/authDomain";
 import {
   getStoredAccounts,
@@ -363,7 +364,29 @@ function AuthForm({ register = false }) {
     } else {
       const accountState = { profile: registration.profile, accountStatus: "active", registeredAt: new Date().toISOString(), progress: {}, xp: 0, history: [], quizResults: {}, preferences: { compact: false, reminders: true } };
       const account = snapshotAccount(accountState);
-      setState((current) => ({ ...current, ...(registration.profile.role === "Student" ? { studentSequence: registration.sequence + 1 } : {}), profile: registration.profile, progress: {}, xp: 0, history: [], quizResults: {}, preferences: accountState.preferences, authenticated: true, accounts: saveAccountSnapshot(getStoredAccounts(current), account) }));
+      setState((current) => {
+        const connectionRequest = registration.profile.role === "Parent"
+          ? createParentConnectionRequest(current, registration.profile, registration.profile.learnerEmail)
+          : null;
+        return {
+          ...current,
+          ...(registration.profile.role === "Student" ? { studentSequence: registration.sequence + 1 } : {}),
+          profile: registration.profile,
+          progress: {}, xp: 0, history: [], quizResults: {},
+          preferences: accountState.preferences,
+          authenticated: true,
+          accounts: saveAccountSnapshot(getStoredAccounts(current), account),
+          ...(connectionRequest ? {
+            parentStudentConnections: [
+              ...((current.parentStudentConnections || []).filter((item) =>
+                item.parentEmail !== connectionRequest.parentEmail ||
+                item.studentEmail !== connectionRequest.studentEmail,
+              )),
+              connectionRequest,
+            ],
+          } : {}),
+        };
+      });
     }
     nav("/dashboard", { replace: true });
   };

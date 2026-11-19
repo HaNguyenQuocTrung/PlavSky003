@@ -4,6 +4,7 @@ import { Button, Card, Empty } from "../components/UI";
 import { useDemo, getStoredAccounts } from "../context/DemoContext";
 import { getCorrectAnswer, getManagementQuestions } from "../data/adminData";
 import { AdminQuestionBankManager } from "./QuestionBankPage";
+import { useUiText } from "../context/SettingsContext";
 
 const roles = ["Student", "Teacher", "Parent", "Admin"];
 const statuses = ["New", "In Review", "Resolved", "Closed"];
@@ -24,10 +25,11 @@ const profileFields = [
 ];
 
 function PageHeader({ title, description }) {
+  const t = useUiText();
   return (
     <div className="page-title">
       <div>
-        <span className="eyebrow">ADMIN MANAGEMENT</span>
+        <span className="eyebrow">{t("ADMIN MANAGEMENT", "QUẢN TRỊ HỆ THỐNG")}</span>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
@@ -43,6 +45,7 @@ function AdminPage({ children }) {
 }
 
 export function AdminAccounts() {
+  const t = useUiText();
   const { state, setAdminAccountStatus } = useDemo();
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("All");
@@ -80,12 +83,12 @@ export function AdminAccounts() {
   return (
     <AdminPage>
       <PageHeader
-        title="Accounts"
-        description="Inspect account details and control access without deleting profiles or changing roles."
+        title={t("Accounts", "Tài khoản")}
+        description={t("Inspect account details and control access without deleting profiles or changing roles.", "Xem thông tin tài khoản và kiểm soát quyền truy cập mà không xóa hồ sơ hoặc đổi vai trò.")}
       />
       <div className="admin-filters">
         <label>
-          Search accounts
+          {t("Search accounts", "Tìm kiếm tài khoản")}
           <input
             type="search"
             value={query}
@@ -101,7 +104,7 @@ export function AdminAccounts() {
           </select>
         </label>
         <label>
-          Account status
+          {t("Account status", "Trạng thái tài khoản")}
           <select value={status} onChange={(event) => setStatus(event.target.value)}>
             <option>All</option>
             <option>Active</option>
@@ -111,7 +114,7 @@ export function AdminAccounts() {
       </div>
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
       {!filtered.length ? (
-        <Card><Empty title="No accounts found">Try changing the search or filters.</Empty></Card>
+        <Card><Empty title={t("No accounts found", "Không tìm thấy tài khoản")}>{t("Try changing the search or filters.", "Hãy thay đổi từ khóa hoặc bộ lọc.")}</Empty></Card>
       ) : (
         <div className="admin-record-list">
           {filtered.map((account) => (
@@ -227,6 +230,7 @@ export function AdminAccounts() {
 }
 
 export function AdminQuestions() {
+  const t = useUiText();
   const { state } = useDemo();
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState({
@@ -274,12 +278,12 @@ export function AdminQuestions() {
   return (
     <AdminPage>
       <PageHeader
-        title="Questions"
-        description="Built-in lesson and practice content, plus the shared Teacher Question Bank."
+        title={t("Questions", "Câu hỏi")}
+        description={t("Built-in lesson and practice content, plus the shared Teacher Question Bank.", "Nội dung bài học, luyện tập và Ngân hàng câu hỏi dùng chung của giáo viên.")}
       />
       <div className="admin-filters admin-filters-wide">
         <label>
-          Search questions
+          {t("Search questions", "Tìm kiếm câu hỏi")}
           <input
             type="search"
             value={query}
@@ -294,7 +298,7 @@ export function AdminQuestions() {
       </div>
       <p className="muted">{filtered.length} of {questions.length} questions</p>
       {!filtered.length ? (
-        <Card><Empty title="No questions found">Try changing the filters or search terms.</Empty></Card>
+        <Card><Empty title={t("No questions found", "Không tìm thấy câu hỏi")}>{t("Try changing the filters or search terms.", "Hãy thay đổi bộ lọc hoặc từ khóa tìm kiếm.")}</Empty></Card>
       ) : (
         <div className="admin-record-list">
           {filtered.map((question) => (
@@ -331,6 +335,7 @@ export function AdminQuestions() {
 }
 
 export function AdminFeedback() {
+  const t = useUiText();
   const { state, updateFeedback } = useDemo();
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState({
@@ -374,12 +379,12 @@ export function AdminFeedback() {
   return (
     <AdminPage>
       <PageHeader
-        title="Feedback management"
-        description="Review submissions from signed-in and unauthenticated visitors."
+        title={t("Feedback management", "Quản lý phản hồi")}
+        description={t("Review submissions from signed-in and unauthenticated visitors.", "Xem phản hồi từ người dùng đã đăng nhập và khách truy cập.")}
       />
       <div className="admin-filters admin-feedback-filters">
         <label>
-          Search feedback
+          {t("Search feedback", "Tìm kiếm phản hồi")}
           <input
             type="search"
             value={query}
@@ -410,7 +415,7 @@ export function AdminFeedback() {
         </label>
       </div>
       {!filtered.length ? (
-        <Card><Empty title="No feedback submissions">New submissions will appear here.</Empty></Card>
+        <Card><Empty title={t("No feedback submissions", "Chưa có phản hồi")}>{t("New submissions will appear here.", "Phản hồi mới sẽ hiển thị tại đây.")}</Empty></Card>
       ) : (
         <div className="admin-record-list">
           {filtered.map((item) => (
@@ -482,6 +487,7 @@ export function AdminFeedback() {
 }
 
 export function AdminOverview({ state }) {
+  const t = useUiText();
   const accounts = getStoredAccounts(state);
   const questions = getManagementQuestions(state);
   const bankQuestions = Array.isArray(state.questionBank) ? state.questionBank : [];
@@ -517,80 +523,80 @@ export function AdminOverview({ state }) {
       <div className="admin-role-counts">
         {roles.map((role) => (
           <Card key={role}>
-            <span>{role} accounts</span>
+            <span>{t(`${role} accounts`, ({ Student: "Tài khoản học sinh", Teacher: "Tài khoản giáo viên", Parent: "Tài khoản phụ huynh", Admin: "Tài khoản quản trị" })[role])}</span>
             <b>{accounts.filter((account) => account.role === role).length}</b>
           </Card>
         ))}
       </div>
       <div className="metric-grid admin-metrics">
-        <Card><b>{accounts.length}</b><span>Total accounts</span></Card>
-        <Card><b>{activeAccounts.length}</b><span>Active accounts</span></Card>
-        <Card><b>{suspendedAccounts}</b><span>Suspended accounts</span></Card>
-        <Card><b>{activeClassrooms.length}/{classrooms.length}</b><span>Active / total classrooms</span></Card>
-        <Card><b>{archivedClassrooms}</b><span>Archived classrooms</span></Card>
-        <Card><b>{assignments.length}</b><span>Total assignments</span></Card>
+        <Card><b>{accounts.length}</b><span>{t("Total accounts", "Tổng tài khoản")}</span></Card>
+        <Card><b>{activeAccounts.length}</b><span>{t("Active accounts", "Tài khoản hoạt động")}</span></Card>
+        <Card><b>{suspendedAccounts}</b><span>{t("Suspended accounts", "Tài khoản bị tạm khóa")}</span></Card>
+        <Card><b>{activeClassrooms.length}/{classrooms.length}</b><span>{t("Active / total classrooms", "Lớp hoạt động / tổng số")}</span></Card>
+        <Card><b>{archivedClassrooms}</b><span>{t("Archived classrooms", "Lớp đã lưu trữ")}</span></Card>
+        <Card><b>{assignments.length}</b><span>{t("Total assignments", "Tổng bài tập")}</span></Card>
         <Card>
           <b>{expectedSubmissions ? `${Math.round((submittedCount / expectedSubmissions) * 100)}%` : "—"}</b>
-          <span>Published assignment submissions</span>
-          <small>{expectedSubmissions ? `${submittedCount} of ${expectedSubmissions} expected` : "No expected submissions"}</small>
+          <span>{t("Published assignment submissions", "Bài nộp của bài tập đã đăng")}</span>
+          <small>{expectedSubmissions ? `${submittedCount}/${expectedSubmissions} ${t("expected", "dự kiến")}` : t("No expected submissions", "Chưa có bài nộp dự kiến")}</small>
         </Card>
-        <Card><b>{bankQuestions.length}</b><span>Question Bank records</span></Card>
-        <Card><b>{bankQuestions.filter((item) => item.archived).length}</b><span>Archived Bank questions</span></Card>
-        <Card><b>{questions.length}</b><span>All available questions</span></Card>
-        <Card><b>{feedback.length}</b><span>Feedback submissions</span></Card>
+        <Card><b>{bankQuestions.length}</b><span>{t("Question Bank records", "Câu hỏi trong ngân hàng")}</span></Card>
+        <Card><b>{bankQuestions.filter((item) => item.archived).length}</b><span>{t("Archived Bank questions", "Câu hỏi đã lưu trữ")}</span></Card>
+        <Card><b>{questions.length}</b><span>{t("All available questions", "Tất cả câu hỏi hiện có")}</span></Card>
+        <Card><b>{feedback.length}</b><span>{t("Feedback submissions", "Phản hồi đã gửi")}</span></Card>
       </div>
       <div className="admin-relationship-summary">
         <Card>
-          <h2>Parent–Student connections</h2>
+          <h2>{t("Parent–Student connections", "Kết nối Phụ huynh–Học sinh")}</h2>
           {connectionStatuses.map((status) => (
             <div className="admin-status-row" key={status}>
-              <span>{status[0].toUpperCase() + status.slice(1)}</span>
+              <span>{t(status, ({ approved: "Đã phê duyệt", pending: "Đang chờ", rejected: "Đã từ chối", disconnected: "Đã ngắt kết nối" })[status])}</span>
               <b>{connections.filter((item) => item.status === status).length}</b>
             </div>
           ))}
         </Card>
         <Card>
-          <h2>Assignments</h2>
+          <h2>{t("Assignments", "Bài tập")}</h2>
           {["draft", "published", "archived"].map((status) => (
             <div className="admin-status-row" key={status}>
-              <span>{status[0].toUpperCase() + status.slice(1)}</span>
+              <span>{t(status, ({ draft: "Bản nháp", published: "Đã đăng", archived: "Đã lưu trữ" })[status])}</span>
               <b>{assignments.filter((item) => item.status === status).length}</b>
             </div>
           ))}
           <p className="muted">
-            {submissions.length} submissions recorded · {submissions.filter((item) => item.status === "graded").length} graded
+            {submissions.length} {t("submissions recorded", "bài nộp đã ghi nhận")} · {submissions.filter((item) => item.status === "graded").length} {t("graded", "đã chấm")}
           </p>
         </Card>
       </div>
       <Card className="admin-status-summary">
-        <div className="section-head compact"><h2>Feedback by status</h2></div>
+        <div className="section-head compact"><h2>{t("Feedback by status", "Phản hồi theo trạng thái")}</h2></div>
         {statusCounts.map(({ status, count }) => (
           <div className="admin-status-row" key={status}>
-            <span>{status}</span><b>{count}</b>
+            <span>{t(status, ({ New: "Mới", "In Review": "Đang xem xét", Resolved: "Đã xử lý", Closed: "Đã đóng" })[status])}</span><b>{count}</b>
           </div>
         ))}
       </Card>
       <div className="admin-quick-links">
-        <Button to="/admin/accounts" variant="secondary">Manage accounts</Button>
-        <Button to="/admin/classrooms" variant="secondary">Manage classrooms</Button>
-        <Button to="/admin/connections" variant="secondary">Manage connections</Button>
-        <Button to="/admin/questions" variant="secondary">Browse questions</Button>
-        <Button to="/admin/assignments" variant="secondary">Review assignments</Button>
-        <Button to="/admin/feedback" variant="secondary">Review feedback</Button>
-        <Button to="/admin/registration-codes" variant="secondary">Registration Codes</Button>
-        <Button to="/admin/activity" variant="secondary">Activity history</Button>
+        <Button to="/admin/accounts" variant="secondary">{t("Manage accounts", "Quản lý tài khoản")}</Button>
+        <Button to="/admin/classrooms" variant="secondary">{t("Manage classrooms", "Quản lý lớp học")}</Button>
+        <Button to="/admin/connections" variant="secondary">{t("Manage connections", "Quản lý kết nối")}</Button>
+        <Button to="/admin/questions" variant="secondary">{t("Browse questions", "Duyệt câu hỏi")}</Button>
+        <Button to="/admin/assignments" variant="secondary">{t("Review assignments", "Xem bài tập")}</Button>
+        <Button to="/admin/feedback" variant="secondary">{t("Review feedback", "Xem phản hồi")}</Button>
+        <Button to="/admin/registration-codes" variant="secondary">{t("Registration Codes", "Mã đăng ký")}</Button>
+        <Button to="/admin/activity" variant="secondary">{t("Activity history", "Lịch sử hoạt động")}</Button>
       </div>
       <Card className="admin-recent-activity">
         <div className="section-head compact">
-          <h2>Recent administrative activity</h2>
-          <Button to="/admin/activity" variant="ghost">View history</Button>
+          <h2>{t("Recent administrative activity", "Hoạt động quản trị gần đây")}</h2>
+          <Button to="/admin/activity" variant="ghost">{t("View history", "Xem lịch sử")}</Button>
         </div>
         {activity.length ? activity.slice(0, 5).map((item) => (
           <div className="admin-status-row" key={item.id}>
             <span>{item.summary}</span>
             <small>{new Date(item.timestamp).toLocaleString()} · {item.actorName}</small>
           </div>
-        )) : <p className="muted">No administrative action history is recorded yet.</p>}
+        )) : <p className="muted">{t("No administrative action history is recorded yet.", "Chưa có lịch sử thao tác quản trị.")}</p>}
       </Card>
       <p className="muted admin-demo-note">
         Counts come from stored demo records. A dash means no denominator or data is available; no historical Admin events are generated before activity tracking was added. This browser-only portal is not secure production administration.

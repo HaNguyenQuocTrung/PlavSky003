@@ -26,6 +26,34 @@ export function isApprovedParentConnection(state, parentEmail, studentEmail) {
 export const getParentGoals = (state) =>
   Array.isArray(state.parentGoals) ? state.parentGoals : [];
 
+export function createParentConnectionRequest(state, parentProfile, learnerEmail) {
+  const parentEmail = parentProfile?.email?.trim().toLowerCase();
+  const studentEmail = learnerEmail?.trim().toLowerCase();
+  if (!parentEmail || !studentEmail || parentEmail === studentEmail) return null;
+  const accounts = getStoredAccounts(state);
+  const student = accounts.find(
+    (account) => account.role === "Student" && account.email === studentEmail,
+  );
+  const existing = getParentStudentConnections(state).find(
+    (connection) => connection.parentEmail === parentEmail && connection.studentEmail === studentEmail,
+  );
+  if (existing?.status === "pending" || existing?.status === "approved") return existing;
+  const requestedAt = new Date().toISOString();
+  return {
+    id: `${parentEmail}:${studentEmail}`,
+    parentEmail,
+    studentEmail,
+    studentId: student?.profile?.studentId || "",
+    studentFirstName: student?.profile?.name?.trim().split(/\s+/)[0] || "Student",
+    status: "pending",
+    requestedAt,
+    statusHistory: [
+      ...(Array.isArray(existing?.statusHistory) ? existing.statusHistory : []),
+      { fromStatus: existing?.status || null, status: "pending", changedAt: requestedAt, changedBy: parentEmail },
+    ],
+  };
+}
+
 export function createParentActions({ state, setState, persistenceStatus }) {
   const requestParentConnection = (studentId) => {
     if ((state.profile.role || "Student") !== "Parent")

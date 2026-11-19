@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import { useDemo } from "../context/DemoContext";
+import { useUiText } from "../context/SettingsContext";
 
 const blankQuestion = {
   type: "Multiple Choice",
@@ -19,6 +20,7 @@ const types = ["Multiple Choice", "True / False", "Short Answer"];
 const difficulties = ["Easy", "Medium", "Hard"];
 
 function QuestionEditor({ initialQuestion, onSave, onCancel }) {
+  const t = useUiText();
   const [form, setForm] = useState(() => ({
     ...blankQuestion,
     ...initialQuestion,
@@ -61,11 +63,11 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
     form.type === "Short Answer" ? "Accepted answer" : "Correct answer";
   return (
     <Card className="question-editor">
-      <h2>{initialQuestion ? "Edit question" : "Create a question"}</h2>
+      <h2>{initialQuestion ? t("Edit question", "Chỉnh sửa câu hỏi") : t("Create a question", "Tạo câu hỏi")}</h2>
       <form onSubmit={submit} noValidate>
         <div className="question-editor-grid">
           <label>
-            Question type
+            {t("Question type", "Loại câu hỏi")}
             <select
               value={form.type}
               onChange={(event) => {
@@ -93,7 +95,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
             </select>
           </label>
           <label>
-            Subject or programming language
+            {t("Subject or programming language", "Môn học hoặc ngôn ngữ lập trình")}
             <input
               value={form.subject}
               onChange={(event) => change("subject", event.target.value)}
@@ -102,7 +104,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
             />
           </label>
           <label>
-            Learning level / grade
+            {t("Learning level / grade", "Cấp độ / khối lớp")}
             <input
               value={form.level}
               onChange={(event) => change("level", event.target.value)}
@@ -111,7 +113,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
             />
           </label>
           <label>
-            Topic
+            {t("Topic", "Chủ đề")}
             <input
               value={form.topic}
               onChange={(event) => change("topic", event.target.value)}
@@ -120,7 +122,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
             />
           </label>
           <label>
-            Difficulty
+            {t("Difficulty", "Độ khó")}
             <select
               value={form.difficulty}
               onChange={(event) => change("difficulty", event.target.value)}
@@ -131,7 +133,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
             </select>
           </label>
           <label>
-            Tags (comma-separated)
+            {t("Tags (comma-separated)", "Thẻ (phân tách bằng dấu phẩy)")}
             <input
               value={tagText}
               onChange={(event) => setTagText(event.target.value)}
@@ -141,7 +143,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
           </label>
         </div>
         <label>
-          Question text
+          {t("Question text", "Nội dung câu hỏi")}
           <textarea
             value={form.question}
             onChange={(event) => change("question", event.target.value)}
@@ -152,7 +154,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
         </label>
         {form.type === "Multiple Choice" && (
           <fieldset className="question-choice-editor">
-            <legend>Answer options</legend>
+          <legend>{t("Answer options", "Các lựa chọn trả lời")}</legend>
             {form.choices.map((choice, index) => (
               <div className="question-choice-input" key={index}>
                 <label>
@@ -208,7 +210,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
           </fieldset>
         )}
         {form.type === "True / False" && (
-          <p className="muted">Options: True and False</p>
+          <p className="muted">{t("Options: True and False", "Lựa chọn: Đúng và Sai")}</p>
         )}
         <label>
           {correctAnswerLabel}
@@ -218,7 +220,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
               onChange={(event) => change("correctAnswer", event.target.value)}
               required
             >
-              <option value="">Select the correct answer</option>
+              <option value="">{t("Select the correct answer", "Chọn đáp án đúng")}</option>
               {(form.type === "True / False"
                 ? ["True", "False"]
                 : form.choices.filter((choice) => choice.trim())
@@ -238,7 +240,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
           )}
         </label>
         <label>
-          Explanation
+          {t("Explanation", "Giải thích")}
           <textarea
             value={form.explanation}
             onChange={(event) => change("explanation", event.target.value)}
@@ -247,7 +249,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
           />
         </label>
         <div className="question-preview">
-          <span className="eyebrow">PREVIEW</span>
+          <span className="eyebrow">{t("PREVIEW", "XEM TRƯỚC")}</span>
           <h3>{form.question.trim() || "Your question will appear here"}</h3>
           <p>
             {form.type}
@@ -269,17 +271,17 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
             </ul>
           )}
           {form.type === "Short Answer" && form.correctAnswer && (
-            <p><b>Accepted answer:</b> {form.correctAnswer}</p>
+            <p><b>{t("Accepted answer:", "Đáp án chấp nhận:")}</b> {form.correctAnswer}</p>
           )}
           {form.explanation && <p>{form.explanation}</p>}
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="form-success" role="status">{notice}</p>}
         <div className="question-editor-actions">
-          <Button type="submit">{initialQuestion ? "Save changes" : "Save question"}</Button>
+          <Button type="submit">{initialQuestion ? t("Save changes", "Lưu thay đổi") : t("Save question", "Lưu câu hỏi")}</Button>
           {onCancel && (
             <Button type="button" variant="secondary" onClick={onCancel}>
-              Cancel
+              {t("Cancel", "Hủy")}
             </Button>
           )}
         </div>
@@ -294,12 +296,13 @@ function QuestionCard({
   onArchive,
   admin = false,
 }) {
+  const t = useUiText();
   return (
     <Card className="admin-record question-bank-record">
       <div className="admin-record-heading">
         <span className="badge">{question.type}</span>
         <span className={`feedback-status ${question.archived ? "closed" : "resolved"}`}>
-          {question.archived ? "Archived" : "Active"}
+          {question.archived ? t("Archived", "Đã lưu trữ") : t("Active", "Đang hoạt động")}
         </span>
       </div>
       <h2>{question.question}</h2>
@@ -313,14 +316,14 @@ function QuestionCard({
             <li key={`${question.id}:${index}`}>
               {choice}
               {choice === question.correctAnswer && (
-                <b className="admin-correct-answer"> · Correct</b>
+                <b className="admin-correct-answer"> · {t("Correct", "Đúng")}</b>
               )}
             </li>
           ))}
         </ol>
       )}
       <p><b>{question.type === "Short Answer" ? "Accepted answer:" : "Correct answer:"}</b> {question.correctAnswer}</p>
-      {question.explanation && <p><b>Explanation:</b> {question.explanation}</p>}
+      {question.explanation && <p><b>{t("Explanation:", "Giải thích:")}</b> {question.explanation}</p>}
       {question.tags?.length > 0 && (
         <div className="question-bank-tags">
           {question.tags.map((tag) => <span key={tag}>{tag}</span>)}
@@ -335,14 +338,14 @@ function QuestionCard({
       </div>
       <div className="question-bank-actions">
         <Button type="button" variant="secondary" onClick={() => onEdit(question)}>
-          Edit
+          {t("Edit", "Chỉnh sửa")}
         </Button>
         <Button
           type="button"
           variant="ghost"
           onClick={() => onArchive(question, !question.archived)}
         >
-          {question.archived ? "Restore" : "Archive"}
+          {question.archived ? t("Restore", "Khôi phục") : t("Archive", "Lưu trữ")}
         </Button>
       </div>
     </Card>
@@ -350,6 +353,7 @@ function QuestionCard({
 }
 
 function BankList({ questions, isAdmin, onEdit, onArchive }) {
+  const t = useUiText();
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("All");
   const [type, setType] = useState("All");
@@ -385,51 +389,51 @@ function BankList({ questions, isAdmin, onEdit, onArchive }) {
     <>
       <div className="admin-filters question-bank-filters">
         <label>
-          Search
+          {t("Search", "Tìm kiếm")}
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Question, topic, answer, or tag"
+            placeholder={t("Question, topic, answer, or tag", "Câu hỏi, chủ đề, đáp án hoặc thẻ")}
           />
         </label>
-        <label>Subject
+        <label>{t("Subject", "Môn học")}
           <select value={subject} onChange={(event) => setSubject(event.target.value)}>
-            <option>All</option>
+            <option value="All">{t("All", "Tất cả")}</option>
             {subjects.map((value) => <option key={value}>{value}</option>)}
           </select>
         </label>
-        <label>Type
+        <label>{t("Type", "Loại")}
           <select value={type} onChange={(event) => setType(event.target.value)}>
-            <option>All</option>
-            {types.map((value) => <option key={value}>{value}</option>)}
+            <option value="All">{t("All", "Tất cả")}</option>
+            {types.map((value) => <option key={value} value={value}>{t(value, ({ "Multiple Choice": "Trắc nghiệm", "True / False": "Đúng / Sai", "Short Answer": "Trả lời ngắn" })[value])}</option>)}
           </select>
         </label>
-        <label>Difficulty
+        <label>{t("Difficulty", "Độ khó")}
           <select value={difficulty} onChange={(event) => setDifficulty(event.target.value)}>
-            <option>All</option>
-            {difficulties.map((value) => <option key={value}>{value}</option>)}
+            <option value="All">{t("All", "Tất cả")}</option>
+            {difficulties.map((value) => <option key={value} value={value}>{t(value, ({ Easy: "Dễ", Medium: "Trung bình", Hard: "Khó" })[value])}</option>)}
           </select>
         </label>
-        <label>Status
+        <label>{t("Status", "Trạng thái")}
           <select value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option>All</option><option>Active</option><option>Archived</option>
+            <option value="All">{t("All", "Tất cả")}</option><option value="Active">{t("Active", "Đang hoạt động")}</option><option value="Archived">{t("Archived", "Đã lưu trữ")}</option>
           </select>
         </label>
-        <label>Sort by
+        <label>{t("Sort by", "Sắp xếp theo")}
           <select value={sort} onChange={(event) => setSort(event.target.value)}>
-            <option value="updated">Recently updated</option>
-            <option value="created">Recently created</option>
-            <option value="title">Question text</option>
+            <option value="updated">{t("Recently updated", "Cập nhật gần đây")}</option>
+            <option value="created">{t("Recently created", "Tạo gần đây")}</option>
+            <option value="title">{t("Question text", "Nội dung câu hỏi")}</option>
           </select>
         </label>
       </div>
       {filtered.length === 0 ? (
         <Card>
-          <Empty title={questions.length ? "No matching questions" : "No questions yet"}>
+          <Empty title={questions.length ? t("No matching questions", "Không có câu hỏi phù hợp") : t("No questions yet", "Chưa có câu hỏi") }>
             {questions.length
-              ? "Try changing the search or filters."
-              : "Create a question to start building your reusable bank."}
+              ? t("Try changing the search or filters.", "Hãy thay đổi từ khóa hoặc bộ lọc.")
+              : t("Create a question to start building your reusable bank.", "Tạo câu hỏi để bắt đầu xây dựng ngân hàng câu hỏi có thể tái sử dụng.")}
           </Empty>
         </Card>
       ) : (
@@ -450,6 +454,7 @@ function BankList({ questions, isAdmin, onEdit, onArchive }) {
 }
 
 export function TeacherQuestionBank() {
+  const t = useUiText();
   const {
     state,
     persistenceStatus,
@@ -492,19 +497,19 @@ export function TeacherQuestionBank() {
     <>
       <div className="page-title">
         <div>
-          <span className="eyebrow">TEACHER WORKSPACE</span>
-          <h1>Question Bank</h1>
-          <p>Create reusable questions for future classroom assignments.</p>
+          <span className="eyebrow">{t("TEACHER WORKSPACE", "KHÔNG GIAN GIÁO VIÊN")}</span>
+          <h1>{t("Question Bank", "Ngân hàng câu hỏi")}</h1>
+          <p>{t("Create reusable questions for future classroom assignments.", "Tạo câu hỏi có thể tái sử dụng cho các bài tập trên lớp.")}</p>
         </div>
         {!editing && (
           <Button onClick={() => { setMessage(""); setEditing({ new: true }); }}>
-            Create question
+            {t("Create question", "Tạo câu hỏi")}
           </Button>
         )}
       </div>
       {persistenceStatus !== "ready" && (
         <p className="form-error" role="status">
-          Question Bank storage is {persistenceStatus}; changes are unavailable until it is ready.
+          {t("Question Bank storage is", "Kho câu hỏi đang ở trạng thái")} {persistenceStatus}; {t("changes are unavailable until it is ready.", "chưa thể thay đổi cho đến khi sẵn sàng.")}
         </p>
       )}
       {message && <p className="form-success" role="status">{message}</p>}
@@ -529,6 +534,7 @@ export function TeacherQuestionBank() {
 }
 
 export function AdminQuestionBankManager() {
+  const t = useUiText();
   const { state, updateBankQuestion, setBankQuestionArchived } = useDemo();
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
@@ -557,8 +563,8 @@ export function AdminQuestionBankManager() {
     <section className="question-bank-admin-section">
       <div className="section-head compact">
         <div>
-          <h2>Teacher Question Bank ({questions.length})</h2>
-          <p>Manage reusable Teacher questions across the workspace.</p>
+          <h2>{t("Teacher Question Bank", "Ngân hàng câu hỏi giáo viên")} ({questions.length})</h2>
+          <p>{t("Manage reusable Teacher questions across the workspace.", "Quản lý câu hỏi dùng chung của giáo viên trong hệ thống.")}</p>
         </div>
       </div>
       {message && <p className="form-success" role="status">{message}</p>}
