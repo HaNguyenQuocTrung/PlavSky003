@@ -11,6 +11,12 @@ const difficultyLabels = {
   graded: "Graded",
 };
 
+function validDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 function localDateTimeValue(value) {
   const date = value ? new Date(value) : new Date();
   if (Number.isNaN(date.getTime())) return "";
@@ -340,8 +346,8 @@ function AssignmentCard({
   teacher,
   submissions,
 }) {
-  const due = new Date(assignment.dueDate);
-  const late = Date.now() > due.getTime();
+  const due = validDate(assignment.dueDate);
+  const late = due ? Date.now() > due.getTime() : false;
   const isOverdue = teacher === false && !submission && late;
   const studentStatus = submission
     ? difficultyLabels[submission.status]
@@ -366,7 +372,7 @@ function AssignmentCard({
         {teacher && submissions && (
           <span>{submissions.length} submission{submissions.length === 1 ? "" : "s"}</span>
         )}
-        <span>Due {due.toLocaleString()}</span>
+        <span>{due ? `Due ${due.toLocaleString()}` : "No due date set"}</span>
         {assignment.allowLateSubmissions && <span>Late submissions allowed</span>}
       </div>
       {teacher ? (
@@ -568,8 +574,8 @@ export function StudentAssignments() {
     return <Navigate to="/dashboard" replace />;
   const assignments = getAssignmentsForCurrentUser().map((assignment) => {
     const submission = getStudentAssignmentSubmission(assignment.id);
-    const overdue =
-      !submission && Date.now() > new Date(assignment.dueDate).getTime();
+    const dueDate = validDate(assignment.dueDate);
+    const overdue = !submission && dueDate && Date.now() > dueDate.getTime();
     const status = submission
       ? difficultyLabels[submission.status]
       : overdue
@@ -705,10 +711,10 @@ export function StudentAssignmentAttempt() {
   if (!state.authenticated || state.profile.role !== "Student")
     return <Navigate to="/dashboard" replace />;
   if (!assignment) return <Navigate to="/assignments" replace />;
-  const startTime = new Date(assignment.startDate);
-  const dueTime = new Date(assignment.dueDate);
-  const notOpen = Date.now() < startTime.getTime();
-  const pastDue = Date.now() > dueTime.getTime();
+  const startTime = validDate(assignment.startDate);
+  const dueTime = validDate(assignment.dueDate);
+  const notOpen = startTime && Date.now() < startTime.getTime();
+  const pastDue = dueTime && Date.now() > dueTime.getTime();
   const canSubmit = assignment.allowLateSubmissions || !pastDue;
   const submitted = submission && submission.status !== "in_progress";
   const begin = () => {
@@ -741,7 +747,7 @@ export function StudentAssignmentAttempt() {
       </div>
       <Card className="assignment-summary">
         <span>{assignment.questions.length} questions · {assignment.totalPoints} points</span>
-        <span>Due {dueTime.toLocaleString()}</span>
+        <span>{dueTime ? `Due ${dueTime.toLocaleString()}` : "No due date set"}</span>
         <span className={`feedback-status ${submission?.status === "graded" ? "resolved" : ""}`}>
           {submission ? difficultyLabels[submission.status] : "Not Started"}
         </span>

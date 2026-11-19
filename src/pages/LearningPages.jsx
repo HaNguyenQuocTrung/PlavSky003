@@ -263,7 +263,7 @@ function ParentDashboard({ name }) {
           <h3>{t("connectStudent")}</h3>
           <p>{t("connectStudentHelp")}</p>
           <form onSubmit={submitRequest}>
-            <label htmlFor="student-connection-id">Student ID</label>
+            <label htmlFor="student-connection-id">{t("studentId")}</label>
             <div className="connection-form-row">
               <input
                 id="student-connection-id"
@@ -301,9 +301,8 @@ function ParentDashboard({ name }) {
           </div>
         ) : (
           <Card className="parent-empty-card">
-            <Empty title="No approved Student connections">
-              Submit a connection request using the Student ID. Once the Student
-              approves, their learning overview will appear here.
+            <Empty title={t("parentNoConnections")}>
+              {t("parentNoConnectionsHelp")}
             </Empty>
           </Card>
         )}

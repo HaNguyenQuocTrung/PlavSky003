@@ -87,6 +87,10 @@ for (const [role, routes] of [["Teacher", teacherRoutes], ["Admin", adminRoutes]
         await page.goto(path);
         await expect(page.locator(".app-shell"), `${role} ${path} did not render the authenticated workspace. URL: ${page.url()} Body: ${await page.locator("body").innerText()}`).toBeVisible({ timeout: 15000 });
         await expect(page.locator("h1").first()).toContainText(heading, { timeout: 10000 });
+        if (role === "Teacher" && path === "/assignments") {
+          await expect(page.getByText("No due date set")).toBeVisible();
+          await expect(page.getByText("Due Invalid Date")).toHaveCount(0);
+        }
         const hasOverflow = await page.evaluate(() =>
           document.documentElement.scrollWidth > window.innerWidth,
         );
