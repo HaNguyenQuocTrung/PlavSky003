@@ -73,7 +73,7 @@ export function AdminAccounts() {
     const nextStatus = account.status === "suspended" ? "active" : "suspended";
     if (
       !window.confirm(
-        `${nextStatus === "suspended" ? "Suspend" : "Reactivate"} ${account.profile.name || account.email}?`,
+        `${nextStatus === "suspended" ? t("Suspend", "Tạm khóa") : t("Reactivate", "Mở khóa")} ${account.profile.name || account.email}?`,
       )
     )
       return;
@@ -93,22 +93,22 @@ export function AdminAccounts() {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Name, email, or Student ID"
+            placeholder={t("Name, email, or Student ID", "Tên, email hoặc mã học sinh")}
           />
         </label>
         <label>
-          Role
+          {t("Role", "Vai trò")}
           <select value={role} onChange={(event) => setRole(event.target.value)}>
-            <option>All</option>
-            {roles.map((item) => <option key={item}>{item}</option>)}
+            <option value="All">{t("All", "Tất cả")}</option>
+            {roles.map((item) => <option key={item}>{t(item, ({ Student: "Học sinh", Teacher: "Giáo viên", Parent: "Phụ huynh", Admin: "Quản trị viên" })[item])}</option>)}
           </select>
         </label>
         <label>
           {t("Account status", "Trạng thái tài khoản")}
           <select value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option>All</option>
-            <option>Active</option>
-            <option>Suspended</option>
+            <option value="All">{t("All", "Tất cả")}</option>
+            <option value="Active">{t("Active", "Đang hoạt động")}</option>
+            <option value="Suspended">{t("Suspended", "Đã tạm khóa")}</option>
           </select>
         </label>
       </div>
@@ -121,14 +121,14 @@ export function AdminAccounts() {
             <Card className="admin-record" key={account.email}>
               <div className="admin-record-heading">
                 <div>
-                  <h2>{account.profile.name || "Unnamed account"}</h2>
+                  <h2>{account.profile.name || t("Unnamed account", "Tài khoản chưa có tên")}</h2>
                   <p>{account.email}</p>
                 </div>
-                <span className="badge">{account.role}</span>
+                <span className="badge">{t(account.role, ({ Student: "Học sinh", Teacher: "Giáo viên", Parent: "Phụ huynh", Admin: "Quản trị viên" })[account.role])}</span>
               </div>
               <div className="admin-account-control">
                 <span className={`feedback-status ${account.status === "suspended" ? "closed" : "resolved"}`}>
-                  {account.status === "suspended" ? "Suspended" : "Active"}
+                  {account.status === "suspended" ? t("Suspended", "Đã tạm khóa") : t("Active", "Đang hoạt động")}
                 </span>
                 <Button
                   type="button"
@@ -136,43 +136,43 @@ export function AdminAccounts() {
                   disabled={account.email === state.profile.email}
                   onClick={() => changeStatus(account)}
                 >
-                  {account.status === "suspended" ? "Reactivate account" : "Suspend account"}
+                  {account.status === "suspended" ? t("Reactivate account", "Mở khóa tài khoản") : t("Suspend account", "Tạm khóa tài khoản")}
                 </Button>
               </div>
               <details>
-                <summary>Inspect profile details</summary>
+                <summary>{t("Inspect profile details", "Xem chi tiết hồ sơ")}</summary>
                 <dl className="admin-detail-list">
-                  <div><dt>Email</dt><dd>{account.email}</dd></div>
-                  <div><dt>Role</dt><dd>{account.role}</dd></div>
-                  <div><dt>Status</dt><dd>{account.status === "suspended" ? "Suspended" : "Active"}</dd></div>
-                  <div><dt>Registered</dt><dd>{account.registeredAt ? new Date(account.registeredAt).toLocaleString() : "Unavailable in existing record"}</dd></div>
+                  <div><dt>{t("Email", "Email")}</dt><dd>{account.email}</dd></div>
+                  <div><dt>{t("Role", "Vai trò")}</dt><dd>{t(account.role, ({ Student: "Học sinh", Teacher: "Giáo viên", Parent: "Phụ huynh", Admin: "Quản trị viên" })[account.role])}</dd></div>
+                  <div><dt>{t("Status", "Trạng thái")}</dt><dd>{account.status === "suspended" ? t("Suspended", "Đã tạm khóa") : t("Active", "Đang hoạt động")}</dd></div>
+                  <div><dt>{t("Registered", "Ngày đăng ký")}</dt><dd>{account.registeredAt ? new Date(account.registeredAt).toLocaleString() : t("Unavailable in existing record", "Không có trong dữ liệu hiện tại")}</dd></div>
                   {profileFields.map(([key, label]) =>
                     account.profile[key] ? (
                       <div key={key}>
-                        <dt>{label}</dt><dd>{account.profile[key]}</dd>
+                        <dt>{t(label, ({ "Student ID": "Mã học sinh", "Enrollment year": "Năm nhập học", "Learning focus": "Trọng tâm học tập", Organization: "Tổ chức", "Learner email": "Email học sinh", Relationship: "Mối quan hệ" })[label])}</dt><dd>{account.profile[key]}</dd>
                       </div>
                     ) : null,
                   )}
                 </dl>
                 {account.role === "Student" && (
                   <div className="admin-account-inspection">
-                    <h3>Learning records</h3>
+                    <h3>{t("Learning records", "Dữ liệu học tập")}</h3>
                     <p>
-                      XP: {Number.isFinite(account.xp) ? account.xp : "Unavailable"} ·
-                      Completed lessons: {Object.values(account.progress || {}).reduce(
+                      XP: {Number.isFinite(account.xp) ? account.xp : t("Unavailable", "Không có dữ liệu")} ·
+                      {t("Completed lessons:", "Bài học đã hoàn thành:")} {Object.values(account.progress || {}).reduce(
                         (count, lessons) => count + (Array.isArray(lessons) ? lessons.length : 0),
                         0,
                       )}
                     </p>
-                    <h4>Progress by learning path</h4>
+                    <h4>{t("Progress by learning path", "Tiến độ theo lộ trình")}</h4>
                     {Object.entries(account.progress || {}).length ? (
                       Object.entries(account.progress).map(([pathId, lessonIds]) => (
                         <p key={pathId}>
-                          {pathId}: {Array.isArray(lessonIds) ? lessonIds.length : 0} completed lesson(s)
+                          {pathId}: {Array.isArray(lessonIds) ? lessonIds.length : 0} {t("completed lesson(s)", "bài học đã hoàn thành")}
                         </p>
                       ))
-                    ) : <p className="muted">No completed path lessons recorded.</p>}
-                    <h4>Quiz results</h4>
+                    ) : <p className="muted">{t("No completed path lessons recorded.", "Chưa ghi nhận bài học nào đã hoàn thành.")}</p>}
+                    <h4>{t("Quiz results", "Kết quả kiểm tra")}</h4>
                     {Object.keys(account.quizResults || {}).length ? (
                       Object.entries(account.quizResults).map(([quizId, result]) => (
                         <p key={quizId}>
@@ -180,45 +180,45 @@ export function AdminAccounts() {
                           {result.date ? ` · ${new Date(result.date).toLocaleString()}` : ""}
                         </p>
                       ))
-                    ) : <p className="muted">No quiz results recorded.</p>}
-                    <h4>Assignment submissions</h4>
+                    ) : <p className="muted">{t("No quiz results recorded.", "Chưa ghi nhận kết quả kiểm tra.")}</p>}
+                    <h4>{t("Assignment submissions", "Bài tập đã nộp")}</h4>
                     {(Array.isArray(state.assignmentSubmissions) ? state.assignmentSubmissions : [])
                       .filter((submission) => submission.studentEmail === account.email)
                       .map((submission) => (
                         <p key={submission.id}>
                           {(state.assignments || []).find((item) => item.id === submission.assignmentId)?.title || submission.assignmentId}
-                          {" · "}{submission.status}
+                          {" · "}{t(submission.status, ({ submitted: "Đã nộp", graded: "Đã chấm", in_progress: "Đang thực hiện" })[submission.status])}
                           {Number.isFinite(submission.score) ? ` · ${submission.score}/${submission.totalPoints}` : ""}
                         </p>
                       ))}
-                    <h4>Recent activity</h4>
+                    <h4>{t("Recent activity", "Hoạt động gần đây")}</h4>
                     {(account.history || []).length ? account.history.slice(0, 10).map((activity, index) => (
                       <p key={`${activity.id || "activity"}:${index}`}>
-                        {activity.label} · {activity.detail || "No details"} · {activity.date ? new Date(activity.date).toLocaleString() : "Date unavailable"}
+                        {activity.label} · {activity.detail || t("No details", "Không có chi tiết")} · {activity.date ? new Date(activity.date).toLocaleString() : t("Date unavailable", "Không có ngày")}
                       </p>
-                    )) : <p className="muted">No activity history is available.</p>}
+                    )) : <p className="muted">{t("No activity history is available.", "Không có lịch sử hoạt động.")}</p>}
                   </div>
                 )}
                 {account.role === "Teacher" && (
                   <div className="admin-account-inspection">
-                    <h3>Owned classrooms</h3>
+                    <h3>{t("Owned classrooms", "Lớp học phụ trách")}</h3>
                     {(state.classrooms || []).filter((item) => item.teacherEmail === account.email).map((item) => (
-                      <p key={item.id}>{item.name} · {item.status} · {(item.members || []).length} enrolled</p>
+                      <p key={item.id}>{item.name} · {t(item.status, ({ active: "Đang hoạt động", archived: "Đã lưu trữ" })[item.status])} · {(item.members || []).length} {t("enrolled", "đã tham gia")}</p>
                     ))}
-                    {!(state.classrooms || []).some((item) => item.teacherEmail === account.email) && <p className="muted">No classrooms recorded.</p>}
+                    {!(state.classrooms || []).some((item) => item.teacherEmail === account.email) && <p className="muted">{t("No classrooms recorded.", "Chưa có lớp học.")}</p>}
                   </div>
                 )}
                 {account.role === "Parent" && (
                   <div className="admin-account-inspection">
-                    <h3>Parent connections</h3>
+                    <h3>{t("Parent connections", "Kết nối phụ huynh")}</h3>
                     {(state.parentStudentConnections || []).filter((item) => item.parentEmail === account.email).map((item) => (
-                      <p key={item.id}>{item.studentEmail} · {item.status}</p>
+                      <p key={item.id}>{item.studentEmail} · {t(item.status, ({ approved: "Đã duyệt", pending: "Đang chờ", rejected: "Đã từ chối", disconnected: "Đã ngắt kết nối" })[item.status])}</p>
                     ))}
-                    {!(state.parentStudentConnections || []).some((item) => item.parentEmail === account.email) && <p className="muted">No connection records.</p>}
+                    {!(state.parentStudentConnections || []).some((item) => item.parentEmail === account.email) && <p className="muted">{t("No connection records.", "Chưa có dữ liệu kết nối.")}</p>}
                   </div>
                 )}
                 <p className="muted">
-                  Credentials and authentication secrets are not displayed.
+                  {t("Credentials and authentication secrets are not displayed.", "Thông tin đăng nhập và mã xác thực không được hiển thị.")}
                 </p>
               </details>
             </Card>
@@ -270,7 +270,7 @@ export function AdminQuestions() {
           setFilters((current) => ({ ...current, [key]: event.target.value }))
         }
       >
-        <option>All</option>
+        <option value="All">{t("All", "Tất cả")}</option>
         {values.map((value) => <option key={value}>{value}</option>)}
       </select>
     </label>
@@ -288,13 +288,13 @@ export function AdminQuestions() {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Question, answer, or explanation"
+            placeholder={t("Question, answer, or explanation", "Câu hỏi, đáp án hoặc giải thích")}
           />
         </label>
-        {filterControl("subject", "Subject", options("subject"))}
-        {filterControl("language", "Programming language", options("language"))}
-        {filterControl("path", "Learning path", options("pathTitle"))}
-        {filterControl("type", "Question type", options("type"))}
+        {filterControl("subject", t("Subject", "Môn học"), options("subject"))}
+        {filterControl("language", t("Programming language", "Ngôn ngữ lập trình"), options("language"))}
+        {filterControl("path", t("Learning path", "Lộ trình học"), options("pathTitle"))}
+        {filterControl("type", t("Question type", "Loại câu hỏi"), options("type"))}
       </div>
       <p className="muted">{filtered.length} of {questions.length} questions</p>
       {!filtered.length ? (
@@ -322,9 +322,9 @@ export function AdminQuestions() {
                   ))}
                 </ol>
               )}
-              <p><b>Correct answer:</b> {getCorrectAnswer(question)}</p>
-              {question.explanation && <p><b>Explanation:</b> {question.explanation}</p>}
-              {question.pathTitle && <small>Learning path: {question.pathTitle}</small>}
+              <p><b>{t("Correct answer:", "Đáp án đúng:")}</b> {getCorrectAnswer(question)}</p>
+              {question.explanation && <p><b>{t("Explanation:", "Giải thích:")}</b> {question.explanation}</p>}
+              {question.pathTitle && <small>{t("Learning path:", "Lộ trình học:")} {question.pathTitle}</small>}
             </Card>
           ))}
         </div>
@@ -371,7 +371,7 @@ export function AdminFeedback() {
     });
     setMessages((current) => ({
       ...current,
-      [item.id]: result.error || "Feedback record updated.",
+      [item.id]: result.error || t("Feedback record updated.", "Đã cập nhật phản hồi."),
     }));
     if (!result.error)
       setNotes((current) => ({ ...current, [item.id]: "" }));
@@ -389,28 +389,28 @@ export function AdminFeedback() {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Subject or description"
+            placeholder={t("Subject or description", "Tiêu đề hoặc mô tả")}
           />
         </label>
         <label>
-          Category
+          {t("Category", "Danh mục")}
           <select value={filters.category} onChange={(event) => setFilter("category", event.target.value)}>
-            <option>All</option>
-            {categories.map((item) => <option key={item}>{item}</option>)}
+            <option value="All">{t("All", "Tất cả")}</option>
+            {categories.map((item) => <option key={item}>{t(item, ({ "Bug Report": "Báo lỗi", "Feature Request": "Yêu cầu tính năng", "UI/UX Improvement": "Cải thiện giao diện/trải nghiệm", "Content Issue": "Lỗi nội dung", Other: "Khác" })[item])}</option>)}
           </select>
         </label>
         <label>
-          Submitter role
+          {t("Submitter role", "Vai trò người gửi")}
           <select value={filters.role} onChange={(event) => setFilter("role", event.target.value)}>
-            <option>All</option>
-            {rolesWithAnonymous.map((item) => <option key={item}>{item}</option>)}
+            <option value="All">{t("All", "Tất cả")}</option>
+            {rolesWithAnonymous.map((item) => <option key={item}>{t(item, ({ Student: "Học sinh", Teacher: "Giáo viên", Parent: "Phụ huynh", Admin: "Quản trị viên", Unauthenticated: "Chưa đăng nhập" })[item])}</option>)}
           </select>
         </label>
         <label>
-          Status
+          {t("Status", "Trạng thái")}
           <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)}>
-            <option>All</option>
-            {statuses.map((item) => <option key={item}>{item}</option>)}
+            <option value="All">{t("All", "Tất cả")}</option>
+            {statuses.map((item) => <option key={item}>{t(item, ({ New: "Mới", "In Review": "Đang xem xét", Resolved: "Đã xử lý", Closed: "Đã đóng" })[item])}</option>)}
           </select>
         </label>
       </div>
@@ -423,31 +423,31 @@ export function AdminFeedback() {
               <div className="admin-record-heading">
                 <span className="badge">{item.category}</span>
                 <span className={`feedback-status ${item.status?.toLowerCase().replaceAll(" ", "-")}`}>
-                  {item.status || "New"}
+                  {t(item.status || "New", ({ New: "Mới", "In Review": "Đang xem xét", Resolved: "Đã xử lý", Closed: "Đã đóng" })[item.status || "New"])}
                 </span>
               </div>
               <h2>{item.subject}</h2>
               <p className="feedback-description">{item.description}</p>
               <div className="admin-feedback-meta">
                 <span>{new Date(item.submittedAt).toLocaleString()}</span>
-                <span>Route: <code>{item.route || "/"}</code></span>
+                <span>{t("Route:", "Đường dẫn:")} <code>{item.route || "/"}</code></span>
                 <span>
-                  Submitter: {item.submitter?.name || "Anonymous"}
+                  {t("Submitter:", "Người gửi:")} {item.submitter?.name || t("Anonymous", "Ẩn danh")}
                   {item.submitter?.email ? ` · ${item.submitter.email}` : ""}
                   {item.submitter?.role ? ` · ${item.submitter.role}` : ""}
                 </span>
               </div>
               <details className="admin-feedback-history">
-                <summary>Status history and internal notes</summary>
-                <h3>Status history</h3>
+                <summary>{t("Status history and internal notes", "Lịch sử trạng thái và ghi chú nội bộ")}</summary>
+                <h3>{t("Status history", "Lịch sử trạng thái")}</h3>
                 {(item.statusHistory || []).map((entry, index) => (
                   <p key={`${item.id}:status:${index}`}>
                     {entry.status} · {new Date(entry.changedAt).toLocaleString()} · {entry.changedBy}
                   </p>
                 ))}
-                <h3>Internal Admin notes</h3>
+                <h3>{t("Internal Admin notes", "Ghi chú nội bộ của quản trị viên")}</h3>
                 {(item.internalNotes || []).length === 0 ? (
-                  <p className="muted">No internal notes.</p>
+                  <p className="muted">{t("No internal notes.", "Chưa có ghi chú nội bộ.")}</p>
                 ) : (
                   item.internalNotes.map((entry, index) => (
                     <p key={`${item.id}:note:${index}`}>
@@ -458,13 +458,13 @@ export function AdminFeedback() {
               </details>
               <form className="admin-feedback-edit" onSubmit={(event) => save(item, event)}>
                 <label>
-                  Status
+                  {t("Status", "Trạng thái")}
                   <select name="status" defaultValue={item.status || "New"}>
-                    {statuses.map((status) => <option key={status}>{status}</option>)}
+                    {statuses.map((status) => <option key={status}>{t(status, ({ New: "Mới", "In Review": "Đang xem xét", Resolved: "Đã xử lý", Closed: "Đã đóng" })[status])}</option>)}
                   </select>
                 </label>
                 <label>
-                  Internal note
+                  {t("Internal note", "Ghi chú nội bộ")}
                   <textarea
                     value={notes[item.id] || ""}
                     onChange={(event) =>
@@ -472,10 +472,10 @@ export function AdminFeedback() {
                     }
                     maxLength={2000}
                     rows={2}
-                    placeholder="Visible to Admins only"
+                    placeholder={t("Visible to Admins only", "Chỉ quản trị viên mới thấy")}
                   />
                 </label>
-                <Button type="submit" variant="secondary">Save update</Button>
+                <Button type="submit" variant="secondary">{t("Save update", "Lưu cập nhật")}</Button>
                 {messages[item.id] && <span role="status">{messages[item.id]}</span>}
               </form>
             </Card>
@@ -599,7 +599,7 @@ export function AdminOverview({ state }) {
         )) : <p className="muted">{t("No administrative action history is recorded yet.", "Chưa có lịch sử thao tác quản trị.")}</p>}
       </Card>
       <p className="muted admin-demo-note">
-        Counts come from stored demo records. A dash means no denominator or data is available; no historical Admin events are generated before activity tracking was added. This browser-only portal is not secure production administration.
+        {t("Counts come from stored demo records. A dash means no denominator or data is available; no historical Admin events are generated before activity tracking was added. This browser-only portal is not secure production administration.", "Số liệu được lấy từ dữ liệu demo đã lưu. Dấu gạch ngang biểu thị thiếu dữ liệu hoặc mẫu số; các thao tác quản trị trước khi có tính năng theo dõi không được tạo bổ sung. Cổng quản trị chạy trên trình duyệt này chưa đáp ứng yêu cầu bảo mật cho môi trường thực tế.")}
       </p>
     </>
   );

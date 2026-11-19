@@ -57,10 +57,10 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
       setError(result.error);
       return;
     }
-    if (result.success) setNotice("Question saved.");
+    if (result.success) setNotice(t("Question saved.", "Đã lưu câu hỏi."));
   };
   const correctAnswerLabel =
-    form.type === "Short Answer" ? "Accepted answer" : "Correct answer";
+    form.type === "Short Answer" ? t("Accepted answer", "Đáp án được chấp nhận") : t("Correct answer", "Đáp án đúng");
   return (
     <Card className="question-editor">
       <h2>{initialQuestion ? t("Edit question", "Chỉnh sửa câu hỏi") : t("Create a question", "Tạo câu hỏi")}</h2>
@@ -109,7 +109,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
               value={form.level}
               onChange={(event) => change("level", event.target.value)}
               maxLength={100}
-              placeholder="Optional"
+              placeholder={t("Optional", "Không bắt buộc")}
             />
           </label>
           <label>
@@ -138,7 +138,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
               value={tagText}
               onChange={(event) => setTagText(event.target.value)}
               maxLength={300}
-              placeholder="variables, loops"
+            placeholder={t("variables, loops", "biến, vòng lặp")}
             />
           </label>
         </div>
@@ -158,7 +158,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
             {form.choices.map((choice, index) => (
               <div className="question-choice-input" key={index}>
                 <label>
-                  Option {index + 1}
+                  {t("Option", "Lựa chọn")} {index + 1}
                   <input
                     value={choice}
                     maxLength={500}
@@ -176,7 +176,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
                   <Button
                     type="button"
                     variant="ghost"
-                    aria-label={`Remove option ${index + 1}`}
+                    aria-label={`${t("Remove option", "Xóa lựa chọn")} ${index + 1}`}
                     onClick={() =>
                       setForm((current) => ({
                         ...current,
@@ -250,7 +250,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
         </label>
         <div className="question-preview">
           <span className="eyebrow">{t("PREVIEW", "XEM TRƯỚC")}</span>
-          <h3>{form.question.trim() || "Your question will appear here"}</h3>
+          <h3>{form.question.trim() || t("Your question will appear here", "Câu hỏi của bạn sẽ hiển thị tại đây")}</h3>
           <p>
             {form.type}
             {form.subject && ` · ${form.subject}`}
@@ -322,7 +322,7 @@ function QuestionCard({
           ))}
         </ol>
       )}
-      <p><b>{question.type === "Short Answer" ? "Accepted answer:" : "Correct answer:"}</b> {question.correctAnswer}</p>
+      <p><b>{question.type === "Short Answer" ? t("Accepted answer:", "Đáp án được chấp nhận:") : t("Correct answer:", "Đáp án đúng:")}</b> {question.correctAnswer}</p>
       {question.explanation && <p><b>{t("Explanation:", "Giải thích:")}</b> {question.explanation}</p>}
       {question.tags?.length > 0 && (
         <div className="question-bank-tags">
@@ -331,10 +331,10 @@ function QuestionCard({
       )}
       <div className="admin-feedback-meta">
         {admin && (
-          <span>Created by: {question.creator?.name || "Unknown"} · {question.creator?.email || "No email"}</span>
+          <span>{t("Created by:", "Người tạo:")} {question.creator?.name || t("Unknown", "Không rõ")} · {question.creator?.email || t("No email", "Không có email")}</span>
         )}
-        <span>Created {new Date(question.createdAt).toLocaleString()}</span>
-        <span>Updated {new Date(question.updatedAt).toLocaleString()}</span>
+        <span>{t("Created", "Đã tạo")} {new Date(question.createdAt).toLocaleString()}</span>
+        <span>{t("Updated", "Đã cập nhật")} {new Date(question.updatedAt).toLocaleString()}</span>
       </div>
       <div className="question-bank-actions">
         <Button type="button" variant="secondary" onClick={() => onEdit(question)}>
@@ -477,7 +477,7 @@ export function TeacherQuestionBank() {
       : createBankQuestion(value);
     if (result.success) {
       setEditing(null);
-      setMessage(editing ? "Question changes saved." : "Question created.");
+      setMessage(editing ? t("Question changes saved.", "Đã lưu thay đổi câu hỏi.") : t("Question created.", "Đã tạo câu hỏi."));
     }
     return result;
   };
@@ -485,13 +485,13 @@ export function TeacherQuestionBank() {
     if (
       !window.confirm(
         archived
-          ? "Archive this question? It will be excluded from default assignment selection."
-          : "Restore this question to active use?",
+          ? t("Archive this question? It will be excluded from default assignment selection.", "Lưu trữ câu hỏi này? Câu hỏi sẽ bị loại khỏi danh sách chọn mặc định cho bài tập.")
+          : t("Restore this question to active use?", "Khôi phục câu hỏi để tiếp tục sử dụng?"),
       )
     )
       return;
     const result = setBankQuestionArchived(question.id, archived);
-    setMessage(result.error || (archived ? "Question archived." : "Question restored."));
+    setMessage(result.error || (archived ? t("Question archived.", "Đã lưu trữ câu hỏi.") : t("Question restored.", "Đã khôi phục câu hỏi.")));
   };
   return (
     <>
@@ -522,7 +522,7 @@ export function TeacherQuestionBank() {
         />
       )}
       <div className="section-head compact question-bank-list-head">
-        <h2>Your questions ({questions.length})</h2>
+        <h2>{t("Your questions", "Câu hỏi của bạn")} ({questions.length})</h2>
       </div>
       <BankList
         questions={questions}
@@ -543,7 +543,7 @@ export function AdminQuestionBankManager() {
     const result = updateBankQuestion(editing.id, value);
     if (result.success) {
       setEditing(null);
-      setMessage("Question changes saved.");
+      setMessage(t("Question changes saved.", "Đã lưu thay đổi câu hỏi."));
     }
     return result;
   };
@@ -551,13 +551,13 @@ export function AdminQuestionBankManager() {
     if (
       !window.confirm(
         archived
-          ? "Archive this Teacher question?"
-          : "Restore this Teacher question?",
+          ? t("Archive this Teacher question?", "Lưu trữ câu hỏi này của giáo viên?")
+          : t("Restore this Teacher question?", "Khôi phục câu hỏi này của giáo viên?"),
       )
     )
       return;
     const result = setBankQuestionArchived(question.id, archived);
-    setMessage(result.error || (archived ? "Question archived." : "Question restored."));
+    setMessage(result.error || (archived ? t("Question archived.", "Đã lưu trữ câu hỏi.") : t("Question restored.", "Đã khôi phục câu hỏi.")));
   };
   return (
     <section className="question-bank-admin-section">

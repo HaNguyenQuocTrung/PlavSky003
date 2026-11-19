@@ -142,7 +142,7 @@ function AssignmentForm({
       <form onSubmit={save} noValidate>
         <div className="assignment-form-grid">
           <label>
-            Class
+            {t("Class", "Lớp học")}
             <select
               value={form.classId}
               onChange={(event) =>
@@ -153,7 +153,7 @@ function AssignmentForm({
               }
               required
             >
-              <option value="">Choose a class</option>
+              <option value="">{t("Choose a class", "Chọn lớp học")}</option>
               {classes
                 .filter(
                   (classroom) =>
@@ -182,7 +182,7 @@ function AssignmentForm({
             />
           </label>
           <label>
-            Start date and time
+            {t("Start date and time", "Ngày và giờ bắt đầu")}
             <input
               type="datetime-local"
               value={form.startDate}
@@ -196,7 +196,7 @@ function AssignmentForm({
             />
           </label>
           <label>
-            Due date and time
+            {t("Due date and time", "Ngày và giờ đến hạn")}
             <input
               type="datetime-local"
               value={form.dueDate}
@@ -211,7 +211,7 @@ function AssignmentForm({
           </label>
         </div>
         <label>
-          Instructions
+          {t("Instructions", "Hướng dẫn")}
           <textarea
             rows={3}
             maxLength={5000}
@@ -236,7 +236,7 @@ function AssignmentForm({
               }))
             }
           />
-          Allow submissions after the due date
+          {t("Allow submissions after the due date", "Cho phép nộp bài sau hạn")}
         </label>
         <fieldset className="assignment-question-picker">
           <legend>{t("Select active Question Bank questions", "Chọn câu hỏi đang hoạt động trong ngân hàng câu hỏi")}</legend>
@@ -270,7 +270,7 @@ function AssignmentForm({
                   </label>
                   {selected && (
                     <label className="assignment-points">
-                      Points
+                      {t("Points", "Điểm")}
                       <input
                         type="number"
                         min="0.5"
@@ -296,12 +296,12 @@ function AssignmentForm({
           )}
         </fieldset>
         <div className="assignment-preview">
-          <span className="eyebrow">PREVIEW BEFORE PUBLISHING</span>
-          <h3>{form.title.trim() || "Assignment title"}</h3>
-          <p>{form.instructions.trim() || "Assignment instructions"}</p>
+          <span className="eyebrow">{t("PREVIEW BEFORE PUBLISHING", "XEM TRƯỚC KHI ĐĂNG")}</span>
+          <h3>{form.title.trim() || t("Assignment title", "Tên bài tập")}</h3>
+          <p>{form.instructions.trim() || t("Assignment instructions", "Hướng dẫn bài tập")}</p>
           <p>
             {classes.find((classroom) => classroom.id === form.classId)?.name ||
-              "No class selected"}
+              t("No class selected", "Chưa chọn lớp")}
             {" · "}
             {selectedQuestions.length} question
             {selectedQuestions.length === 1 ? "" : "s"}
@@ -460,22 +460,22 @@ export function TeacherAssignments() {
     if (result.success) {
       setEditing(result.assignment || editing);
       setMessage(
-        editing?.id ? "Assignment changes saved." : "Draft saved. Review the preview before publishing.",
+        editing?.id ? t("Assignment changes saved.", "Đã lưu thay đổi bài tập.") : t("Draft saved. Review the preview before publishing.", "Đã lưu bản nháp. Hãy xem trước nội dung trước khi đăng."),
       );
     }
     return result;
   };
   const publish = (assignment) => {
-    if (!window.confirm(`Publish "${assignment.title}" to ${assignment.className}?`))
+    if (!window.confirm(`${t("Publish", "Đăng bài")} “${assignment.title}” ${t("to", "cho lớp")} ${assignment.className}?`))
       return;
     const result = publishAssignment(assignment.id);
-    setMessage(result.error || "Assignment published.");
+    setMessage(result.error || t("Assignment published.", "Đã đăng bài tập."));
   };
   const archive = (assignment) => {
-    if (!window.confirm(`Archive "${assignment.title}"? Students will no longer be able to start it.`))
+    if (!window.confirm(`${t("Archive", "Lưu trữ")} “${assignment.title}”? ${t("Students will no longer be able to start it.", "Học sinh sẽ không thể bắt đầu bài tập này nữa.")}`))
       return;
     const result = archiveAssignment(assignment.id);
-    setMessage(result.error || "Assignment archived.");
+    setMessage(result.error || t("Assignment archived.", "Đã lưu trữ bài tập."));
   };
   return (
     <>
@@ -518,10 +518,10 @@ export function TeacherAssignments() {
         <label>
           {t("Status", "Trạng thái")}
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-            <option>All</option>
-            <option value="draft">Draft</option>
-            <option value="published">Published</option>
-            <option value="archived">Archived</option>
+            <option value="All">{t("All", "Tất cả")}</option>
+            <option value="draft">{t("Draft", "Bản nháp")}</option>
+            <option value="published">{t("Published", "Đã đăng")}</option>
+            <option value="archived">{t("Archived", "Đã lưu trữ")}</option>
           </select>
         </label>
       </div>
@@ -597,7 +597,7 @@ export function StudentAssignments() {
           <p>{t("View work from classes where your membership is approved.", "Xem bài tập từ các lớp mà bạn đã được duyệt tham gia.")}</p>
         </div>
       </div>
-      <div className="assignment-buckets" role="tablist" aria-label="Assignment status">
+      <div className="assignment-buckets" role="tablist" aria-label={t("Assignment status", "Trạng thái bài tập")}>
         {studentBuckets.map((item) => (
           <button
             type="button"
@@ -726,12 +726,12 @@ export function StudentAssignmentAttempt() {
     setError("");
     const result = startStudentAssignment(assignment.id);
     if (result.error) setError(result.error);
-    else setMessage("Assignment started. Your progress is saved in this browser.");
+    else setMessage(t("Assignment started. Your progress is saved in this browser.", "Đã bắt đầu bài tập. Tiến độ được lưu trong trình duyệt này."));
   };
   const save = () => {
     const result = saveStudentAssignmentProgress(assignment.id, answers);
     setError(result.error || "");
-    setMessage(result.error ? "" : "Progress saved.");
+    setMessage(result.error ? "" : t("Progress saved.", "Đã lưu tiến độ."));
   };
   const submit = () => {
     if (!window.confirm(t("Submit your answers? You cannot edit them afterward.", "Nộp câu trả lời? Bạn sẽ không thể chỉnh sửa sau đó.")))
@@ -836,7 +836,7 @@ export function StudentAssignmentAttempt() {
           )}
           {submitted && (
             <Card className="assignment-submission-confirmation" role="status">
-              <h2>{submission.status === "graded" ? "Grading complete" : "Submission received"}</h2>
+              <h2>{submission.status === "graded" ? t("Grading complete", "Đã chấm xong") : t("Submission received", "Đã nhận bài nộp")}</h2>
               <p>
                 Submitted {new Date(submission.submittedAt).toLocaleString()}.
                 {submission.status === "submitted"
@@ -890,7 +890,7 @@ export function TeacherAssignmentReview() {
     );
     setMessages((current) => ({
       ...current,
-      [submission.id]: result.error || "Grading saved.",
+      [submission.id]: result.error || t("Grading saved.", "Đã lưu kết quả chấm."),
     }));
   };
   return (

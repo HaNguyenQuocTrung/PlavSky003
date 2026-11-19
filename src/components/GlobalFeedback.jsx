@@ -82,7 +82,7 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
           <p className="muted">
             {t("feedbackLocal")}
             {state.authenticated &&
-              ` Submitted as ${state.profile.email} (${state.profile.role || "Student"}).`}
+              ` ${t("Submitted as", "Gửi bởi")} ${state.profile.email} (${state.profile.role || "Student"}).`}
           </p>
           <form onSubmit={submit} noValidate>
             <label>
@@ -133,10 +133,10 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
             )}
             {persistenceStatus !== "ready" && (
               <p className="form-error" role="alert">
-                Local storage is not ready.{" "}
+                {t("Local storage is not ready.", "Bộ nhớ cục bộ chưa sẵn sàng.")}{" "}
                 {persistenceError
-                  ? `Feedback storage error: ${persistenceError.message || persistenceError}`
-                  : "Feedback cannot be submitted yet."}
+                  ? `${t("Feedback storage error:", "Lỗi lưu phản hồi:")} ${persistenceError.message || persistenceError}`
+                  : t("Feedback cannot be submitted yet.", "Chưa thể gửi phản hồi.")}
               </p>
             )}
             <button

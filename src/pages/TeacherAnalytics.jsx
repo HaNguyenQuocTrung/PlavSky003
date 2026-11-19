@@ -52,7 +52,7 @@ function StudentDetail({ student }) {
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   const quizTrend =
     datedQuizResults.length >= 3
-      ? "Result history is available across multiple quizzes. The app stores the latest result per quiz, not repeated attempts."
+      ? t("Result history is available across multiple quizzes. The app stores the latest result per quiz, not repeated attempts.", "Có dữ liệu kết quả của nhiều bài kiểm tra. Ứng dụng lưu kết quả mới nhất của mỗi bài, không lưu các lần làm lại.")
       : t("Trend unavailable: more dated quiz results are needed.", "Chưa thể xác định xu hướng: cần thêm kết quả kiểm tra có ngày.");
 
   return (
@@ -84,7 +84,7 @@ function StudentDetail({ student }) {
           label={t("Quiz average", "Điểm kiểm tra trung bình")}
           detail={
             student.quizResults.length
-              ? `Across ${student.quizResults.length} recorded quiz result${student.quizResults.length === 1 ? "" : "s"}`
+              ? `${t("Across", "Từ")} ${student.quizResults.length} ${t("recorded quiz results", "kết quả kiểm tra đã ghi nhận")}`
               : t("No recorded quiz results", "Chưa có kết quả kiểm tra")
           }
         />
@@ -178,7 +178,7 @@ function StudentDetail({ student }) {
                     <td>{assignment.status}</td>
                     <td>
                       {assignment.score === null
-                        ? "Not graded"
+                        ? t("Not graded", "Chưa chấm")
                         : `${assignment.score}/${assignment.totalPoints}`}
                     </td>
                     <td>
@@ -186,7 +186,7 @@ function StudentDetail({ student }) {
                         ? new Date(assignment.submittedAt).toLocaleString()
                         : "—"}
                     </td>
-                    <td>{assignment.late ? "Yes" : assignment.submittedAt ? "No" : "—"}</td>
+                    <td>{assignment.late ? t("Yes", "Có") : assignment.submittedAt ? t("No", "Không") : "—"}</td>
                     <td>{assignment.feedback || "—"}</td>
                   </tr>
                 ))}
@@ -297,21 +297,21 @@ export default function TeacherAnalytics() {
           label={t("Assignment submission rate", "Tỷ lệ nộp bài tập")}
           detail={
             totalExpected
-              ? `${totalSubmitted} of ${totalExpected} expected submissions`
+              ? `${totalSubmitted}/${totalExpected} ${t("expected submissions", "bài nộp dự kiến")}`
               : t("No published assignments", "Chưa có bài tập được đăng")
           }
         />
         <Metric
           value={totalExpected ? `${totalGraded}/${totalExpected}` : "—"}
           label={t("Graded submissions", "Bài nộp đã chấm")}
-          detail={`${totalInProgress} in progress`}
+          detail={`${totalInProgress} ${t("in progress", "đang thực hiện")}`}
         />
         <Metric
           value={overallQuizAverage === null ? "—" : `${overallQuizAverage}%`}
           label={t("Average quiz performance", "Điểm trung bình bài kiểm tra")}
           detail={
             totalQuizPoints
-              ? "Weighted by recorded points"
+              ? t("Weighted by recorded points", "Tính theo tổng điểm đã ghi nhận")
               : t("No recorded quiz results", "Chưa có kết quả kiểm tra")
           }
         />
@@ -328,8 +328,7 @@ export default function TeacherAnalytics() {
         />
       </div>
       <p className="analytics-note">
-        Empty or unavailable data is shown as “—”; zero scores are retained as
-        real results. Figures are derived from currently stored demo records.
+        {t("Empty or unavailable data is shown as “—”; zero scores are retained as real results. Figures are derived from currently stored demo records.", "Dữ liệu trống hoặc không khả dụng được hiển thị bằng “—”; điểm 0 vẫn được giữ là kết quả hợp lệ. Số liệu được tính từ dữ liệu demo hiện có.")}
       </p>
 
       {analytics.classes.length === 0 ? (
@@ -353,7 +352,7 @@ export default function TeacherAnalytics() {
                 {analytics.classes.map((classroom) => (
                   <option key={classroom.id} value={classroom.id}>
                     {classroom.name} · {classroom.subject}
-                    {classroom.status === "archived" ? " · Archived" : ""}
+                    {classroom.status === "archived" ? ` · ${t("Archived", "Đã lưu trữ")}` : ""}
                   </option>
                 ))}
               </select>
@@ -472,12 +471,9 @@ export default function TeacherAnalytics() {
             ) : (
               <Card className="analytics-detail-card">
                 <div className="analytics-assignment-filter">
-                  <span>
-                    {activeAssignments} published assignment
-                    {activeAssignments === 1 ? "" : "s"}
-                  </span>
+                  <span>{activeAssignments} {t("published assignments", "bài tập đã đăng")}</span>
                   <label>
-                    Assignment status
+                    {t("Assignment status", "Trạng thái bài tập")}
                     <select
                       value={statusFilter}
                       onChange={(event) => setStatusFilter(event.target.value)}
@@ -492,11 +488,11 @@ export default function TeacherAnalytics() {
                   <table className="analytics-table">
                     <thead>
                       <tr>
-                        <th>Student</th>
+                        <th>{t("Student", "Học sinh")}</th>
                         {selectedClass.assignments.map((assignment) => (
                           <th key={assignment.id}>
                             {assignment.title}
-                            <small>{assignment.status}</small>
+                            <small>{t(assignment.status, ({ published: "Đã đăng", draft: "Bản nháp", archived: "Đã lưu trữ" })[assignment.status])}</small>
                           </th>
                         ))}
                       </tr>
@@ -521,7 +517,7 @@ export default function TeacherAnalytics() {
                             );
                             return (
                               <td key={assignment.id}>
-                                {record?.status || "—"}
+                                {record?.status ? t(record.status, ({ "Not Started": "Chưa bắt đầu", "In Progress": "Đang thực hiện", Submitted: "Đã nộp", Graded: "Đã chấm", Overdue: "Quá hạn" })[record.status]) : "—"}
                                 {record?.score !== null &&
                                   record?.score !== undefined && (
                                     <small>
@@ -537,8 +533,8 @@ export default function TeacherAnalytics() {
                   </table>
                 </div>
                 {visibleStudents.length === 0 && (
-                  <Empty title="No Students match">
-                    Change the assignment status filter.
+                  <Empty title={t("No Students match", "Không có học sinh phù hợp")}>
+                    {t("Change the assignment status filter.", "Hãy thay đổi bộ lọc trạng thái bài tập.")}
                   </Empty>
                 )}
               </Card>
@@ -548,22 +544,22 @@ export default function TeacherAnalytics() {
           <section className="analytics-section">
             <div className="section-head compact">
               <div>
-                <h2>Class Roster</h2>
-                <p>Search Students and inspect class-specific learning records.</p>
+                <h2>{t("Class Roster", "Danh sách lớp")}</h2>
+                <p>{t("Search Students and inspect class-specific learning records.", "Tìm học sinh và xem dữ liệu học tập của lớp.")}</p>
               </div>
             </div>
             <div className="analytics-roster-tools">
               <label>
-                Search Students
+                {t("Search Students", "Tìm học sinh")}
                 <input
                   type="search"
                   value={studentSearch}
                   onChange={(event) => setStudentSearch(event.target.value)}
-                  placeholder="Name, email, or Student ID"
+                  placeholder={t("Name, email, or Student ID", "Tên, email hoặc mã học sinh")}
                 />
               </label>
               <label>
-                Assignment status
+                {t("Assignment status", "Trạng thái bài tập")}
                 <select
                   value={statusFilter}
                   onChange={(event) => setStatusFilter(event.target.value)}
@@ -576,8 +572,8 @@ export default function TeacherAnalytics() {
             </div>
             {visibleStudents.length === 0 ? (
               <Card>
-                <Empty title="No Students match">
-                  This class may have no approved members or the search is too narrow.
+                <Empty title={t("No Students match", "Không có học sinh phù hợp")}>
+                  {t("This class may have no approved members or the search is too narrow.", "Lớp chưa có thành viên được duyệt hoặc từ khóa tìm kiếm quá cụ thể.")}
                 </Empty>
               </Card>
             ) : (
@@ -609,17 +605,17 @@ export default function TeacherAnalytics() {
                         <span>
                           {student.studentId
                             ? `${student.studentId.slice(0, 6)}****`
-                            : "ID unavailable"}
+                            : t("ID unavailable", "Không có mã")}
                         </span>
                       </div>
-                      <ProgressBar value={percent} label="Learning path lessons" />
+                      <ProgressBar value={percent} label={t("Learning path lessons", "Bài học trong lộ trình")} />
                       <div className="analytics-roster-meta">
-                        <span>{student.completedLessons} lessons</span>
+                        <span>{student.completedLessons} {t("lessons", "bài học")}</span>
                         <span>{student.xp} XP</span>
                         <span>
                           {student.averageQuizPercentage === null
-                            ? "Quiz data unavailable"
-                            : `${student.averageQuizPercentage}% quiz avg`}
+                            ? t("Quiz data unavailable", "Không có dữ liệu kiểm tra")
+                            : `${student.averageQuizPercentage}% ${t("quiz average", "điểm trung bình")}`}
                         </span>
                       </div>
                       {student.attention.map((item, index) => (
@@ -638,7 +634,7 @@ export default function TeacherAnalytics() {
             <section className="analytics-section">
               <div className="section-head compact">
                 <div>
-                  <h2>Student Details</h2>
+                  <h2>{t("Student Details", "Chi tiết học sinh")}</h2>
                   <p>{selectedClass.name} · {selectedStudent.email}</p>
                 </div>
                 <Button
@@ -646,7 +642,7 @@ export default function TeacherAnalytics() {
                   variant="ghost"
                   onClick={() => setSelectedStudentEmail("")}
                 >
-                  Close
+                  {t("Close", "Đóng")}
                 </Button>
               </div>
               <StudentDetail student={selectedStudent} />
