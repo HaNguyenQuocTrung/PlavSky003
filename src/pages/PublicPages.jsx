@@ -1,8 +1,12 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button, Card, ProgressBar, Badge } from "../components/UI";
 import { paths, pathIcon } from "../data/learningData";
 import { AuthLayout } from "../layouts/Layouts";
+import { useSettings } from "../context/SettingsContext";
+import { useAuth } from "../context/AuthContext";
+import { CaptchaWidget } from "../components/CaptchaWidget";
+import { createDemoCredential, createEmailOtp, createLoginLockout, getPasswordRequirements, normalizeEmail, readRememberedEmail, verifyDemoCredential, verifyEmailOtp, writeRememberedEmail } from "../domain/authDomain";
 import {
   getStoredAccounts,
   createAccountId,
@@ -270,6 +274,9 @@ export function Contact() {
 }
 function AuthForm({ register = false }) {
   const nav = useNavigate();
+  const { preferences } = useSettings();
+  const language = preferences.language;
+  const { configured, session, signInWithGoogle, signInWithPassword, signUp, verifyOtp, resendOtp, verifyCaptcha } = useAuth();
   const {
     state,
     setState,
@@ -278,7 +285,7 @@ function AuthForm({ register = false }) {
   } = useDemo();
   const [data, setData] = useState({
     name: "",
-    email: "",
+    email: readRememberedEmail(),
     password: "",
     confirm: "",
     role: "Student",
@@ -290,16 +297,157 @@ function AuthForm({ register = false }) {
     relationship: "",
   });
   const [error, setError] = useState("");
-  const submit = (e) => {
+  const [rememberEmail, setRememberEmail] = useState(Boolean(readRememberedEmail()));
+  const [captchaProof, setCaptchaProof] = useState(false);
+  const [googlePickerOpen, setGooglePickerOpen] = useState(false);
+  const [pendingRegistration, setPendingRegistration] = useState(null);
+  const [otp, setOtp] = useState("");
+  const [otpRecord, setOtpRecord] = useState(null);
+  const [clock, setClock] = useState(Date.now());
+  const [googleError, setGoogleError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [lockout] = useState(() => createLoginLockout());
+  const [lockStatus, setLockStatus] = useState(() => lockout.status(readRememberedEmail()));
+  const selectedDemoAccount = !configured ? getStoredAccounts(state).find((account) => account.email === normalizeEmail(data.email)) : null;
+  let needsDemoCredential = false;
+  if (selectedDemoAccount) {
+    try { needsDemoCredential = !sessionStorage.getItem(`plavsky_demo_credential:${selectedDemoAccount.email}`); } catch { needsDemoCredential = true; }
+  }
+  const t = (en, vi) => language === "VI" ? vi : en;
+  const passwordRequirements = getPasswordRequirements(data.password);
+  const passwordStrong = passwordRequirements.every((item) => item.met);
+  const updateCaptcha = useCallback((proof) => setCaptchaProof(proof), []);
+  const captchaPassed = Boolean(captchaProof);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => { setLockStatus(lockout.status(data.email)); }, [clock, data.email, lockout]);
+  useEffect(() => {
+    if (!configured || !session || register) return;
+    const profile = { id: session.user.id, name: session.user.user_metadata?.name || session.user.user_metadata?.full_name || session.user.email?.split("@")[0] || "PlavSky User", email: normalizeEmail(session.user.email), role: session.user.user_metadata?.role || "Student" };
+    setState((current) => ({ ...current, profile, authenticated: true }));
+    nav("/dashboard", { replace: true });
+  }, [configured, session, register, setState, nav]);
+
+  const startVerification = async (registration) => {
+    const record = createEmailOtp();
+    if (configured) {
+      const { error: signupError } = await signUp({ email: registration.profile.email, password: registration.password, options: { data: { name: registration.profile.name, role: registration.profile.role }, emailRedirectTo: `${window.location.origin}/login` } });
+      if (signupError) throw signupError;
+      setOtpRecord({ external: true, expiresAt: Date.now() + 10 * 60_000, resendAt: Date.now() + 30_000 });
+    } else {
+      setOtpRecord(record);
+    }
+    setPendingRegistration(registration);
+    setOtp("");
+    setError("");
+  };
+
+  const completeRegistration = async () => {
+    const registration = pendingRegistration;
+    if (!configured) {
+      try { sessionStorage.setItem(`plavsky_demo_credential:${registration.profile.email}`, await createDemoCredential(registration.password)); } catch { return setError(t("Secure local credential storage is unavailable in this browser.", "Không thể lưu thông tin đăng nhập an toàn trong trình duyệt này.")); }
+    }
+    if (registration.existingDemo) {
+      const account = registration.account;
+      setState((current) => ({ ...current, profile: account.profile, accountStatus: account.status || "active", registeredAt: account.registeredAt || null, progress: account.progress || {}, xp: account.xp || 0, history: account.history || [], quizResults: account.quizResults || {}, preferences: account.preferences || { compact: false, reminders: true }, authenticated: true }));
+      nav("/dashboard", { replace: true });
+      return;
+    }
+    if (registration.profile.role === "Teacher") {
+      const result = registerTeacherAccount(registration.profile, registration.registrationCode);
+      if (result.error) return setError(result.error);
+    } else {
+      const accountState = { profile: registration.profile, accountStatus: "active", registeredAt: new Date().toISOString(), progress: {}, xp: 0, history: [], quizResults: {}, preferences: { compact: false, reminders: true } };
+      const account = snapshotAccount(accountState);
+      setState((current) => ({ ...current, ...(registration.profile.role === "Student" ? { studentSequence: registration.sequence + 1 } : {}), profile: registration.profile, progress: {}, xp: 0, history: [], quizResults: {}, preferences: accountState.preferences, authenticated: true, accounts: saveAccountSnapshot(getStoredAccounts(current), account) }));
+    }
+    nav("/dashboard", { replace: true });
+  };
+
+  const submitOtp = async (event) => {
+    event.preventDefault();
+    setError("");
+    if (!otpRecord || otpRecord.expiresAt <= clock) return setError(t("This verification code has expired. Request a new code.", "Mã xác minh đã hết hạn. Hãy yêu cầu mã mới."));
+    if (otpRecord.external) {
+      let verified;
+      let verifyError;
+      try {
+        const result = await verifyOtp({ email: pendingRegistration.profile.email, token: otp, type: "email" });
+        verified = result.data;
+        verifyError = result.error;
+      } catch { return setError(t("Verification service is unavailable. Please try again.", "Dịch vụ xác minh hiện không khả dụng. Vui lòng thử lại.")); }
+      if (verifyError) return setError(t("The verification code is invalid or expired.", "Mã xác minh không hợp lệ hoặc đã hết hạn."));
+      if (pendingRegistration.existingUnverified) {
+        const user = verified?.user;
+        const profile = { id: user?.id || createAccountId(), name: user?.user_metadata?.name || pendingRegistration.profile.name, email: pendingRegistration.profile.email, role: user?.user_metadata?.role || pendingRegistration.profile.role };
+        setState((current) => ({ ...current, profile, authenticated: true }));
+        nav("/dashboard", { replace: true });
+        return;
+      }
+    } else {
+      const result = verifyEmailOtp(otpRecord, otp, clock);
+      if (!result.valid) return setError(t("The verification code is invalid or expired.", "Mã xác minh không hợp lệ hoặc đã hết hạn."));
+    }
+    await completeRegistration();
+  };
+
+  const resendVerification = async () => {
+    if (!otpRecord || otpRecord.resendAt > clock) return;
+    if (otpRecord.external) {
+      let resendError;
+      try { ({ error: resendError } = await resendOtp(pendingRegistration.profile.email)); }
+      catch { return setError(t("Unable to resend the verification code. Please try again.", "Không thể gửi lại mã xác minh. Vui lòng thử lại.")); }
+      if (resendError) return setError(t("Unable to resend the verification code. Please try again.", "Không thể gửi lại mã xác minh. Vui lòng thử lại."));
+      setOtpRecord({ ...otpRecord, resendAt: clock + 30_000, expiresAt: clock + 10 * 60_000 });
+    } else setOtpRecord(createEmailOtp());
+    setOtp("");
+  };
+
+  const chooseGoogleAccount = (role) => {
+    const email = `demo.${role.toLowerCase()}@gmail.com`;
+    const existing = getStoredAccounts(state).find((account) => account.email === email);
+    const profile = existing?.profile || { id: createAccountId(), name: `Demo ${role}`, email, role };
+    const accountState = existing || { profile, accountStatus: "active", registeredAt: new Date().toISOString(), progress: {}, xp: 0, history: [], quizResults: {}, preferences: { compact: false, reminders: true } };
+    setState((current) => ({ ...current, ...accountState, profile, authenticated: true, accounts: saveAccountSnapshot(getStoredAccounts(current), snapshotAccount({ ...accountState, profile })) }));
+    setGooglePickerOpen(false);
+    nav("/dashboard", { replace: true });
+  };
+
+  const handleGoogle = async () => {
+    setGoogleError("");
+    if (!configured) return setGooglePickerOpen(true);
+    setBusy(true);
+    try {
+      const { error: oauthError } = await signInWithGoogle();
+    if (oauthError) setGoogleError(t("Google sign-in failed. Please try again.", "Đăng nhập Google thất bại. Vui lòng thử lại."));
+  } catch { setGoogleError(t("Google sign-in failed. Please try again.", "Đăng nhập Google thất bại. Vui lòng thử lại.")); }
+    finally { setBusy(false); }
+  };
+
+  const submit = async (e) => {
     e.preventDefault();
     setError("");
+    if (pendingRegistration) return;
+    if (!captchaPassed) return setError(t("Complete the CAPTCHA challenge to continue.", "Hãy hoàn thành CAPTCHA để tiếp tục."));
+    if (typeof captchaProof === "string") {
+      if (!configured) return setError(t("External CAPTCHA needs a configured Supabase verification function.", "CAPTCHA bên ngoài cần hàm xác minh Supabase được cấu hình."));
+      let captchaResult;
+      let captchaError;
+      try { ({ data: captchaResult, error: captchaError } = await verifyCaptcha(captchaProof)); }
+      catch { return setError(t("CAPTCHA verification is unavailable. Please try again.", "Dịch vụ xác minh CAPTCHA hiện không khả dụng. Vui lòng thử lại.")); }
+      if (captchaError || !captchaResult?.success) return setError(t("CAPTCHA verification failed. Please try again.", "Xác minh CAPTCHA thất bại. Vui lòng thử lại."));
+    }
     if (persistenceStatus !== "ready") {
-      return setError("Your demo profile is still loading. Please try again.");
+      return setError(t("Your profile is still loading. Please try again.", "Hồ sơ đang được tải. Vui lòng thử lại."));
     }
     if (
       (register && !data.name.trim()) ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim()) ||
-      data.password.length < 4 ||
+      (register && !passwordStrong) ||
+      (!register && !data.password) ||
       (register && data.password !== data.confirm) ||
       (register && !REGISTERABLE_ROLES.includes(data.role)) ||
       (register &&
@@ -318,22 +466,52 @@ function AuthForm({ register = false }) {
     )
       return setError(
         register
-          ? "Complete the required fields with valid email addresses, a 4-character password, and matching confirmation."
-          : "Enter a valid email and a password of at least 4 characters.",
+          ? t("Complete all required fields and meet every password requirement.", "Hãy điền đầy đủ thông tin và đáp ứng mọi yêu cầu về mật khẩu.")
+          : t("Invalid email or password", "Email hoặc mật khẩu không hợp lệ"),
       );
 
-    const email = data.email.trim().toLowerCase();
+    const email = normalizeEmail(data.email);
+    writeRememberedEmail(email, rememberEmail);
+    const currentLock = lockout.status(email);
+    if (!register && currentLock.locked) return setError(t(`Too many attempts. Try again in ${Math.ceil(currentLock.remainingMs / 1000)} seconds.`, `Quá nhiều lần thử. Hãy thử lại sau ${Math.ceil(currentLock.remainingMs / 1000)} giây.`));
     const accounts = getStoredAccounts(state);
     if (!register) {
+      if (configured) {
+        setBusy(true);
+        signInWithPassword({ email, password: data.password }).then(({ data: result, error: authError }) => {
+          setBusy(false);
+          if (authError || !result.user) {
+            if (authError?.code === "email_not_confirmed") {
+              setPendingRegistration({ profile: { id: "", name: email.split("@")[0], email, role: data.role }, password: data.password, existingUnverified: true });
+              setOtpRecord({ external: true, expiresAt: Date.now() + 10 * 60_000, resendAt: Date.now() });
+              return;
+            }
+            const next = lockout.fail(email); setLockStatus(next);
+            setError(t("Invalid email or password", "Email hoặc mật khẩu không hợp lệ")); return;
+          }
+          lockout.succeed(email); setLockStatus(lockout.status(email));
+          const profile = { id: result.user.id, name: result.user.user_metadata?.name || email.split("@")[0], email, role: result.user.user_metadata?.role || data.role };
+          setState((current) => ({ ...current, profile, authenticated: true })); nav("/dashboard");
+        }).catch(() => {
+          setBusy(false);
+          const next = lockout.fail(email); setLockStatus(next);
+          setError(t("Invalid email or password", "Email hoặc mật khẩu không hợp lệ"));
+        });
+        return;
+      }
       const account = accounts.find((item) => item.email === email);
-      if (!account)
-        return setError("No demo account was found for this email address.");
-      if (account.role !== data.role)
-        return setError(
-          `This account is registered as ${account.role}. Select ${account.role} to sign in.`,
-        );
-      if (account.status === "suspended")
-        return setError("This demo account is suspended. Contact an Admin.");
+      const demoCredential = sessionStorage.getItem(`plavsky_demo_credential:${email}`);
+      if (account && !demoCredential) {
+        if (!passwordStrong) return setError(t("Set a strong 12-character password to verify this demo account in the current session.", "Hãy đặt mật khẩu mạnh tối thiểu 12 ký tự để xác minh tài khoản demo trong phiên này."));
+        startVerification({ profile: account.profile, password: data.password, existingDemo: true, account }).catch(() => setError(t("Unable to start demo account verification. Please try again.", "Không thể bắt đầu xác minh tài khoản demo. Vui lòng thử lại.")));
+        return;
+      }
+      const credentialValid = await verifyDemoCredential(demoCredential, data.password);
+      if (!account || !credentialValid || account.role !== data.role || account.status === "suspended") {
+        const next = lockout.fail(email); setLockStatus(next);
+        return setError(t("Invalid email or password", "Email hoặc mật khẩu không hợp lệ"));
+      }
+      lockout.succeed(email); setLockStatus(lockout.status(email));
 
       setState((current) => {
         const latestAccounts = getStoredAccounts(current);
@@ -356,22 +534,11 @@ function AuthForm({ register = false }) {
       return;
     }
 
-    if (accounts.some((account) => account.email === email))
-      return setError(
-        "An account already uses this email. Sign in with its registered role instead.",
-      );
+    if (accounts.some((account) => account.email === email)) return setError(t("An account already uses this email.", "Email này đã được đăng ký."));
 
     if (data.role === "Teacher") {
-      const result = registerTeacherAccount(
-        {
-          name: data.name.trim(),
-          email,
-          organization: data.organization.trim(),
-        },
-        data.registrationCode,
-      );
-      if (result.error) return setError(result.error);
-      nav("/dashboard");
+      const profile = { id: createAccountId(), name: data.name.trim(), email, role: "Teacher", organization: data.organization.trim() };
+      startVerification({ profile, registrationCode: data.registrationCode, password: data.password }).catch((reason) => setError(reason.message));
       return;
     }
 
@@ -407,40 +574,31 @@ function AuthForm({ register = false }) {
       role: data.role,
       ...roleDetails,
     };
-    const accountState = {
-      profile,
-      accountStatus: "active",
-      registeredAt: new Date().toISOString(),
-      progress: {},
-      xp: 0,
-      history: [],
-      quizResults: {},
-      preferences: { compact: false, reminders: true },
-    };
-    const account = snapshotAccount(accountState);
-    setState((current) => ({
-      ...current,
-      ...(data.role === "Student" ? { studentSequence: sequence + 1 } : {}),
-      profile,
-      progress: {},
-      xp: 0,
-      history: [],
-      quizResults: {},
-      preferences: accountState.preferences,
-      authenticated: true,
-      accounts: saveAccountSnapshot(getStoredAccounts(current), account),
-    }));
-    nav("/dashboard");
+    startVerification({ profile, sequence, password: data.password }).catch((reason) => setError(reason.message));
   };
   return (
     <AuthLayout
-      title={register ? "Create your demo profile" : "Welcome back"}
+      title={pendingRegistration ? t("Verify your email", "Xác minh email") : register ? t("Create your account", "Tạo tài khoản") : t("Welcome back", "Chào mừng trở lại")}
       subtitle={
-        register
-          ? "Your details stay in this browser; no real account is created."
-          : "Sign-in is simulated for this frontend prototype."
+        pendingRegistration
+          ? t(`Enter the 6-digit code sent to ${pendingRegistration.profile.email}.`, `Nhập mã gồm 6 chữ số đã gửi đến ${pendingRegistration.profile.email}.`)
+          : register
+            ? t("Verify your email to activate your PlavSky account.", "Xác minh email để kích hoạt tài khoản PlavSky.")
+            : configured ? t("Sign in securely to your PlavSky account.", "Đăng nhập an toàn vào tài khoản PlavSky.") : t("Local demo sign-in is available on this device.", "Có thể đăng nhập bản demo trực tiếp trên thiết bị này.")
       }
     >
+      {pendingRegistration ? (
+        <>
+          {!configured && <div className="verification-inbox" role="status"><strong>{t("Demo Verification Inbox", "Hộp thư xác minh bản demo")}</strong><span>{t("Use this one-time code to finish registration:", "Sử dụng mã dùng một lần này để hoàn tất đăng ký:")}</span><code>{otpRecord?.code}</code><small>{t("This demo code is shown locally because no email delivery service is configured.", "Mã demo hiển thị tại đây vì chưa cấu hình dịch vụ gửi email.")}</small></div>}
+          <form onSubmit={submitOtp} noValidate>
+            <label>{t("6-digit verification code", "Mã xác minh 6 chữ số")}<input aria-label={t("6-digit verification code", "Mã xác minh 6 chữ số")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
+            <p className="registration-note">{t(`Code expires in ${Math.max(0, Math.ceil((otpRecord?.expiresAt - clock) / 1000))} seconds.`, `Mã hết hạn sau ${Math.max(0, Math.ceil((otpRecord?.expiresAt - clock) / 1000))} giây.`)}</p>
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <button className="button primary full" type="submit" disabled={otp.length !== 6}>{t("Verify email and continue", "Xác minh email và tiếp tục")} →</button>
+            <button className="settings-secondary full" type="button" onClick={resendVerification} disabled={!otpRecord || otpRecord.resendAt > clock}>{otpRecord?.resendAt > clock ? t(`Resend code in ${Math.ceil((otpRecord.resendAt - clock) / 1000)}s`, `Gửi lại mã sau ${Math.ceil((otpRecord.resendAt - clock) / 1000)} giây`) : t("Resend verification code", "Gửi lại mã xác minh")}</button>
+          </form>
+        </>
+      ) : (
       <form onSubmit={submit} noValidate>
         {!register && (
           <label>
@@ -579,11 +737,12 @@ function AuthForm({ register = false }) {
             type="email"
             autoComplete="email"
             value={data.email}
-            onChange={(e) => setData({ ...data, email: e.target.value })}
+            onChange={(e) => { setData({ ...data, email: e.target.value }); setLockStatus(lockout.status(e.target.value)); }}
           />
         </label>
+        {!register && <label className="auth-checkbox"><input type="checkbox" aria-label={t("Save this address", "Lưu địa chỉ này")} checked={rememberEmail} onChange={(event) => { setRememberEmail(event.target.checked); writeRememberedEmail(data.email, event.target.checked); }} />{t("Remember my email", "Ghi nhớ email của tôi")}</label>}
         <label>
-          Password
+          {t("Password", "Mật khẩu")}
           <input
             type="password"
             autoComplete={register ? "new-password" : "current-password"}
@@ -591,6 +750,8 @@ function AuthForm({ register = false }) {
             onChange={(e) => setData({ ...data, password: e.target.value })}
           />
         </label>
+        {needsDemoCredential && <p className="registration-note">{t("This account needs a new session password. Complete the local email verification step to continue.", "Tài khoản cần mật khẩu mới cho phiên này. Hãy hoàn tất bước xác minh email bản demo để tiếp tục.")}</p>}
+        {(register || needsDemoCredential) && <div className="password-strength" aria-live="polite"><strong>{t("Password requirements", "Yêu cầu mật khẩu")}</strong><ul>{passwordRequirements.map((item) => <li key={item.id} data-met={item.met}>{item.met ? "✓" : "○"} {t(item.label, ({ length: "Ít nhất 12 ký tự", lower: "Một chữ thường", upper: "Một chữ hoa", number: "Một chữ số", symbol: "Một ký tự đặc biệt" })[item.id])}</li>)}</ul></div>}
         {register && (
           <label>
             Confirm password
@@ -608,17 +769,18 @@ function AuthForm({ register = false }) {
             informational and do not provide secure access control.
           </p>
         )}
+        <CaptchaWidget language={language} onChange={updateCaptcha} />
+        {!register && lockStatus.locked && <p className="form-error" role="alert">{t(`Login locked. Try again in ${Math.ceil(lockStatus.remainingMs / 1000)} seconds.`, `Đăng nhập bị khóa. Hãy thử lại sau ${Math.ceil(lockStatus.remainingMs / 1000)} giây.`)}</p>}
         {error && <p className="form-error">{error}</p>}
-        <Button type="submit" className="full">
-          {register ? "Create demo profile" : "Sign in to demo"} →
-        </Button>
+        <Button type="submit" className="full" disabled={busy || !captchaPassed || (!register && lockStatus.locked)}>{busy ? t("Please wait…", "Vui lòng chờ…") : register ? t("Create account", "Tạo tài khoản") : configured ? t("Sign in", "Đăng nhập") : t("Sign in to demo", "Đăng nhập bản demo")} →</Button>
         <div className="auth-google">
-          <div className="auth-divider">or</div>
-          <button type="button" className="google-button" disabled>
+          <div className="auth-divider">{t("or", "hoặc")}</div>
+          <button type="button" className="google-button" onClick={handleGoogle} disabled={busy}>
             <span aria-hidden="true">G</span>
-            {register ? "Sign up with Google" : "Continue with Google"}
+            {t("Continue with Google", "Tiếp tục với Google")}
           </button>
-          <small>Google OAuth is not configured in this demo.</small>
+          {!configured && <small>{t("Demo Google account picker", "Bộ chọn tài khoản Google mô phỏng")}</small>}
+          {googleError && <p className="form-error" role="alert">{googleError}</p>}
         </div>
         <p className="form-foot">
           {register ? "Already exploring? " : "New to PlavSky? "}
@@ -632,6 +794,8 @@ function AuthForm({ register = false }) {
           </p>
         )}
       </form>
+      )}
+      {googlePickerOpen && <div className="google-picker-backdrop" role="presentation" onClick={() => setGooglePickerOpen(false)}><section className="google-picker" role="dialog" aria-modal="true" aria-labelledby="google-picker-title" onClick={(event) => event.stopPropagation()}><button type="button" className="google-picker-close" aria-label={t("Close", "Đóng")} onClick={() => setGooglePickerOpen(false)}>×</button><h3 id="google-picker-title">{t("Choose a Google account", "Chọn tài khoản Google")}</h3><p>{t("Select a sample account to continue in demo mode.", "Chọn tài khoản mẫu để tiếp tục trong chế độ demo.")}</p>{["Student", "Teacher", "Parent"].map((role) => <button type="button" className="google-account-option" key={role} onClick={() => chooseGoogleAccount(role)}><span className="google-account-avatar">{role[0]}</span><span><strong>{`Demo ${role}`}</strong><small>{`demo.${role.toLowerCase()}@gmail.com`}</small></span><span>›</span></button>)}</section></div>}
     </AuthLayout>
   );
 }

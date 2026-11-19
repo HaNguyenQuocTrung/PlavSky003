@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
 import { useGoals } from "../context/GoalsContext";
 import { useSettings } from "../context/SettingsContext";
+import { useAuth } from "../context/AuthContext";
 
 const disclosure = "Demo Preview (client-side simulation)";
 
@@ -24,6 +25,7 @@ export function SettingsDrawer({ open, onClose }) {
   const { state, resetDemoWorkspace, logout } = useDemo();
   const { clearGoals } = useGoals();
   const { preferences, setLanguage, setTheme, storageError, t } = useSettings();
+  const { signOut } = useAuth();
   const navigate = useNavigate();
   const dialogRef = useRef(null);
   const firstFieldRef = useRef(null);
@@ -110,14 +112,16 @@ export function SettingsDrawer({ open, onClose }) {
       setBackupCodes([]);
     }
   };
-  const confirmReset = () => {
+  const confirmReset = async () => {
+    try { await signOut(); } catch { /* The local demo workspace can still be reset. */ }
     clearGoals();
     resetDemoWorkspace();
     setResetConfirm(false);
     onClose();
     navigate("/login", { replace: true });
   };
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    try { await signOut(); } catch { /* Clear the local workspace even if the provider is unreachable. */ }
     logout();
     onClose();
     navigate("/login", { replace: true });
