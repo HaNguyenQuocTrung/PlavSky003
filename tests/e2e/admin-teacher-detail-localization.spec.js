@@ -41,8 +41,8 @@ async function seed(page, role) {
       classrooms: [{
         id: "i18n-class",
         teacherEmail: teacherProfile.email,
-        name: "Lớp Toán 6",
-        subject: "Mathematics",
+        name: "Lớp Lập trình Web",
+        subject: "Programming",
         gradeLevel: "6",
         description: "Lớp kiểm thử bản dịch",
         status: "active",
@@ -88,7 +88,7 @@ test("Admin account and classroom detail views contain no untranslated English U
   await expectNoEnglishLabels(teacherRecord.locator("details"));
 
   await page.goto("/admin/classrooms");
-  const classroomRecord = page.locator(".admin-record").filter({ hasText: "Lớp Toán 6" });
+  const classroomRecord = page.locator(".admin-record").filter({ hasText: "Lớp Lập trình Web" });
   await classroomRecord.locator("details summary").click();
   await expect(classroomRecord.getByText("Học sinh đã tham gia")).toBeVisible();
   await expectNoEnglishLabels(classroomRecord.locator("details"));

@@ -7,7 +7,7 @@ import { useUiText } from "../context/SettingsContext";
 const blankQuestion = {
   type: "Multiple Choice",
   question: "",
-  choices: ["", "", ""],
+  choices: ["", "", "", ""],
   correctAnswer: "",
   explanation: "",
   subject: "",
@@ -28,7 +28,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
       initialQuestion?.type === "True / False"
         ? ["True", "False"]
         : initialQuestion?.choices?.length
-          ? initialQuestion.choices
+          ? [...initialQuestion.choices, ...Array(Math.max(0, 4 - initialQuestion.choices.length)).fill("")]
           : blankQuestion.choices,
     tags: initialQuestion?.tags || [],
   }));
@@ -79,9 +79,9 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
                     type === "True / False"
                       ? ["True", "False"]
                       : type === "Multiple Choice"
-                        ? current.choices.length > 1
+                        ? current.choices.length >= 4
                           ? current.choices
-                          : ["", "", ""]
+                          : [...current.choices, ...Array(4 - current.choices.length).fill("")]
                         : [],
                   correctAnswer:
                     type === "True / False" &&
@@ -172,7 +172,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
                     }
                   />
                 </label>
-                {form.choices.length > 2 && (
+                {form.choices.length > 4 && (
                   <Button
                     type="button"
                     variant="ghost"

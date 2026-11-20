@@ -3,6 +3,8 @@ html[data-theme="light"] {
   color-scheme: light;
   --studio-canvas: #f4f6f8;
   --studio-panel: #ffffff;
+  --bg-surface: #ffffff;
+  --border-subtle: #cbd4de;
   --studio-raised: #edf1f5;
   --studio-hover: #e4eaf0;
   --studio-border: #cbd4de;
@@ -105,6 +107,7 @@ html[data-theme="light"] .auth-copy { background: #e7edf2; color: #17212d; }
 html[data-theme="light"] .auth-copy h1 { color: #17212d; }
 html[data-theme="light"] .auth-copy p { color: #465568; }
 html[data-theme="light"] .auth-form { background: var(--studio-panel); color: var(--studio-text); }
+.forgot-password-link { display: block; width: fit-content; margin: -6px 0 14px auto; color: var(--studio-cyan); font-size: 12px; font-weight: 650; }
 html[data-theme="light"] .auth-form h2, html[data-theme="light"] .auth-form label { color: var(--studio-text); }
 html[data-theme="light"] .auth-form input, html[data-theme="light"] .auth-form select { background: #fff; color: var(--studio-text); }
 html[data-theme="light"] .google-picker { background: var(--studio-panel); }

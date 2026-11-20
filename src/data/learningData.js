@@ -1240,68 +1240,43 @@ const vietnameseLessonNotes = {
 };
 
 const practiceQuestionBank = [
-  {
-    id: "p1",
-    topic: "Fractions",
-    question: "What is 1/2 + 1/4?",
-    choices: ["2/6", "3/4", "1/4"],
-    answer: 1,
-    explanation: "Convert 1/2 to 2/4, then add 2/4 + 1/4 = 3/4.",
-  },
-  {
-    id: "p2",
-    topic: "Algebra",
-    question: "Solve for x: 3x + 2 = 11.",
-    choices: ["x = 3", "x = 4", "x = 9", "x = 11"],
-    answer: 0,
-    explanation: "Subtract 2 from both sides to get 3x = 9, then divide by 3: x = 3.",
-  },
-  {
-    id: "p3",
-    topic: "Geometry",
-    question: "A rectangle is 6 cm long and 4 cm wide. What is its area?",
-    choices: ["10 cm²", "20 cm²", "24 cm²"],
-    answer: 2,
-    explanation: "The area of a rectangle is length × width: 6 × 4 = 24 cm².",
-  },
-  {
-    id: "p4",
-    topic: "Equations",
-    question: "Which equation has the solution x = 5?",
-    choices: ["x + 3 = 8", "2x = 8", "x - 2 = 4"],
-    answer: 0,
-    explanation: "Substituting x = 5 into x + 3 = 8 gives 5 + 3 = 8.",
-  },
-  {
-    id: "p5",
-    topic: "Algebra",
-    question: "Simplify 4a + 3a.",
-    choices: ["7", "7a", "12a"],
-    answer: 1,
-    explanation: "Combine like terms by adding their coefficients: 4a + 3a = 7a.",
-  },
-  {
-    id: "p6",
-    topic: "Geometry",
-    question: "What is the perimeter of a square with side length 5 cm?",
-    choices: ["10 cm", "20 cm", "25 cm"],
-    answer: 1,
-    explanation: "A square has four equal sides, so its perimeter is 4 × 5 = 20 cm.",
-  },
+  { id: "p1", topic: "HTML", question: "Which tag creates a hyperlink?", choices: ["<a>", "<link>", "<href>"], answer: 0, explanation: "The anchor element, <a>, creates a hyperlink." },
+  { id: "p2", topic: "CSS", question: "Which CSS property changes text color?", choices: ["font-style", "color", "text-color"], answer: 1, explanation: "The color property controls text color." },
+  { id: "p3", topic: "JavaScript", question: 'What is the result of typeof "sky"?', choices: ["string", "text", "object"], answer: 0, explanation: "A quoted value is a string." },
+  { id: "p4", topic: "Python", question: "Which collection is ordered and mutable?", choices: ["tuple", "list", "set"], answer: 1, explanation: "Python lists are ordered and mutable." },
+  { id: "p5", topic: "Java", question: "Which keyword defines a class in Java?", choices: ["class", "struct", "object"], answer: 0, explanation: "Java types are declared with the class keyword." },
+  { id: "p6", topic: "C#", question: "Which namespace is commonly included for console output in C#?", choices: ["System.IO", "System.Console", "System.Text"], answer: 1, explanation: "System.Console provides Console.WriteLine for writing to the console." },
 ];
 
 const pathDomains = [
   ...new Set(codingPaths.map((path) => path.domain)),
 ];
 
+const ensureFourDistinctChoices = (choices) => {
+  const result = [...new Set(choices)];
+  for (const fallback of ["None of the above", "All of the above", "Not enough information"]) {
+    if (result.length >= 4) break;
+    if (!result.includes(fallback)) result.push(fallback);
+  }
+  return result;
+};
+
 const paths = codingPaths.map((path) => ({
   ...path,
   lessons: path.lessons.map((lesson) => ({
     ...lesson,
     contentVi: vietnameseLessonNotes[lesson.id] || "",
+    check: {
+      ...lesson.check,
+      choices: ensureFourDistinctChoices(lesson.check.choices),
+      choicesVi: ensureFourDistinctChoices(lesson.check.choicesVi || lesson.check.choices),
+    },
   })),
 }));
-const practiceQuestions = practiceQuestionBank;
+const practiceQuestions = practiceQuestionBank.map((question) => ({
+  ...question,
+  choices: ensureFourDistinctChoices(question.choices),
+}));
 const PATH_DOMAINS = pathDomains;
 
 export const pathIcon = (id) => {

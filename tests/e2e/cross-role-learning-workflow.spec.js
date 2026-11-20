@@ -29,10 +29,10 @@ async function seedTeacherWorkspace(page) {
       progress: {}, xp: 0, history: [], quizResults: {},
       preferences: { compact: false, reminders: true },
       classrooms: [{
-        id: "math-class-loop",
+        id: "coding-class-loop",
         teacherEmail: teacherProfile.email,
-        name: "Grade 6 Mathematics",
-        subject: "Mathematics",
+        name: "Web Development Foundations",
+        subject: "Programming",
         gradeLevel: "6",
         description: "End-to-end learning workflow test class",
         status: "active",
@@ -55,15 +55,15 @@ async function seedTeacherWorkspace(page) {
       questionBank: [{
         id: "short-answer-loop-question",
         type: "Short Answer",
-        question: "What is 2 + 2?",
+        question: "What does the HTML main element represent?",
         choices: [],
-        correctAnswer: "4",
-        explanation: "Adding two and two gives four.",
-        subject: "Mathematics",
-        level: "Grade 6",
-        topic: "Addition",
+        correctAnswer: "The primary content of the page",
+        explanation: "The main element contains the primary content of a document.",
+        subject: "Programming",
+        level: "Beginner",
+        topic: "HTML semantics",
         difficulty: "Easy",
-        tags: ["addition"],
+        tags: ["html", "semantics"],
         creator: { email: teacherProfile.email, name: teacherProfile.name },
         createdAt: "2026-11-01T00:00:00.000Z",
         updatedAt: "2026-11-01T00:00:00.000Z",
@@ -110,27 +110,27 @@ test("Teacher assignment flows through Student submission, Teacher grading, Stud
   await seedTeacherWorkspace(page);
   await page.goto("/assignments");
   await page.getByRole("button", { name: "Create assignment" }).click();
-  await page.getByRole("combobox", { name: "Class" }).selectOption("math-class-loop");
-  await page.getByLabel("Assignment title").fill("Addition checkpoint");
+  await page.getByRole("combobox", { name: "Class" }).selectOption("coding-class-loop");
+  await page.getByLabel("Assignment title").fill("HTML checkpoint");
   await page.getByLabel("Instructions").fill("Answer the addition question.");
   await page.locator(".assignment-question-row input[type='checkbox']").check();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Draft saved.")).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   page.on("dialog", (dialog) => dialog.accept());
-  const assignmentCard = page.locator(".assignment-card").filter({ hasText: "Addition checkpoint" });
+  const assignmentCard = page.locator(".assignment-card").filter({ hasText: "HTML checkpoint" });
   await assignmentCard.getByRole("button", { name: "Publish" }).click();
   await expect(assignmentCard.locator(".feedback-status")).toContainText("published");
 
   const assignmentId = await page.evaluate(() => {
     const state = JSON.parse(localStorage.getItem("plavsky-demo") || "{}");
-    return state.assignments.find((item) => item.title === "Addition checkpoint")?.id;
+    return state.assignments.find((item) => item.title === "HTML checkpoint")?.id;
   });
   expect(assignmentId).toBeTruthy();
 
   await switchAccount(page, student);
   await page.goto("/assignments");
-  const studentAssignment = page.locator(".assignment-card").filter({ hasText: "Addition checkpoint" });
+  const studentAssignment = page.locator(".assignment-card").filter({ hasText: "HTML checkpoint" });
   await studentAssignment.getByRole("link", { name: "Open assignment" }).click();
   await page.getByRole("button", { name: "Start assignment" }).click();
   await page.getByLabel("Your answer").fill("4");
@@ -148,13 +148,13 @@ test("Teacher assignment flows through Student submission, Teacher grading, Stud
 
   await switchAccount(page, student);
   await page.goto("/progress");
-  await expect(page.getByText("Addition checkpoint", { exact: true })).toBeVisible();
+  await expect(page.getByText("HTML checkpoint", { exact: true })).toBeVisible();
   await expect(page.getByText("1/1", { exact: true })).toBeVisible();
 
   await switchAccount(page, parent);
-  await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Connected Students" })).toBeVisible();
-  await expect(page.getByText("Addition checkpoint", { exact: true })).toBeVisible();
-  await expect(page.getByText("Score 1/1", { exact: true })).toBeVisible();
+  await page.goto("/parent/assignments");
+  await expect(page.getByRole("heading", { name: "Assignments", exact: true })).toBeVisible();
+  await expect(page.getByText("HTML checkpoint", { exact: true })).toBeVisible();
+  await expect(page.getByText("Score: 1/1", { exact: true })).toBeVisible();
   await expect(page.getByText(/Teacher feedback: Correct\. Well done\./)).toBeVisible();
 });

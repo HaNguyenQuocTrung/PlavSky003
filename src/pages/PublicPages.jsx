@@ -16,8 +16,8 @@ import {
   useDemo,
   pathPercent,
 } from "../context/DemoContext";
-const ACCOUNT_ROLES = ["Student", "Teacher", "Parent", "Admin"];
 const REGISTERABLE_ROLES = ["Student", "Teacher", "Parent"];
+const AUTHENTICATED_ROLES = ["Student", "Teacher", "Parent", "Admin"];
 
 export function Home() {
   return (
@@ -116,6 +116,26 @@ export function Home() {
         </div>
       </section>
     </>
+  );
+}
+
+export function ForgotPassword() {
+  const { preferences } = useSettings();
+  const isVietnamese = preferences.language === "VI";
+  return (
+    <AuthLayout
+      title={isVietnamese ? "Quên mật khẩu" : "Forgot your password?"}
+      subtitle={isVietnamese ? "Khôi phục quyền truy cập tài khoản PlavSky." : "Recover access to your PlavSky account."}
+    >
+      <p className="registration-note">
+        {isVietnamese
+          ? "Tính năng đặt lại mật khẩu chưa được bật trong bản demo này. Vui lòng liên hệ quản trị viên để được hỗ trợ."
+          : "Password reset is not enabled in this frontend demo. Contact an administrator for help."}
+      </p>
+      <Link className="button primary full" to="/login">
+        {isVietnamese ? "Quay lại đăng nhập" : "Back to sign in"}
+      </Link>
+    </AuthLayout>
   );
 }
 export function PathCard({ path }) {
@@ -277,7 +297,7 @@ function AuthForm({ register = false }) {
   const nav = useNavigate();
   const { preferences } = useSettings();
   const language = preferences.language;
-  const { configured, session, signInWithGoogle, signInWithPassword, signUp, verifyOtp, resendOtp, verifyCaptcha } = useAuth();
+  const { configured, session, signInWithGoogle, signInWithPassword, signUp, verifyOtp, resendOtp, verifyCaptcha, signOut } = useAuth();
   const {
     state,
     setState,
@@ -502,7 +522,7 @@ function AuthForm({ register = false }) {
     if (!register) {
       if (configured) {
         setBusy(true);
-        signInWithPassword({ email, password: data.password }).then(({ data: result, error: authError }) => {
+        signInWithPassword({ email, password: data.password }).then(async ({ data: result, error: authError }) => {
           setBusy(false);
           if (authError || !result.user) {
             if (authError?.code === "email_not_confirmed") {
@@ -514,7 +534,13 @@ function AuthForm({ register = false }) {
             setError(t("Invalid email or password", "Email hoặc mật khẩu không hợp lệ")); return;
           }
           lockout.succeed(email); setLockStatus(lockout.status(email));
-          const profile = { id: result.user.id, name: result.user.user_metadata?.name || email.split("@")[0], email, role: result.user.user_metadata?.role || data.role };
+          const accountRole = result.user.user_metadata?.role;
+          if (!AUTHENTICATED_ROLES.includes(accountRole)) {
+            await signOut();
+            setError(t("This account has no valid role assigned. Contact an administrator.", "Tài khoản chưa được gán vai trò hợp lệ. Vui lòng liên hệ quản trị viên."));
+            return;
+          }
+          const profile = { id: result.user.id, name: result.user.user_metadata?.name || email.split("@")[0], email, role: accountRole };
           setState((current) => ({ ...current, profile, authenticated: true })); nav("/dashboard");
         }).catch(() => {
           setBusy(false);
@@ -532,7 +558,7 @@ function AuthForm({ register = false }) {
         return;
       }
       const credentialValid = await verifyDemoCredential(demoCredential, data.password);
-      if (!account || !credentialValid || account.role !== data.role || account.status === "suspended") {
+      if (!account || !credentialValid || account.status === "suspended") {
         const next = lockout.fail(email); setLockStatus(next);
         return setError(t("Invalid email or password", "Email hoặc mật khẩu không hợp lệ"));
       }
@@ -625,21 +651,6 @@ function AuthForm({ register = false }) {
         </>
       ) : (
       <form onSubmit={submit} noValidate>
-        {!register && (
-          <label>
-            Account role
-            <select
-              value={data.role}
-              onChange={(e) => setData({ ...data, role: e.target.value })}
-            >
-              {ACCOUNT_ROLES.map((role) => (
-                <option key={role} value={role}>
-                  {role}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         {register && (
           <label>
             Name
@@ -775,6 +786,7 @@ function AuthForm({ register = false }) {
             onChange={(e) => setData({ ...data, password: e.target.value })}
           />
         </label>
+        {!register && <Link className="forgot-password-link" to="/forgot-password">{t("Forgot password?", "Quên mật khẩu?")}</Link>}
         {needsDemoCredential && <p className="registration-note">{t("This account needs a new session password. Complete the local email verification step to continue.", "Tài khoản cần mật khẩu mới cho phiên này. Hãy hoàn tất bước xác minh email bản demo để tiếp tục.")}</p>}
         {(register || needsDemoCredential) && <div className="password-strength" aria-live="polite"><strong>{t("Password requirements", "Yêu cầu mật khẩu")}</strong><ul>{passwordRequirements.map((item) => <li key={item.id} data-met={item.met}>{item.met ? "✓" : "○"} {t(item.label, ({ length: "Ít nhất 12 ký tự", lower: "Một chữ thường", upper: "Một chữ hoa", number: "Một chữ số", symbol: "Một ký tự đặc biệt" })[item.id])}</li>)}</ul></div>}
         {register && (

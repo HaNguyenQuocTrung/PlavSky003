@@ -126,14 +126,14 @@ test("Student Progress includes the latest submitted and graded assignment resul
       progress: {}, xp: 0, history: [], quizResults: {},
       preferences: { compact: false, reminders: true },
       classrooms: [], parentStudentConnections: [], questionBank: [],
-      assignments: [{ id: "assignment-progress-e2e", title: "Fractions Review", status: "published", teacherEmail: "teacher@example.test", classId: "class-progress-e2e", className: "Math 6", questions: [], totalPoints: 10 }],
+      assignments: [{ id: "assignment-progress-e2e", title: "HTML & CSS Review", status: "published", teacherEmail: "teacher@example.test", classId: "class-progress-e2e", className: "Web Development 1", questions: [], totalPoints: 10 }],
       assignmentSubmissions: [{ id: "assignment-progress-e2e:student-progress@example.test", assignmentId: "assignment-progress-e2e", studentEmail: profile.email, status: "graded", score: 8, totalPoints: 10, submittedAt: "2026-11-18T10:00:00.000Z", updatedAt: "2026-11-19T10:00:00.000Z" }],
       feedback: [], teacherRegistrationCodes: [], adminActivity: [],
     }));
   });
   await page.goto("/progress");
   await expect(page.getByRole("heading", { name: "Assignment results" })).toBeVisible();
-  await expect(page.getByText("Fractions Review", { exact: true })).toBeVisible();
+  await expect(page.getByText("HTML & CSS Review", { exact: true })).toBeVisible();
   await expect(page.getByText("8/10", { exact: true })).toBeVisible();
 });
 

@@ -6,6 +6,8 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useLocation } from "react-router-dom";
+import { useDemo } from "./DemoContext";
 
 const STORAGE_KEY = "plavsky-ui-preferences";
 const DEFAULT_PREFERENCES = {
@@ -134,6 +136,10 @@ const translations = {
 };
 
 export function SettingsProvider({ children }) {
+  const { state } = useDemo();
+  const { pathname } = useLocation();
+  const publicRoute = ["/", "/about", "/contact", "/login", "/register", "/forgot-password", "/admin-bootstrap"].includes(pathname);
+  const authenticated = !publicRoute && state.authenticated === true && ["Student", "Teacher", "Parent", "Admin"].includes(state.profile?.role);
   const [preferences, setPreferences] = useState(readSettingsPreferences);
   const [storageError, setStorageError] = useState(false);
 
@@ -157,7 +163,7 @@ export function SettingsProvider({ children }) {
   useEffect(() => {
     const applyTheme = () => {
       const prefersDark = globalThis.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? true;
-      const resolved = resolveTheme(preferences.theme, prefersDark);
+      const resolved = authenticated ? resolveTheme(preferences.theme, prefersDark) : "light";
       document.documentElement.dataset.theme = resolved;
       document.documentElement.style.colorScheme = resolved;
     };
@@ -165,7 +171,7 @@ export function SettingsProvider({ children }) {
     const media = globalThis.matchMedia?.("(prefers-color-scheme: dark)");
     media?.addEventListener?.("change", applyTheme);
     return () => media?.removeEventListener?.("change", applyTheme);
-  }, [preferences.theme]);
+  }, [preferences.theme, authenticated]);
 
   useEffect(() => {
     const syncPreferences = (event) => {

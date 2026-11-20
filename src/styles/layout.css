@@ -99,10 +99,15 @@ footer span {
   gap: 11px;
 }
 .sidebar nav a i {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  place-items: center;
   font-style: normal;
-  width: 16px;
   text-align: center;
 }
+.sidebar nav a i svg { display: block; width: 20px; height: 20px; stroke-width: 2; }
 .sidebar nav a.active,
 .sidebar nav a:hover {
   background: #1b395c;

@@ -3,10 +3,10 @@ import { Link } from "react-router-dom";
 import { useMejin } from "../context/MejinContext";
 import { useUiText } from "../context/SettingsContext";
 const prompts = [
-  ["Explain fractions with a simple example.", "Giải thích phân số bằng một ví dụ đơn giản."],
-  ["Help me solve a one-step equation.", "Giúp tôi giải phương trình một bước."],
-  ["Show me how to find the area of a triangle.", "Hướng dẫn tôi tính diện tích tam giác."],
-  ["Quiz me on basic algebra.", "Kiểm tra kiến thức đại số cơ bản của tôi."],
+  ["Give me a coding example.", "Cho tôi một ví dụ lập trình."],
+  ["Help me understand this error.", "Giúp tôi hiểu lỗi này."],
+  ["Explain this concept simply.", "Giải thích khái niệm này một cách đơn giản."],
+  ["Quiz me on this lesson.", "Kiểm tra kiến thức của tôi về bài học này."],
 ];
 export function MejinChat({ compact = false, onClose, context = {} }) {
   const { messages, typing, status, error, failedMessage, sendMessage, retryLastMessage } = useMejin(context);

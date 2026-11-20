@@ -41,6 +41,23 @@ test("login remembers normalized email and opens the demo account", async ({ pag
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue("remember@example.test");
 });
 
+test("login uses the account's actual role and does not offer a role override", async ({ page }) => {
+  await page.addInitScript(() => {
+    const profile = { id: "auth-e2e-teacher", name: "Teacher Account", email: "teacher-role@example.test", role: "Teacher", organization: "PlavSky" };
+    const account = { email: profile.email, role: "Teacher", profile, status: "active", registeredAt: new Date().toISOString(), progress: {}, xp: 0, history: [], quizResults: {}, preferences: { compact: false, reminders: true } };
+    localStorage.setItem("plavsky-demo", JSON.stringify({ profile, authenticated: false, accounts: [account], progress: {}, xp: 0, history: [], quizResults: {}, preferences: { compact: false, reminders: true } }));
+  });
+  await page.goto("/login");
+  await expect(page.getByLabel("Account role")).toHaveCount(0);
+  await setDemoCredential(page, "teacher-role@example.test", "SecurePass123!");
+  await page.getByLabel("Email", { exact: true }).fill("teacher-role@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("SecurePass123!");
+  await solveCaptcha(page);
+  await page.getByRole("button", { name: "Sign in to demo →" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("main").getByText("TEACHER WORKSPACE")).toBeVisible();
+});
+
 test("CAPTCHA blocks login until the interactive challenge is solved", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("button", { name: "Sign in to demo →" })).toBeDisabled();
