@@ -38,10 +38,10 @@ export function validateQuestion(question) {
   if (!questionDifficulties.includes(question.difficulty))
     return { error: "Choose Easy, Medium, or Hard difficulty." };
   if (question.type === "Multiple Choice") {
-    if (choices.length < 4)
-      return { error: "Multiple choice questions need at least four distinct options." };
     if (new Set(choices.map((choice) => choice.toLowerCase())).size !== choices.length)
       return { error: "Multiple choice options must be unique." };
+    if (choices.length < 4)
+      return { error: "Multiple choice questions need at least four distinct options." };
     if (!choices.includes(correctAnswer))
       return { error: "Select a correct answer from the options." };
   } else if (question.type === "True / False") {

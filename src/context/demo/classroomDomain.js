@@ -47,7 +47,7 @@ export function createClassroomActions({ state, setState, persistenceStatus }) {
     return { success: true };
   };
 
-  const updateClassroom = (classId, { name, subject, gradeLevel, description }) => {
+  const updateClassroom = (classId, { name, subject, gradeLevel, description = "", status = "active" }) => {
     if ((state.profile.role || "Student") !== "Teacher")
       return { error: "Only Teachers can edit classes." };
     const teacherEmail = state.profile.email.trim().toLowerCase();
@@ -61,18 +61,15 @@ export function createClassroomActions({ state, setState, persistenceStatus }) {
       gradeLevel: gradeLevel.trim(),
       description: description.trim(),
     };
-    if (
-      !details.name ||
-      !details.subject ||
-      !details.gradeLevel ||
-      !details.description
-    )
-      return { error: "Complete every class field before saving." };
+    if (!details.name || !details.subject || !details.gradeLevel)
+      return { error: "Enter a class name, subject, and grade level before saving." };
+    if (!["active", "archived"].includes(status))
+      return { error: "Choose a valid classroom status." };
     setState((current) => ({
       ...current,
       classrooms: getClassrooms(current).map((item) =>
         item.id === classId && item.teacherEmail === teacherEmail
-          ? { ...item, ...details }
+          ? { ...item, ...details, status, updatedAt: new Date().toISOString() }
           : item,
       ),
     }));

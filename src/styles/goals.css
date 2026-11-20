@@ -140,7 +140,14 @@
   max-height: calc(100vh - 64px);
   overflow-y: auto;
   box-sizing: border-box;
+  padding-bottom: 24px;
 }
+.goal-modal-header {
+  margin: -32px -32px 18px;
+  padding: 24px 32px 16px;
+  background: var(--bg-surface, #fff);
+}
+.goal-modal-header h2 { margin: 0; }
 .goal-modal h2 {
   margin: 0 0 6px;
   font-size: 22px;
@@ -182,12 +189,16 @@
   min-height: 72px;
 }
 .goal-modal-actions {
+  position: sticky;
+  bottom: -24px;
+  z-index: 2;
   display: flex;
   gap: 10px;
   justify-content: flex-end;
   margin-top: 22px;
   border-top: 1px solid var(--line);
-  padding-top: 18px;
+  padding: 18px 0 2px;
+  background: var(--bg-surface, #fff);
 }
 .goal-type-hint {
   font-size: 11px;
@@ -212,4 +223,5 @@
   .goal-modal {
     padding: 22px;
   }
+  .goal-modal-header { margin: -22px -22px 18px; padding: 18px 22px 14px; }
 }

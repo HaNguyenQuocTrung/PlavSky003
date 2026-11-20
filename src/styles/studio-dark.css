@@ -165,6 +165,8 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .button--primary:hover { border-color: #67e8f9; background: #67e8f9; }
 .app-shell .button--secondary, .app-shell .button--outline { background: var(--studio-raised); color: var(--studio-text); }
 .app-shell .button--secondary:hover, .app-shell .button--outline:hover { border-color: var(--studio-cyan); background: var(--studio-hover); }
+.app-shell .button.secondary { border-color: var(--border-subtle); background: var(--bg-surface-elevated); color: var(--text-primary); }
+.app-shell .button.secondary:hover { border-color: var(--accent-primary); background: var(--studio-hover); color: var(--text-primary); }
 .app-shell .button--danger { border-color: var(--studio-coral); background: #3a2427; color: #fecaca; }
 .app-shell input, .app-shell select, .app-shell textarea { border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-raised); color: var(--studio-text); }
 .app-shell input::placeholder, .app-shell textarea::placeholder { color: var(--studio-text-muted); }
@@ -268,6 +270,7 @@ html[data-theme="dark"] input[type="checkbox"]:checked { border-color: #38bdf8; 
 }
 .app-shell .goal-modal-backdrop { background: rgb(0 0 0 / 65%); }
 .app-shell .goal-modal { max-height: calc(100vh - 64px); }
+.app-shell .goal-modal-header, .app-shell .goal-modal-actions { background: var(--bg-surface); border-color: var(--border-subtle); }
 .app-shell .goal-modal-actions .button.secondary { background: #272b30 !important; color: #f3f4f6 !important; border: 1px solid #3e444d !important; }
 .app-shell .goal-modal-actions .button.secondary:hover { background: #32373e !important; border-color: #4b5563 !important; }
 .app-shell .goal-modal label, .app-shell .assignment-editor label, .app-shell .assignment-review-card label,
@@ -298,7 +301,8 @@ html[data-theme="dark"] input[type="checkbox"]:checked { border-color: #38bdf8; 
 .app-shell .assignment-buckets button.active { border-color: var(--studio-cyan); background: #20343a; color: var(--studio-text); }
 .app-shell .assignment-buckets button span { background: #343a42; color: var(--studio-text); }
 .app-shell .assignment-response-choices label { border-color: var(--studio-border); background: var(--studio-raised); color: var(--studio-text); }
-.app-shell .assignment-preview-question, .app-shell .assignment-question-row { border-color: var(--studio-border); }
+.app-shell .assignment-preview-summary, .app-shell .assignment-preview-question, .app-shell .assignment-question-row { border-color: var(--border-subtle); background: var(--bg-surface-elevated); }
+.app-shell .assignment-preview-question { border-radius: 10px; }
 .app-shell .assignment-submission-confirmation { border-color: rgb(16 185 129 / 35%); background: #182d28; color: var(--studio-text); }
 .lesson-theory-copy__translation { margin-top: 10px; padding: 10px 12px; border-left: 2px solid var(--studio-teal); background: rgb(20 184 166 / 7%); color: var(--studio-text-secondary) !important; }
 
@@ -810,5 +814,22 @@ html[data-theme="light"] {
   --text-primary: var(--studio-text);
   --accent-primary: var(--studio-cyan);
 }
+body:has(.public-header) main .public-primary-cta,
+.public-header .public-primary-cta { background: #0284C7 !important; color: #FFFFFF !important; font-weight: 600 !important; }
+body:has(.public-header) main .public-primary-cta:hover,
+.public-header .public-primary-cta:hover { background: #0369A1 !important; color: #FFFFFF !important; }
+body:has(.public-header) .about-grid .about-feature-card { border-color: #dce8f1; border-top: 3px solid var(--about-accent); background: #fff; color: #0f172a; box-shadow: 0 12px 30px rgba(15,42,68,.08); }
+body:has(.public-header) .about-feature-card h2 { color: #0f172a; }
+body:has(.public-header) .about-feature-card p { color: #526174; }
+@media (max-width: 900px) { .about-grid { grid-template-columns: 1fr; } .about-grid .card p { min-height: 0; } }
 @media (max-width: 760px) { .parent-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .parent-overview-columns, .parent-progress-details { grid-template-columns: minmax(0,1fr); } .parent-page-heading { align-items: stretch; flex-direction: column; } .parent-student-switcher { width: 100%; } }
 @media (max-width: 430px) { .parent-mastery-grid { grid-template-columns: minmax(0,1fr); } .parent-assignment-heading { flex-direction: column; } .parent-kpi-card { padding: 13px; } .parent-kpi-card > strong { font-size: 23px; } }
+
+/* Final button contrast contract for Graphite Studio Dark Mode. */
+html[data-theme="dark"] .button.primary, html[data-theme="dark"] .button--primary, html[data-theme="dark"] button.primary, html[data-theme="dark"] .public-primary-cta { border-color: #0369a1 !important; background: #0369a1 !important; color: #fff !important; }
+html[data-theme="dark"] .button.primary:hover:not(:disabled), html[data-theme="dark"] .button--primary:hover:not(:disabled), html[data-theme="dark"] button.primary:hover:not(:disabled), html[data-theme="dark"] .public-primary-cta:hover { border-color: #075985 !important; background: #075985 !important; color: #fff !important; }
+html[data-theme="dark"] .button.secondary, html[data-theme="dark"] .button--secondary, html[data-theme="dark"] .button--outline, html[data-theme="dark"] button.secondary { border: 1px solid #334155 !important; background: #1e293b !important; color: #f8fafc !important; }
+html[data-theme="dark"] .button.ghost, html[data-theme="dark"] .button--ghost { border: 1px solid #334155 !important; background: #1e293b !important; color: #f8fafc !important; }
+html[data-theme="dark"] .button.danger, html[data-theme="dark"] .button--danger, html[data-theme="dark"] button.danger, html[data-theme="dark"] .delete-btn { border-color: #dc2626 !important; background: #dc2626 !important; color: #fff !important; }
+html[data-theme="dark"] .button:disabled, html[data-theme="dark"] button:disabled { border-color: #475569 !important; background: #475569 !important; color: #fff !important; opacity: 1 !important; }
+html[data-theme="dark"] .student-id-display .button:hover:not(:disabled) { border-color: #22d3ee !important; background: #2f343a !important; color: #f3f4f6 !important; }

@@ -19,6 +19,14 @@
   background: #087dce;
   transform: translateY(-1px);
 }
+.public-header .public-primary-cta,
+body:has(.public-header) .public-primary-cta {
+  background: #0369A1;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+.public-header .public-primary-cta:hover,
+body:has(.public-header) .public-primary-cta:hover { background: #075985; color: #FFFFFF; }
 .button.secondary {
   background: white;
   border-color: var(--line);

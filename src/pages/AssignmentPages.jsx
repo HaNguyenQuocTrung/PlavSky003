@@ -312,17 +312,19 @@ function AssignmentForm({
         </fieldset>
         <div className="assignment-preview">
           <span className="eyebrow">{t("PREVIEW BEFORE PUBLISHING", "XEM TRƯỚC KHI ĐĂNG")}</span>
-          <h3>{form.title.trim() || t("Assignment title", "Tên bài tập")}</h3>
-          <p>{form.instructions.trim() || t("Assignment instructions", "Hướng dẫn bài tập")}</p>
-          <p>
-            {classes.find((classroom) => classroom.id === form.classId)?.name ||
-              t("No class selected", "Chưa chọn lớp")}
-            {" · "}
-            {selectedQuestions.length} question
-            {selectedQuestions.length === 1 ? "" : "s"}
-            {" · "}
-            {totalPoints} points
-          </p>
+          <div className="assignment-preview-summary">
+            <h3>{form.title.trim() || t("Assignment title", "Tên bài tập")}</h3>
+            <p>{form.instructions.trim() || t("Assignment instructions", "Hướng dẫn bài tập")}</p>
+            <p>
+              {classes.find((classroom) => classroom.id === form.classId)?.name ||
+                t("No class selected", "Chưa chọn lớp")}
+              {" · "}
+              {selectedQuestions.length} question
+              {selectedQuestions.length === 1 ? "" : "s"}
+              {" · "}
+              {totalPoints} points
+            </p>
+          </div>
           {selectedQuestions.map((question, index) => (
             <div className="assignment-preview-question" key={question.id || question.questionId}>
               <b>{index + 1}. {question.question}</b>
@@ -406,7 +408,7 @@ function AssignmentCard({
             </Button>
           )}
           {assignment.status !== "archived" && (
-            <Button type="button" variant="ghost" onClick={() => onArchive(assignment)}>
+            <Button type="button" variant="secondary" onClick={() => onArchive(assignment)}>
               {t("Archive", "Lưu trữ")}
             </Button>
           )}

@@ -116,8 +116,8 @@ export function PublicLayout() {
           <NavLink to="/contact">Contact</NavLink>
         </nav>
         <div className="header-actions">
-          <Link to="/login">Sign in</Link>
-          <Link className="button primary small" to="/register">
+          <Link to="/register">Sign up</Link>
+          <Link className="button primary small public-primary-cta" to="/register">
             Start learning
           </Link>
         </div>

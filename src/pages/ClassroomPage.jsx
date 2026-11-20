@@ -9,6 +9,7 @@ const emptyClassForm = {
   subject: "",
   gradeLevel: "",
   description: "",
+  status: "active",
 };
 
 function ClassInformation({ classroom }) {
@@ -34,6 +35,7 @@ function TeacherClassrooms({ state, context }) {
   const [form, setForm] = useState(emptyClassForm);
   const [editingId, setEditingId] = useState("");
   const [error, setError] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const [studentIds, setStudentIds] = useState({});
   const [inviteErrors, setInviteErrors] = useState({});
   const [showArchived, setShowArchived] = useState(false);
@@ -55,6 +57,9 @@ function TeacherClassrooms({ state, context }) {
     setForm(emptyClassForm);
     setEditingId("");
     setError("");
+    setConfirmation(editingId
+      ? t("Classroom updated successfully.", "Đã cập nhật lớp học thành công.")
+      : t("Classroom created successfully.", "Đã tạo lớp học thành công."));
   };
   const editClass = (classroom) => {
     setEditingId(classroom.id);
@@ -63,8 +68,10 @@ function TeacherClassrooms({ state, context }) {
       subject: classroom.subject,
       gradeLevel: classroom.gradeLevel,
       description: classroom.description,
+      status: classroom.status || "active",
     });
     setError("");
+    setConfirmation("");
   };
   const invite = (classroom) => {
     const result = context.inviteStudentToClass(
@@ -89,8 +96,8 @@ function TeacherClassrooms({ state, context }) {
         </div>
       </div>
       <Card className="classroom-form-card" id="owned">
-        <span className="eyebrow">{editingId ? t("EDIT CLASS", "CHỈNH SỬA LỚP") : t("NEW CLASS", "LỚP MỚI")}</span>
-        <h2>{editingId ? t("Update class information", "Cập nhật thông tin lớp") : t("Create a class", "Tạo lớp học")}</h2>
+        <span className="eyebrow">{t("NEW CLASS", "LỚP MỚI")}</span>
+        <h2>{t("Create a class", "Tạo lớp học")}</h2>
         <form className="classroom-form" onSubmit={saveClass}>
           <label>
             {t("Class name", "Tên lớp")}
@@ -134,25 +141,11 @@ function TeacherClassrooms({ state, context }) {
           </label>
           {error && <p className="form-error classroom-form-wide">{error}</p>}
           <div className="classroom-form-actions classroom-form-wide">
-            <Button type="submit">
-              {editingId ? t("Save class", "Lưu lớp") : t("Create class", "Tạo lớp")}
-            </Button>
-            {editingId && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setEditingId("");
-                  setForm(emptyClassForm);
-                  setError("");
-                }}
-              >
-                {t("Cancel", "Hủy")}
-              </Button>
-            )}
+            <Button type="submit">{t("Create class", "Tạo lớp")}</Button>
           </div>
         </form>
       </Card>
+      {confirmation && <p className="form-success classroom-save-confirmation" role="status">{confirmation}</p>}
 
       <div className="classroom-section-heading">
         <h2>{t("Your classes", "Lớp học của bạn")}</h2>
@@ -189,7 +182,6 @@ function TeacherClassrooms({ state, context }) {
                 <div className="classroom-card-actions">
                   <Button
                     variant="secondary"
-                    disabled={classroom.status !== "active"}
                     onClick={() => editClass(classroom)}
                   >
                     {t("Edit", "Chỉnh sửa")}
@@ -348,6 +340,33 @@ function TeacherClassrooms({ state, context }) {
           })
         )}
       </div>
+      {editingId && (
+        <div className="classroom-modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) { setEditingId(""); setForm(emptyClassForm); setError(""); }
+        }}>
+          <section className="classroom-edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-classroom-title">
+            <div className="classroom-edit-modal-heading">
+              <div>
+                <span className="eyebrow">{t("CLASSROOM SETTINGS", "CÀI ĐẶT LỚP HỌC")}</span>
+                <h2 id="edit-classroom-title">{t("Edit classroom", "Chỉnh sửa lớp học")}</h2>
+              </div>
+              <Button type="button" variant="ghost" aria-label={t("Close", "Đóng")} onClick={() => { setEditingId(""); setForm(emptyClassForm); setError(""); }}>×</Button>
+            </div>
+            <form className="classroom-form" onSubmit={saveClass}>
+              <label>{t("Class name", "Tên lớp")}<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+              <label>{t("Subject", "Môn học")}<input required value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} /></label>
+              <label>{t("Grade level", "Khối lớp")}<input required value={form.gradeLevel} onChange={(event) => setForm({ ...form, gradeLevel: event.target.value })} /></label>
+              <label className="classroom-form-wide">{t("Description", "Mô tả")}<textarea rows="3" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+              <label>{t("Classroom status", "Trạng thái lớp")}<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">{t("Active", "Đang hoạt động")}</option><option value="archived">{t("Archived", "Đã lưu trữ")}</option></select></label>
+              {error && <p className="form-error classroom-form-wide" role="alert">{error}</p>}
+              <div className="classroom-form-actions classroom-form-wide">
+                <Button type="submit">{t("Save changes", "Lưu thay đổi")}</Button>
+                <Button type="button" variant="secondary" onClick={() => { setEditingId(""); setForm(emptyClassForm); setError(""); }}>{t("Cancel", "Hủy")}</Button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </>
   );
 }

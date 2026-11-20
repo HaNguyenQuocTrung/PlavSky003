@@ -52,7 +52,7 @@ test("Parent registration queues a pending connection request for the learner em
   await page.getByLabel("Name", { exact: true }).fill("Pat Parent");
   await page.getByLabel("Email", { exact: true }).fill("pat.parent@example.test");
   await page.getByLabel("Account role").selectOption("Parent");
-  await page.getByLabel("Learner email").fill(learner.email);
+  await page.getByLabel("Student email or Student ID").fill(learner.email);
   await page.getByLabel("Relationship to learner").selectOption({ label: "Parent" });
   await page.getByLabel("Password", { exact: true }).fill("SecureParent123!");
   await page.getByLabel("Confirm password", { exact: true }).fill("SecureParent123!");

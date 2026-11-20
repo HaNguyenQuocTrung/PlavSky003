@@ -35,9 +35,7 @@ export function Home() {
             command line through clear lessons, runnable examples, and practice.
           </p>
           <div className="hero-actions">
-            <Button to="/register">
-              Start learning <span>→</span>
-            </Button>
+            <Button to="/register" className="public-primary-cta">Start learning</Button>
           </div>
           <div className="trust">
             <span>▣ Guided lessons</span>
@@ -112,7 +110,7 @@ export function Home() {
         </div>
         <div className="home-overview-cta">
           <p>Ready to find your starting point?</p>
-          <Button to="/learning-paths">Explore Curriculum <span>→</span></Button>
+          <Button to="/learning-paths" className="public-primary-cta">Explore Curriculum</Button>
         </div>
       </section>
     </>
@@ -163,6 +161,14 @@ export function PathCard({ path }) {
   );
 }
 export function About() {
+  const { preferences } = useSettings();
+  const vi = preferences.language === "VI";
+  const features = [
+    { title: vi ? "Sứ mệnh" : "Our mission", icon: "target", tone: "blue", body: vi ? "Giúp hành trình học lập trình trở nên rõ ràng với lộ trình có cấu trúc, bài tập thực tế và nhịp độ chủ động." : "Make the early stages of coding more navigable with clear structure, relevant practice, and a pace learners can own.", highlights: vi ? ["Lộ trình rõ ràng", "Thực hành có định hướng"] : ["Clear learning paths", "Guided practice"], tags: [] },
+    { title: vi ? "Triết lý" : "Our philosophy", icon: "lightbulb", tone: "violet", body: vi ? "Hiểu trước khi ghi nhớ. Thực hành trước khi tiến lên. Những bước nhỏ, đều đặn tạo nên năng lực bền vững." : "Understand before you memorize. Practice before you move on. Small, consistent steps compound into real capability.", highlights: vi ? ["Hiểu bản chất", "Tiến bộ từng bước"] : ["Understand deeply", "Progress consistently"], tags: [] },
+    { title: vi ? "Bạn có thể học gì" : "What you can learn", icon: "code", tone: "cyan", body: vi ? "Xây dựng nền tảng web, tư duy lập trình và kỹ năng công cụ để tự tin quản lý dự án thực tế." : "Build web foundations, programming logic, and practical tooling skills to manage real projects with confidence.", highlights: [], tags: ["HTML & CSS", "JavaScript", "Python", "Terminal & Git"] },
+  ];
+  const iconPaths = { target: <><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></>, lightbulb: <><path d="M9 18h6M10 22h4M8.5 14.5A7 7 0 1 1 15.5 14.5c-.9.7-1.3 1.5-1.5 2.5h-4c-.2-1-.6-1.8-1.5-2.5Z"/></>, code: <><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/></> };
   return (
     <div className="narrow-page">
       <span className="eyebrow">ABOUT PLAVSKY</span>
@@ -172,30 +178,12 @@ export function About() {
         programming foundations—one useful idea at a time.
       </p>
       <div className="about-grid">
-        <Card>
-          <span className="icon-box">↗</span>
-          <h2>Our mission</h2>
-          <p>
-            Make the early stages of coding more navigable with clear structure,
-            relevant practice, and a pace learners can own.
-          </p>
-        </Card>
-        <Card>
-          <span className="icon-box">⌁</span>
-          <h2>Our philosophy</h2>
-          <p>
-            Understand before you memorize. Practice before you move on. Small,
-            consistent steps compound into real capability.
-          </p>
-        </Card>
-        <Card>
-          <span className="icon-box">◎</span>
-          <h2>What you can learn</h2>
-          <p>
-            Build with HTML and CSS, understand JavaScript and programming
-            logic, and use Terminal and Git to manage real projects.
-          </p>
-        </Card>
+        {features.map((feature) => <Card key={feature.icon} className={`about-feature-card about-feature-${feature.tone}`}>
+          <div className="about-feature-top"><span className="about-feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{iconPaths[feature.icon]}</svg></span><span className="about-feature-kicker">{vi ? "PLAVSKY NỀN TẢNG" : "THE PLAVSKY APPROACH"}</span></div>
+          <h2>{feature.title}</h2><p>{feature.body}</p>
+          {feature.highlights.length > 0 && <ul className="about-feature-highlights">{feature.highlights.map((item) => <li key={item}>{item}</li>)}</ul>}
+          {feature.tags.length > 0 && <div className="about-feature-tags">{feature.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
+        </Card>)}
       </div>
       <section className="quote">
         <p>
@@ -286,7 +274,7 @@ export function Contact() {
               />
             </label>
             {error && <p className="form-error">{error}</p>}
-            <Button type="submit">Prepare message →</Button>
+            <Button type="submit" className="public-primary-cta">Prepare message</Button>
           </form>
         )}
       </Card>
@@ -505,7 +493,7 @@ function AuthForm({ register = false }) {
         (!data.organization.trim() || !data.registrationCode.trim())) ||
       (register &&
         data.role === "Parent" &&
-        (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.learnerEmail.trim()) ||
+        (!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.learnerEmail.trim()) || /^PPSE\d{6}$/i.test(data.learnerEmail.trim())) ||
           !data.relationship))
     )
       return setError(
@@ -519,6 +507,19 @@ function AuthForm({ register = false }) {
     const currentLock = lockout.status(email);
     if (!register && currentLock.locked) return setError(t(`Too many attempts. Try again in ${Math.ceil(currentLock.remainingMs / 1000)} seconds.`, `Quá nhiều lần thử. Hãy thử lại sau ${Math.ceil(currentLock.remainingMs / 1000)} giây.`));
     const accounts = getStoredAccounts(state);
+    const selectedStudent = register && data.role === "Parent"
+      ? accounts.find((account) => account.role === "Student" && (
+          account.email === normalizeEmail(data.learnerEmail) ||
+          account.profile?.studentId?.toUpperCase() === data.learnerEmail.trim().toUpperCase()
+        ))
+      : null;
+    if (register && data.role === "Teacher") {
+      const code = (state.teacherRegistrationCodes || []).find((item) => item.code === data.registrationCode.trim().toUpperCase());
+      const codeStatus = !code ? "invalid" : code.status === "revoked" ? "revoked" : new Date(`${code.expiresOn}T23:59:59`).getTime() < Date.now() ? "expired" : code.usageCount >= code.maxUses ? "exhausted" : "active";
+      if (codeStatus !== "active") return setError(t("A valid, active Admin-issued Teacher Registration Code is required.", "Cần mã đăng ký giáo viên hợp lệ, còn hiệu lực do Admin cấp."));
+    }
+    if (register && data.role === "Parent" && !selectedStudent)
+      return setError(t("No existing Student account matches that email or Student ID.", "Không tìm thấy tài khoản Student hiện có khớp với email hoặc mã Student ID này."));
     if (!register) {
       if (configured) {
         setBusy(true);
@@ -526,6 +527,11 @@ function AuthForm({ register = false }) {
           setBusy(false);
           if (authError || !result.user) {
             if (authError?.code === "email_not_confirmed") {
+              const pendingRole = result?.user?.user_metadata?.role;
+              if (pendingRole && pendingRole !== data.role) {
+                setError(t(`This account is registered as ${pendingRole}, not ${data.role}. Select the correct account role.`, `Tài khoản này thuộc vai trò ${pendingRole}, không phải ${data.role}. Hãy chọn đúng vai trò tài khoản.`));
+                return;
+              }
               setPendingRegistration({ profile: { id: "", name: email.split("@")[0], email, role: data.role }, password: data.password, existingUnverified: true });
               setOtpRecord({ external: true, expiresAt: Date.now() + 10 * 60_000, resendAt: Date.now() });
               return;
@@ -540,6 +546,11 @@ function AuthForm({ register = false }) {
             setError(t("This account has no valid role assigned. Contact an administrator.", "Tài khoản chưa được gán vai trò hợp lệ. Vui lòng liên hệ quản trị viên."));
             return;
           }
+          if (accountRole !== data.role) {
+            await signOut();
+            setError(t(`This account is registered as ${accountRole}, not ${data.role}. Select the correct account role.`, `Tài khoản này thuộc vai trò ${accountRole}, không phải ${data.role}. Hãy chọn đúng vai trò tài khoản.`));
+            return;
+          }
           const profile = { id: result.user.id, name: result.user.user_metadata?.name || email.split("@")[0], email, role: accountRole };
           setState((current) => ({ ...current, profile, authenticated: true })); nav("/dashboard");
         }).catch(() => {
@@ -550,6 +561,10 @@ function AuthForm({ register = false }) {
         return;
       }
       const account = accounts.find((item) => item.email === email);
+      if (account && account.role !== data.role) {
+        const next = lockout.fail(email); setLockStatus(next);
+        return setError(t(`This account is registered as ${account.role}, not ${data.role}. Select the correct account role.`, `Tài khoản này thuộc vai trò ${account.role}, không phải ${data.role}. Hãy chọn đúng vai trò tài khoản.`));
+      }
       const demoCredential = sessionStorage.getItem(`plavsky_demo_credential:${email}`);
       if (account && !demoCredential) {
         if (account.status === "suspended") return setError(t("This account is suspended. Contact an administrator.", "Tài khoản này đã bị tạm khóa. Vui lòng liên hệ quản trị viên."));
@@ -615,7 +630,7 @@ function AuthForm({ register = false }) {
         : data.role === "Teacher"
           ? { organization: data.organization.trim() }
           : {
-              learnerEmail: data.learnerEmail.trim(),
+              learnerEmail: selectedStudent?.email || data.learnerEmail.trim(),
               relationship: data.relationship,
             };
     const profile = {
@@ -659,6 +674,14 @@ function AuthForm({ register = false }) {
               value={data.name}
               onChange={(e) => setData({ ...data, name: e.target.value })}
             />
+          </label>
+        )}
+        {!register && (
+          <label>
+            {t("Account role", "Vai trò tài khoản")}
+            <select aria-label={t("Account role", "Vai trò tài khoản")} value={data.role} onChange={(e) => setData({ ...data, role: e.target.value })}>
+              {AUTHENTICATED_ROLES.map((role) => <option key={role} value={role}>{role}</option>)}
+            </select>
           </label>
         )}
         {register && (
@@ -742,9 +765,9 @@ function AuthForm({ register = false }) {
         {register && data.role === "Parent" && (
           <>
             <label>
-              Learner email
+              {t("Student email or Student ID", "Email hoặc mã Student ID")}
               <input
-                type="email"
+                type="text"
                 autoComplete="off"
                 value={data.learnerEmail}
                 onChange={(e) =>
@@ -788,7 +811,7 @@ function AuthForm({ register = false }) {
         </label>
         {!register && <Link className="forgot-password-link" to="/forgot-password">{t("Forgot password?", "Quên mật khẩu?")}</Link>}
         {needsDemoCredential && <p className="registration-note">{t("This account needs a new session password. Complete the local email verification step to continue.", "Tài khoản cần mật khẩu mới cho phiên này. Hãy hoàn tất bước xác minh email bản demo để tiếp tục.")}</p>}
-        {(register || needsDemoCredential) && <div className="password-strength" aria-live="polite"><strong>{t("Password requirements", "Yêu cầu mật khẩu")}</strong><ul>{passwordRequirements.map((item) => <li key={item.id} data-met={item.met}>{item.met ? "✓" : "○"} {t(item.label, ({ length: "Ít nhất 12 ký tự", lower: "Một chữ thường", upper: "Một chữ hoa", number: "Một chữ số", symbol: "Một ký tự đặc biệt" })[item.id])}</li>)}</ul></div>}
+        {register && <div className="password-strength" aria-live="polite"><strong>{t("Password requirements", "Yêu cầu mật khẩu")}</strong><ul>{passwordRequirements.map((item) => <li key={item.id} data-met={item.met}>{item.met ? "✓" : "○"} {t(item.label, ({ length: "Ít nhất 12 ký tự", lower: "Một chữ thường", upper: "Một chữ hoa", number: "Một chữ số", symbol: "Một ký tự đặc biệt" })[item.id])}</li>)}</ul></div>}
         {register && (
           <label>
             Confirm password
@@ -808,7 +831,7 @@ function AuthForm({ register = false }) {
         )}
         <CaptchaWidget language={language} onChange={updateCaptcha} />
         {!register && lockStatus.locked && <p className="form-error" role="alert">{t(`Login locked. Try again in ${Math.ceil(lockStatus.remainingMs / 1000)} seconds.`, `Đăng nhập bị khóa. Hãy thử lại sau ${Math.ceil(lockStatus.remainingMs / 1000)} giây.`)}</p>}
-        {error && <p className="form-error">{error}</p>}
+        {error && <p className="form-error" role="alert">{error}</p>}
         <Button type="submit" className="full" disabled={busy || !captchaPassed || (!register && lockStatus.locked)}>{busy ? t("Please wait…", "Vui lòng chờ…") : register ? t("Create account", "Tạo tài khoản") : configured ? t("Sign in", "Đăng nhập") : t("Sign in to demo", "Đăng nhập bản demo")} →</Button>
         <div className="auth-google">
           <div className="auth-divider">{t("or", "hoặc")}</div>

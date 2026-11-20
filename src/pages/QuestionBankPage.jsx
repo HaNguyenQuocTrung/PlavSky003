@@ -59,7 +59,11 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
             : [],
     });
     if (result.error) {
-      setError(result.error);
+      setError(
+        result.error === "Multiple choice options must be unique."
+          ? t("Multiple-choice options must be unique. Remove duplicate options before saving.", "Các lựa chọn trắc nghiệm phải khác nhau. Vui lòng xóa lựa chọn trùng lặp trước khi lưu.")
+          : result.error,
+      );
       return;
     }
     if (result.success) setNotice(t("Question saved.", "Đã lưu câu hỏi."));
