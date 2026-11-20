@@ -12,6 +12,9 @@ body,
   --studio-canvas: #181a1d;
   --studio-panel: #202327;
   --studio-raised: #272b30;
+  --studio-progress-track: rgb(255 255 255 / 8%);
+  --bg-surface: #202327;
+  --border-subtle: #32373e;
   --studio-hover: #2f343a;
   --studio-border: #32373e;
   --studio-highlight: #3a4048;
@@ -371,13 +374,13 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 
 /* Classroom cards and empty panels keep headings and copy off their edges. */
 .app-shell .classroom-form-card, .app-shell .classroom-card, .app-shell .classroom-section > .card, .app-shell .classroom-list > .card:has(.empty) { padding: 24px; }
-.app-shell .classroom-section.studio-panel { display: grid; gap: 14px; margin: 0 0 20px; padding: 24px; border: 1px solid #32373e; border-radius: 8px; background: #202327; color: #f3f4f6; }
+.app-shell .classroom-section.studio-panel { display: grid; gap: 14px; margin: 0 0 20px; padding: 24px; border: 1px solid var(--border-subtle, var(--studio-border)); border-radius: 8px; background: var(--bg-surface, var(--studio-panel)); color: var(--studio-text); }
 .app-shell .classroom-browse > .classroom-section-heading { margin: 0; }
 .app-shell .classroom-browse .classroom-filters { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(150px, 1fr)); gap: 14px; padding: 20px; }
 .app-shell .classroom-browse .classroom-filters label { min-width: 0; }
 .app-shell .classroom-browse .classroom-filters input,
 .app-shell .classroom-browse .classroom-filters select { width: 100%; min-width: 0; min-height: 42px; }
-.app-shell .classroom-subsection { padding: 16px; }
+.app-shell .classroom-subsection { padding: 16px; border: 1px solid var(--border-subtle, var(--studio-border)); border-radius: 6px; background: var(--bg-surface, var(--studio-panel)); color: var(--studio-text); }
 .app-shell .classroom-section > .card .empty, .app-shell .classroom-list > .card:has(.empty) .empty { padding: 20px 8px; }
 
 /* Collapsed navigation tooltips must escape the narrow sidebar clipping area. */
@@ -684,6 +687,7 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .lesson-shortcut-hint { margin: 0; color: var(--studio-text-muted); font-size: 10px; text-align: center; }
 .lesson-shortcut-hint kbd { margin: 0 2px; }
 .lesson-actions { margin-top: 16px; }
+.activity-page { width: 100%; max-width: 1120px; margin-inline: auto; }
 .practice-workspace { min-height: 520px; }
 .quiz-progress { margin-bottom: 16px; }
 .quiz-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: auto; }
@@ -696,6 +700,11 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .studio-history-ledger > .history-entry b { font-size: 12px; }
 .studio-history-ledger > .history-entry p { margin: 0; font-size: 11px; }
 .history-score { color: var(--studio-cyan); font-size: 12px; }
+.app-shell .recent-ledger, .app-shell .connection-list, .app-shell .progression-section, .app-shell .curriculum-overview { padding: 20px; border: 1px solid var(--border-subtle, var(--studio-border)); border-radius: 12px; background: var(--bg-surface, var(--studio-panel)); color: var(--studio-text); }
+.app-shell .recent-ledger, .app-shell .connection-list, .app-shell .progression-section, .app-shell .curriculum-overview { box-shadow: 0 1px 2px rgb(0 0 0 / 5%); }
+.app-shell .connection-list .card { margin-top: 12px; }
+.app-shell .workspace-error { display: grid; justify-items: start; gap: 10px; max-width: 620px; margin: 48px auto; padding: 28px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-surface); color: var(--studio-text); }
+.app-shell .workspace-error h2, .app-shell .workspace-error p { margin: 0; }
 @media (max-width: 900px) {
   .studio-path-hero { grid-template-columns: minmax(0, 1fr); }
   .studio-path-hero .path-hero-action { max-width: 320px; }
@@ -718,3 +727,53 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
   .studio-history-ledger > .history-entry > time { grid-column: 3; text-align: left; }
   .studio-history-ledger > .history-entry > .history-score { grid-column: 3; }
 }
+
+/* Parent workspace: focused route layouts and restrained progress tracks. */
+.app-shell .progress, .app-shell .studio-progress, .app-shell .track-progress, .app-shell .rail-progress-track { background: var(--studio-progress-track, #262b36); }
+.app-shell .track-progress { background: var(--studio-progress-track, #262b36); }
+.parent-page-heading { align-items: flex-end; gap: 18px; }
+.parent-student-switcher { display: grid; min-width: min(250px, 100%); gap: 6px; color: var(--studio-text-secondary); font-size: 11px; }
+.parent-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 18px; }
+.parent-kpi-card { display: grid; gap: 8px; min-width: 0; padding: 17px; }
+.parent-kpi-card > span { color: var(--studio-text-secondary); font-size: 11px; }
+.parent-kpi-card > strong { color: var(--studio-text); font: 650 27px/1.1 var(--font-mono); }
+.parent-overview-activity { padding: 20px; }
+.parent-section-heading h2, .parent-progress-section > h2, .parent-connections-list > h2, .parent-goals-toolbar h2 { margin: 0; font-size: 17px; }
+.parent-section-heading p { margin: 4px 0 0; color: var(--studio-text-muted); font-size: 11px; }
+.parent-overview-columns, .parent-progress-details { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; margin-top: 18px; }
+.parent-overview-columns h3 { margin: 0 0 9px; font-size: 13px; }
+.parent-compact-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--studio-border); }
+.parent-compact-row > span { display: grid; min-width: 0; gap: 3px; }
+.parent-compact-row b { color: var(--studio-text); font-size: 11px; }
+.parent-compact-row small, .parent-compact-row time { color: var(--studio-text-muted); font-size: 10px; }
+.parent-compact-row time { flex: none; }
+.parent-connect-card { max-width: 760px; padding: 20px; }
+.parent-connect-card h2, .parent-progress-details h2 { margin: 0 0 8px; font-size: 16px; }
+.parent-connect-card p { color: var(--studio-text-secondary); font-size: 12px; }
+.parent-connect-card form { margin-top: 14px; }
+.parent-connections-list { display: grid; gap: 12px; margin-top: 24px; }
+.parent-progress-section { margin-bottom: 20px; }
+.parent-mastery-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 12px; }
+.parent-mastery-card { display: grid; gap: 8px; padding: 16px; }
+.parent-mastery-card > div:first-child { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
+.parent-mastery-card h3 { margin: 0; font-size: 13px; }
+.parent-mastery-card strong { color: var(--studio-cyan); font: 600 13px var(--font-mono); }
+.parent-mastery-card p { margin: 0; color: var(--studio-text-muted); font-size: 10px; }
+.parent-progress-details > .card { padding: 18px; }
+.parent-remark { padding: 10px 0; border-top: 1px solid var(--studio-border); }
+.parent-remark h3 { margin: 0; font-size: 12px; }
+.parent-remark p { color: var(--studio-text-secondary); font-size: 11px; }
+.parent-assignment-list, .parent-goal-list { display: grid; gap: 12px; }
+.parent-assignment-card, .parent-goal-card { padding: 18px; }
+.parent-assignment-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.parent-assignment-heading h2, .parent-assignment-heading h3 { margin: 6px 0 3px; font-size: 14px; }
+.parent-assignment-heading p, .parent-assignment-heading time { color: var(--studio-text-muted); font-size: 10px; }
+.parent-goals-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.parent-goal-form-card { max-width: 720px; margin-bottom: 16px; padding: 20px; }
+.parent-goal-form-card h2 { margin-top: 0; font-size: 16px; }
+.parent-goal-form-card form { display: grid; gap: 10px; }
+.parent-goal-form-card label { display: grid; gap: 5px; color: var(--studio-text-secondary); font-size: 11px; }
+.parent-goal-actions { display: flex; gap: 8px; margin-top: 12px; }
+html[data-theme="light"] .app-shell .progress { background: #e1e7ed; }
+@media (max-width: 760px) { .parent-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .parent-overview-columns, .parent-progress-details { grid-template-columns: minmax(0,1fr); } .parent-page-heading { align-items: stretch; flex-direction: column; } .parent-student-switcher { width: 100%; } }
+@media (max-width: 430px) { .parent-mastery-grid { grid-template-columns: minmax(0,1fr); } .parent-assignment-heading { flex-direction: column; } .parent-kpi-card { padding: 13px; } .parent-kpi-card > strong { font-size: 23px; } }

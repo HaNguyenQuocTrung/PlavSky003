@@ -7,6 +7,7 @@ const lazyNamed = (loader, name) => lazy(() => loader().then((module) => ({ defa
 const Home = lazyNamed(() => import("./pages/PublicPages"), "Home");
 const About = lazyNamed(() => import("./pages/PublicPages"), "About");
 const Contact = lazyNamed(() => import("./pages/PublicPages"), "Contact");
+const ForgotPassword = lazyNamed(() => import("./pages/PublicPages"), "ForgotPassword");
 const Login = lazyNamed(() => import("./pages/PublicPages"), "Login");
 const Register = lazyNamed(() => import("./pages/PublicPages"), "Register");
 const AdminBootstrap = lazyNamed(() => import("./pages/PublicPages"), "AdminBootstrap");
@@ -23,6 +24,11 @@ const Progress = lazyNamed(() => import("./pages/ActivityPages"), "Progress");
 const History = lazyNamed(() => import("./pages/ActivityPages"), "History");
 const Profile = lazyNamed(() => import("./pages/ActivityPages"), "Profile");
 const GoalsPage = lazy(() => import("./pages/GoalsPage"));
+const ParentOverviewPage = lazyNamed(() => import("./pages/ParentPages"), "ParentOverviewPage");
+const ParentConnectionsPage = lazyNamed(() => import("./pages/ParentPages"), "ParentConnectionsPage");
+const ParentProgressPage = lazyNamed(() => import("./pages/ParentPages"), "ParentProgressPage");
+const ParentAssignmentsPage = lazyNamed(() => import("./pages/ParentPages"), "ParentAssignmentsPage");
+const ParentGoalsPage = lazyNamed(() => import("./pages/ParentPages"), "ParentGoalsPage");
 const ClassroomPage = lazy(() => import("./pages/ClassroomPage"));
 const AdminRegistrationCodes = lazy(() => import("./pages/AdminRegistrationCodes"));
 const AdminAccounts = lazyNamed(() => import("./pages/AdminManagement"), "AdminAccounts");
@@ -50,8 +56,13 @@ export default function App() {
       </Route>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route element={<AppLayout />}>
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/dashboard" element={<RoleDashboard />} />
+        <Route path="/parent/connections" element={<ParentConnectionsPage />} />
+        <Route path="/parent/progress" element={<ParentProgressPage />} />
+        <Route path="/parent/assignments" element={<ParentAssignmentsPage />} />
+        <Route path="/parent/goals" element={<ParentGoalsPage />} />
         <Route path="/teacher-analytics" element={<TeacherAnalytics />} />
         <Route path="/assignments" element={<RoleAssignments />} />
         <Route
@@ -96,6 +107,12 @@ export default function App() {
     </Routes>
     </Suspense>
   );
+}
+
+function RoleDashboard() {
+  const { state } = useDemo();
+  if (state.profile.role === "Parent") return <ParentOverviewPage />;
+  return <Dashboard />;
 }
 
 function RoleAssignments() {

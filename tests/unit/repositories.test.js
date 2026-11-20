@@ -64,17 +64,17 @@ describe("local repository adapters", () => {
       classrooms: [{ id: "class-1", teacherEmail: "teacher@example.test", status: "active" }],
       parentStudentConnections: [{ id: "parent-1:student-1", parentEmail: "parent@example.test", studentEmail: "student@example.test", status: "approved" }],
       feedback: [{ id: "feedback-1", submitter: { email: "student@example.test" }, status: "New" }],
-      progress: { algebra: ["lesson-1"] },
-      quizResults: { "algebra-quiz": { score: 2, total: 3, date: "2026-11-19T00:00:00.000Z", answers: { q1: 1 } } },
+      progress: { "html-css": ["html-foundations"] },
+      quizResults: { "html-css-quiz": { score: 2, total: 3, date: "2026-11-19T00:00:00.000Z", answers: { q1: 1 } } },
     };
     const migrated = await hydrateWorkspaceRepositories(legacy);
     expect(migrated.assignments[0].id).toBe("assignment-1");
-    expect(migrated.progress).toEqual({ algebra: ["lesson-1"] });
-    expect(migrated.quizResults["algebra-quiz"]).toMatchObject({ score: 2, total: 3, answers: { q1: 1 } });
+    expect(migrated.progress).toEqual({ "html-css": ["html-foundations"] });
+    expect(migrated.quizResults["html-css-quiz"]).toMatchObject({ score: 2, total: 3, answers: { q1: 1 } });
     await persistWorkspaceRepositories(migrated);
     const reloaded = await hydrateWorkspaceRepositories({ ...legacy, assignments: [], classrooms: [], parentStudentConnections: [], feedback: [], progress: {}, quizResults: {} });
     expect(reloaded.assignments[0].id).toBe("assignment-1");
-    expect(reloaded.progress).toEqual({ algebra: ["lesson-1"] });
-    expect(reloaded.quizResults["algebra-quiz"].score).toBe(2);
+    expect(reloaded.progress).toEqual({ "html-css": ["html-foundations"] });
+    expect(reloaded.quizResults["html-css-quiz"].score).toBe(2);
   });
 });

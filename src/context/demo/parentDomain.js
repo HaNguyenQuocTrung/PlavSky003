@@ -434,6 +434,8 @@ export function createParentActions({ state, setState, persistenceStatus }) {
         Number.isNaN(new Date(`${deadline}T00:00:00`).getTime()))
     )
       return { error: "Enter a valid goal deadline." };
+    if (deadline && deadline <= new Date().toISOString().slice(0, 10))
+      return { error: "Goal deadlines must be in the future." };
     const status =
       progress >= 100
         ? "completed"

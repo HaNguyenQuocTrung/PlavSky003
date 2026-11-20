@@ -14,6 +14,7 @@ import { GlobalFeedback } from "../components/GlobalFeedback";
 import { SettingsDrawer } from "../components/SettingsDrawer";
 import { useSettings } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
+import { WorkspaceErrorBoundary } from "../components/WorkspaceErrorBoundary";
 const navTranslationKeys = {
   Overview: "overview", Classrooms: "classrooms", Assignments: "assignments",
   "My Goals": "goals", "Learning paths": "learningPaths", "Mejin AI Tutor": "mejin",
@@ -23,6 +24,32 @@ const navTranslationKeys = {
   "Question Bank": "questionBank", Analytics: "analytics", "Student connections": "studentConnections",
   "Learning overview": "learningOverview", "Learning goals": "learningGoals",
 };
+const navIconPaths = {
+  Overview: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z",
+  Classrooms: "M3 21h18M5 21V5h14v16M9 9h2m2 0h2m-6 4h2m2 0h2m-6 4h2m2 0h2",
+  Assignments: "M8 4h8l4 4v13H4V4h4m0-1v6h8V3m-8 9h8m-8 4h8",
+  "My Goals": "M12 3v18m-9-9h18M5.6 5.6l12.8 12.8m0-12.8L5.6 18.4",
+  "Learning paths": "M4 19V5m0 14h16M8 15l4-5 3 3 5-7",
+  "Mejin AI Tutor": "M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1M9 9h6v6H9z",
+  Practice: "m4 17 5-5 3 3 7-8m-5 0h5v5",
+  Quizzes: "M9 11l2 2 4-4m5 3a8 8 0 1 1-16 0 8 8 0 0 1 16 0z",
+  Progress: "M3 12a9 9 0 1 0 9-9v9zM12 3v9h9",
+  History: "M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4-1v5l3 2",
+  Accounts: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m6-7a4 4 0 0 1 0 8m2 3h2a3 3 0 0 1 3 3v1",
+  "Parent–Student Connections": "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m9-5v6m-3-3h6",
+  Questions: "M8 5h12M8 12h12M8 19h12M3 5h.01M3 12h.01M3 19h.01",
+  Feedback: "M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z",
+  "Registration Codes": "M4 4h16v16H4zM8 8h2v2H8zm6 0h2v2h-2zm-6 6h2v2H8zm6 0h2v2h-2z",
+  "Activity History": "M4 19V5m0 14h16M8 15l3-4 3 2 5-7",
+  "Question Bank": "M4 4h16v16H4zM8 8h8m-8 4h8m-8 4h5",
+  Analytics: "M4 19V5m0 14h17M8 16v-4m4 4V7m4 9v-6m4 6V4",
+  "Student connections": "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m9-5v6m-3-3h6",
+  "Learning overview": "M3 3v18h18M7 14l4-4 3 3 6-7",
+  "Learning goals": "M12 3v18m-9-9h18m-3-6-6 6 6 6",
+};
+function NavIcon({ label }) {
+  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={navIconPaths[label] || "M4 4h16v16H4z"} /></svg>;
+}
 const studentNav = [
   ["/dashboard", "Overview", "⌂"],
   ["/classrooms", "Classrooms", "▦"],
@@ -47,10 +74,10 @@ const roleNav = {
   Parent: [
     ["/dashboard", "Overview", "⌂"],
     ["/mejin", "Mejin AI Tutor", "✦"],
-    ["/dashboard#children", "Student connections", "♙"],
-    ["/dashboard#learning-progress", "Learning overview", "◔"],
-    ["/dashboard#parent-assignments", "Assignments", "▣"],
-    ["/dashboard#parent-goals", "Learning goals", "◎"],
+    ["/parent/connections", "Student connections", "♙"],
+    ["/parent/progress", "Learning overview", "◔"],
+    ["/parent/assignments", "Assignments", "▣"],
+    ["/parent/goals", "Learning goals", "◎"],
   ],
   Admin: [
     ["/dashboard", "Overview", "⌂"],
@@ -76,6 +103,7 @@ const studentRoutes = [
 ];
 const classroomRouteRoles = ["Student", "Teacher"];
 const adminRoutes = ["/admin"];
+const parentRoutes = ["/parent/connections", "/parent/progress", "/parent/assignments", "/parent/goals"];
 
 export function PublicLayout() {
   return (
@@ -126,11 +154,6 @@ export function AppLayout() {
     setCollapsed(focusMode);
   }, [focusMode, location.pathname]);
   useEffect(() => {
-    if (role !== "Parent" || location.pathname !== "/dashboard" || !location.hash) return;
-    const target = document.getElementById(location.hash.slice(1));
-    target?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [role, location.pathname, location.hash]);
-  useEffect(() => {
     const closePopovers = (event) => {
       if (event.key === "Escape") {
         setMejinOpen(false);
@@ -175,6 +198,7 @@ export function AppLayout() {
     location.pathname.startsWith("/assignments/");
   const teacherSubmissionRoute =
     /^\/assignments\/[^/]+\/submissions$/.test(location.pathname);
+  const parentOnlyRoute = parentRoutes.includes(location.pathname);
   const adminOnlyRoute = adminRoutes.some(
     (route) =>
       location.pathname === route || location.pathname.startsWith(`${route}/`),
@@ -200,6 +224,7 @@ export function AppLayout() {
         : role !== "Student")
   )
     return <Navigate to="/dashboard" replace />;
+  if (parentOnlyRoute && role !== "Parent") return <Navigate to="/dashboard" replace />;
   if (adminOnlyRoute && role !== "Admin")
     return <Navigate to="/dashboard" replace />;
 
@@ -217,7 +242,7 @@ export function AppLayout() {
     <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
       <aside className="sidebar">
         <div className="sidebar-header">
-          <Logo tone="white" variant={collapsed ? "icon" : "full"} />
+          <Logo variant={collapsed ? "icon" : "full"} />
           <button
             className="sidebar-toggle"
             onClick={() => setCollapsed(!collapsed)}
@@ -231,30 +256,16 @@ export function AppLayout() {
           {t(`${role.toLowerCase()}Workspace`)}
         </p>
         <nav>
-          {appNav.map(([to, label, icon]) => (
+          {appNav.map(([to, label]) => (
             <NavLink
               key={to}
               to={to}
               end={to === "/dashboard"}
-              className={() => {
-                const [pathname, hash] = to.split("#");
-                return location.pathname === pathname &&
-                  (hash
-                    ? location.hash === `#${hash}`
-                    : !location.hash)
-                  ? "active"
-                  : "";
-              }}
+              className={({ isActive }) => isActive ? "active" : ""}
               aria-label={t(navTranslationKeys[label] || label)}
               data-label={label}
-              onClick={() => {
-                if (role === "Parent" && to.startsWith("/dashboard#")) {
-                  const targetId = to.split("#")[1];
-                  document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }
-              }}
             >
-              <i>{icon}</i>
+              <i><NavIcon label={label} /></i>
               <span>{t(navTranslationKeys[label] || label)}</span>
             </NavLink>
           ))}
@@ -299,12 +310,14 @@ export function AppLayout() {
           </div>
         </header>
         <main className="app-main">
-          <Outlet />
+          <WorkspaceErrorBoundary resetKey={location.pathname}>
+            <Outlet />
+          </WorkspaceErrorBoundary>
         </main>
         <nav className="mobile-nav">
-          {appNav.slice(0, 5).map(([to, label, icon]) => (
-            <NavLink key={to} to={to} end={to === "/dashboard"}>
-              <i>{icon}</i>
+          {appNav.slice(0, role === "Parent" ? 6 : 5).map(([to, label]) => (
+            <NavLink key={to} to={to} end={to === "/dashboard"} className={({ isActive }) => isActive ? "active" : ""}>
+              <i><NavIcon label={label} /></i>
               <span>{t(navTranslationKeys[label] || label)}</span>
             </NavLink>
           ))}

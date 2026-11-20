@@ -101,8 +101,8 @@ test("Teacher assignment checkboxes stay square and past due dates are rejected"
   const classroom = {
     id: "spec007-class",
     teacherEmail: teacher.email,
-    name: "Grade 6 Mathematics",
-    subject: "Mathematics",
+    name: "Web Development Foundations",
+    subject: "Programming",
     gradeLevel: "6",
     description: "Spec 007 test class",
     status: "active",
@@ -115,10 +115,10 @@ test("Teacher assignment checkboxes stay square and past due dates are rejected"
     id: "spec007-question",
     type: "Multiple Choice",
     question: "What is 2 + 2?",
-    choices: ["3", "4"],
+    choices: ["3", "4", "5", "6"],
     correctAnswer: "4",
     explanation: "Two plus two equals four.",
-    subject: "Mathematics", level: "Grade 6", topic: "Addition", difficulty: "Easy",
+    subject: "Programming", level: "Beginner", topic: "HTML", difficulty: "Easy",
     tags: ["addition"], creator: { email: teacher.email, name: teacher.name },
     createdAt: "2026-11-01T00:00:00.000Z", updatedAt: "2026-11-01T00:00:00.000Z",
     archived: false, archivedAt: null,
@@ -166,54 +166,34 @@ test("Parent learning goals reject past deadlines", async ({ page }) => {
       statusHistory: [],
     }],
   });
-  await page.goto("/dashboard");
-  await page.getByRole("button", { name: "Add goal" }).click();
-  await page.getByLabel("Title").fill("Practice fractions");
+  await page.goto("/parent/goals");
+  await page.getByRole("button", { name: /Create learning goal/ }).click();
+  await page.getByLabel("Title").fill("Practice JavaScript");
   await page.getByLabel("Target").fill("Complete three lessons");
-  const deadline = page.getByLabel("Deadline");
-  await expect(deadline).toHaveAttribute("min", localDate(new Date()));
+  const deadline = page.getByLabel(/Deadline/);
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  await expect(deadline).toHaveAttribute("min", localDate(tomorrow));
   await deadline.fill(localDate(new Date(Date.now() - 24 * 60 * 60 * 1000)));
   await page.getByRole("button", { name: "Save goal" }).click();
-  await expect(page.getByRole("alert")).toContainText("deadline cannot be in the past");
-  await expect(page.getByLabel("Title")).toHaveValue("Practice fractions");
+  expect(await deadline.evaluate((element) => element.validity.valid)).toBe(false);
+  await expect(page.getByLabel("Title")).toHaveValue("Practice JavaScript");
 });
 
-test("Parent sidebar hash links smoothly scroll and remain active on repeat clicks", async ({ page }) => {
-  await seedWorkspace(page, parent, {
-    accounts: [account(student)],
-    parentStudentConnections: [{
-      id: `${parent.email}:${student.email}`,
-      parentEmail: parent.email,
-      studentEmail: student.email,
-      studentId: student.studentId,
-      studentFirstName: "Sam",
-      status: "approved",
-      requestedAt: "2026-11-01T00:00:00.000Z",
-      statusHistory: [],
-    }],
-  });
-  await page.addInitScript(() => {
-    window.__smoothScrollCalls = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (options) {
-      window.__smoothScrollCalls.push({ id: this.id, options });
-      return original.call(this, options);
-    };
-  });
+test("Parent sidebar navigation opens dedicated pages", async ({ page }) => {
+  await seedWorkspace(page, parent, { accounts: [account(student)], parentStudentConnections: [{
+    id: `${parent.email}:${student.email}`, parentEmail: parent.email, studentEmail: student.email,
+    studentId: student.studentId, studentFirstName: "Sam", status: "approved", requestedAt: "2026-11-01T00:00:00.000Z", statusHistory: [],
+  }] });
   await page.goto("/dashboard");
-  const link = page.getByRole("link", { name: "Learning overview" });
-  await link.click();
-  await expect(page).toHaveURL(/\/dashboard#learning-progress$/);
-  await expect(link).toHaveClass(/active/);
-  await expect.poll(() => page.evaluate(() => window.__smoothScrollCalls.length)).toBeGreaterThan(0);
-  const firstCall = await page.evaluate(() => window.__smoothScrollCalls.at(-1));
-  expect(firstCall).toMatchObject({
-    id: "learning-progress",
-    options: { behavior: "smooth", block: "start" },
-  });
-
-  const callCount = await page.evaluate(() => window.__smoothScrollCalls.length);
-  await link.click();
-  await expect.poll(() => page.evaluate(() => window.__smoothScrollCalls.length)).toBeGreaterThan(callCount);
-  await expect(link).toHaveClass(/active/);
+  const destinations = [
+    ["Student connections", "/parent/connections"],
+    ["Learning overview", "/parent/progress"],
+    ["Assignments", "/parent/assignments"],
+    ["Learning goals", "/parent/goals"],
+  ];
+  for (const [label, route] of destinations) {
+    await page.getByRole("link", { name: label, exact: true }).first().click();
+    await expect(page).toHaveURL(new RegExp(`${route.replaceAll("/", "\\/")}$`));
+    await expect(page.locator("main h1")).toBeVisible();
+  }
 });

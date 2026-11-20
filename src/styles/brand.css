@@ -10,6 +10,9 @@
   color: #0e2a6e;
   line-height: 1;
 }
+html[data-theme="dark"] { --plavsky-mark-foreground: #FFFFFF; --plavsky-word-foreground: #FFFFFF; }
+html[data-theme="light"] { --plavsky-mark-foreground: #0F172A; --plavsky-word-foreground: #0E2A6E; }
+.plavsky-logo.auto { color: var(--plavsky-word-foreground, #0E2A6E); }
 .plavsky-emblem {
   display: block;
   width: 31px;

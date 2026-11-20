@@ -123,51 +123,19 @@ test("chat composer supports Shift+Enter for newlines and Enter to send", async 
   expect(requestBody.message).toBe("First line\nSecond line");
 });
 
-test("Student lesson chat sends only allowlisted lesson context", async ({ page }) => {
-  let requestBody;
-  await page.route("**/api/mejin/chat", async (route) => {
-    requestBody = route.request().postDataJSON();
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ message: "A function groups reusable instructions.", conversationId: "lesson-conversation-1" }),
-    });
-  });
-  await page.goto("/learning-paths/javascript/lessons/js-values");
-  const lessonChat = page.getByRole("region", { name: "Mejin AI tutor chat" }).last();
-  await lessonChat.getByRole("textbox", { name: "Message Mejin" }).fill("Explain this lesson");
-  await lessonChat.getByRole("button", { name: "Send" }).click();
-  await expect(lessonChat.getByText("A function groups reusable instructions.")).toBeVisible();
-  expect(requestBody.mode).toBe("plavsky_tutor");
-  expect(requestBody.lessonContext).toMatchObject({ pathId: "javascript", lessonId: "js-values" });
-  expect(requestBody.lessonContext).not.toHaveProperty("answer");
-  expect(requestBody.lessonContext).not.toHaveProperty("choices");
-  await page.screenshot({ path: "test-results/mejin-lesson-desktop.png", fullPage: true });
-  await page.reload();
-  const resumedChat = page.getByRole("region", { name: "Mejin AI tutor chat" }).last();
-  await resumedChat.getByRole("textbox", { name: "Message Mejin" }).fill("Follow-up in this lesson");
-  await resumedChat.getByRole("button", { name: "Send" }).click();
-  await expect(resumedChat.getByText("A function groups reusable instructions.")).toBeVisible();
-  expect(requestBody.conversationId).toBe("lesson-conversation-1");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await resumedChat.scrollIntoViewIfNeeded();
-  const lessonComposer = resumedChat.getByRole("textbox", { name: "Message Mejin" });
-  await expect(lessonComposer).toBeVisible();
-  const lessonComposerBounds = await lessonComposer.boundingBox();
-  expect(lessonComposerBounds.x).toBeGreaterThanOrEqual(0);
-  expect(lessonComposerBounds.x + lessonComposerBounds.width).toBeLessThanOrEqual(390);
-  await page.screenshot({ path: "test-results/mejin-lesson-mobile.png", fullPage: true });
+test("lesson pages keep the two-panel learning layout without embedded Mejin chat", async ({ page }) => {
+  await page.goto("/learning-paths/html-css/lessons/html-foundations");
+  await expect(page.locator(".lesson-workspace__theory")).toBeVisible();
+  await expect(page.locator(".lesson-workspace__practice")).toBeVisible();
+  await expect(page.locator(".lesson-mejin")).toHaveCount(0);
+  await expect(page.getByText("03 / MEJIN TUTOR")).toHaveCount(0);
 });
 
 test("lesson content and assessment remain usable when Mejin is offline", async ({ page }) => {
-  await page.route("**/api/mejin/chat", (route) => route.abort());
-  await page.goto("/learning-paths/javascript/lessons/js-values");
-  const lessonChat = page.getByRole("region", { name: "Mejin AI tutor chat" }).last();
-  await lessonChat.getByRole("textbox", { name: "Message Mejin" }).fill("Explain this concept");
-  await lessonChat.getByRole("button", { name: "Send" }).click();
-  await expect(lessonChat.getByText("Local fallback guidance")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Which keyword prevents reassignment?" })).toBeVisible();
-  await page.locator(".lesson-workspace__option").nth(2).click();
+  await page.goto("/learning-paths/html-css/lessons/html-foundations");
+  await expect(page.locator(".lesson-mejin")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Which element represents the main content of a page?" })).toBeVisible();
+  await page.locator(".lesson-workspace__option").nth(0).click();
   await page.getByRole("button", { name: /SUBMIT/ }).click();
   await expect(page.getByRole("status").filter({ hasText: /Correct answer|Review this step/ })).toBeVisible();
 });
@@ -188,14 +156,11 @@ test("standalone and lesson conversations stay isolated", async ({ page }) => {
   await expect(page.getByText("Reply for standalone-only phrase")).toBeVisible();
 
   await page.getByRole("link", { name: "Learning paths" }).click();
-  const javascriptPath = page.locator(".curriculum-accordion").filter({ hasText: "JavaScript Fundamentals" });
-  await javascriptPath.locator("summary").click();
-  await javascriptPath.getByRole("link", { name: /Values and variables/ }).click();
-  const lessonChat = page.getByRole("region", { name: "Mejin AI tutor chat" }).last();
-  await expect(lessonChat.getByText("standalone-only phrase")).toHaveCount(0);
-  await lessonChat.getByRole("textbox", { name: "Message Mejin" }).fill("lesson-only phrase");
-  await lessonChat.getByRole("button", { name: "Send" }).click();
-  await expect(lessonChat.getByText("Reply for lesson-only phrase")).toBeVisible();
+  const codingPath = page.locator(".curriculum-accordion").filter({ hasText: "HTML & CSS Fundamentals" });
+  await codingPath.locator("summary").click();
+  await codingPath.getByRole("link", { name: /structure of a webpage/i }).click();
+  await expect(page.locator(".lesson-mejin")).toHaveCount(0);
+  await expect(page.getByText("standalone-only phrase")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Mejin AI Tutor" }).click();
   await expect(page.getByText("standalone-only phrase", { exact: true })).toBeVisible();
@@ -271,7 +236,7 @@ test("Teacher and Parent can open personal Mejin; Admin is denied", async ({ pag
 });
 
 test("lesson knowledge check remains keyboard operable", async ({ page }) => {
-  await page.goto("/learning-paths/javascript/lessons/js-values");
+  await page.goto("/learning-paths/html-css/lessons/html-foundations");
   await page.locator("body").click({ position: { x: 8, y: 8 } });
   await page.keyboard.press("1");
   await expect(page.locator(".lesson-workspace__option").first()).toHaveAttribute("aria-pressed", "true");
@@ -280,14 +245,14 @@ test("lesson knowledge check remains keyboard operable", async ({ page }) => {
 });
 
 test("quiz remains keyboard-first from answer selection through submission", async ({ page }) => {
-  await page.goto("/quizzes/javascript-quiz");
+  await page.goto("/quizzes/html-css-quiz");
   for (let question = 0; question < 3; question += 1) {
     await page.locator("body").click({ position: { x: 8, y: 8 } });
     await page.keyboard.press("1");
     await expect(page.locator(".lesson-workspace__option").first()).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Enter");
   }
-  await expect(page).toHaveURL(/\/quizzes\/javascript-quiz\/result$/);
+  await expect(page).toHaveURL(/\/quizzes\/html-css-quiz\/result$/);
 });
 
 test("Mejin and feedback popovers stay mutually exclusive and close with Escape", async ({ page }) => {

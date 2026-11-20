@@ -91,30 +91,30 @@ test("Mejin clears submitted text immediately on Send and Enter, including HTTP 
   await expect(composer).toHaveValue("");
   await expect(page.getByText("Local fallback guidance").first()).toBeVisible();
 
-  await composer.fill("Please explain fractions");
+  await composer.fill("Please explain JavaScript arrays");
   await composer.press("Enter");
   await expect(composer).toHaveValue("");
-  await expect(page.getByText("Please explain fractions", { exact: true })).toBeVisible();
+  await expect(page.getByText("Please explain JavaScript arrays", { exact: true })).toBeVisible();
 
   await composer.fill("Vietnamese composing text");
   await composer.dispatchEvent("keydown", { key: "Enter", bubbles: true, isComposing: true, keyCode: 229 });
   await expect(composer).toHaveValue("Vietnamese composing text");
 });
 
-test("Practice Studio shortcut range follows the active math question option count", async ({ page }) => {
+test("Practice Studio shortcut range follows the active coding question option count", async ({ page }) => {
   await seedRole(page);
   await page.goto("/practice");
 
   const hint = page.getByTestId("practice-shortcut-hint");
-  await expect(page.getByRole("heading", { name: "What is 1/2 + 1/4?" })).toBeVisible();
-  await expect(hint).toContainText("Press 1–3 to choose");
-  await expect(page.locator(".lesson-workspace__option")).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "Which tag creates a hyperlink?" })).toBeVisible();
+  await expect(hint).toContainText("Press 1–4 to choose");
+  await expect(page.locator(".lesson-workspace__option")).toHaveCount(4);
 
   await page.locator(".lesson-workspace__option").first().click();
   await page.getByRole("button", { name: "SUBMIT [Enter]" }).click();
   await page.getByRole("button", { name: /NEXT QUESTION/ }).click();
-  await expect(page.getByRole("heading", { name: "Solve for x: 3x + 2 = 11." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Which CSS property changes text color?" })).toBeVisible();
   await expect(page.locator(".lesson-workspace__option")).toHaveCount(4);
   await expect(hint).toContainText("Press 1–4 to choose");
-  await expect(page.getByText(/Algebra/).first()).toBeVisible();
+  await expect(page.getByText(/CSS/).first()).toBeVisible();
 });

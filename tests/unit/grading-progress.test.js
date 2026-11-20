@@ -22,7 +22,7 @@ describe("learning calculations", () => {
 
   it("calculates a consistent learner progress summary", () => {
     expect(calculateProgressSummary({
-      progress: { algebra: ["one", "two"], geometry: ["three"] },
+      progress: { "html-css": ["one", "two"], javascript: ["three"] },
       quizResults: { q1: { score: 3, total: 4 }, q2: { score: 1, total: 2 }, invalid: { score: 0, total: 0 } },
       history: [{ id: "a" }],
     })).toEqual({ completedLessons: 3, completedQuizzes: 2, quizScore: 4, quizTotal: 6, quizAccuracy: 67, activityCount: 1 });

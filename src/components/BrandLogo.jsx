@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 const tones = {
+  auto: { body: "var(--plavsky-mark-foreground, #0F172A)", energy: "#9AA3B2", word: "var(--plavsky-word-foreground, #0E2A6E)" },
   navy: { body: "#0E2A6E", energy: "#9AA3B2", word: "#0E2A6E" },
   white: { body: "#FFFFFF", energy: "#9AA3B2", word: "#FFFFFF" },
   mono: { body: "#0E2A6E", energy: "#0E2A6E", word: "#0E2A6E" },
@@ -38,7 +39,7 @@ export function PlavskyEmblem({ tone = "navy", className = "" }) {
 }
 export function Logo({
   variant = "full",
-  tone = "navy",
+  tone = "auto",
   className = "",
   link = true,
 }) {
