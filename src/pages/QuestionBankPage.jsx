@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import { useDemo } from "../context/DemoContext";
@@ -37,6 +37,11 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
   );
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useEffect(() => {
+    const handleKeyDown = (event) => { if (event.key === "Escape") onCancel?.(); };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onCancel]);
   const change = (key, value) =>
     setForm((current) => ({ ...current, [key]: value }));
   const submit = (event) => {
@@ -62,8 +67,12 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
   const correctAnswerLabel =
     form.type === "Short Answer" ? t("Accepted answer", "Đáp án được chấp nhận") : t("Correct answer", "Đáp án đúng");
   return (
-    <Card className="question-editor">
-      <h2>{initialQuestion ? t("Edit question", "Chỉnh sửa câu hỏi") : t("Create a question", "Tạo câu hỏi")}</h2>
+    <div className="editor-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="question-editor-title" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel?.(); }}>
+    <Card className="question-editor editor-modal-window">
+      <div className="editor-modal-header">
+        <h2 id="question-editor-title">{initialQuestion ? t("Edit question", "Chỉnh sửa câu hỏi") : t("Create a question", "Tạo câu hỏi")}</h2>
+        <button className="editor-modal-close" type="button" aria-label={t("Close", "Đóng")} onClick={onCancel}>×</button>
+      </div>
       <form onSubmit={submit} noValidate>
         <div className="question-editor-grid">
           <label>
@@ -287,6 +296,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
         </div>
       </form>
     </Card>
+    </div>
   );
 }
 

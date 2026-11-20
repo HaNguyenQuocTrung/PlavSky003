@@ -49,6 +49,8 @@ test("Light theme date and datetime inputs use native light controls without ico
   await seed(page, parent);
   await page.goto("/parent/goals");
   await page.getByRole("button", { name: /Tạo mục tiêu học tập|Create learning goal/ }).click();
+  await expect(page.getByRole("dialog", { name: "Create learning goal" })).toBeVisible();
+  await expect(page.locator(".editor-modal-backdrop")).toHaveCSS("position", "fixed");
   const date = page.locator('input[type="date"]').first();
   await expect(date).toBeVisible();
   const styles = await date.evaluate((element) => ({
@@ -58,6 +60,42 @@ test("Light theme date and datetime inputs use native light controls without ico
   expect(styles.scheme).toBe("light");
   expect(styles.indicatorFilter).toBe("none");
   expect(await page.locator("html").getAttribute("data-theme")).toBe("light");
+});
+
+test("Dark theme date controls use a bright inverted calendar icon", async ({ page }) => {
+  await seed(page, parent, { language: "EN", theme: "dark" });
+  await page.goto("/parent/goals");
+  await page.getByRole("button", { name: /Create learning goal|Tạo mục tiêu học tập/ }).click();
+  await expect(page.getByRole("dialog", { name: "Create learning goal" })).toBeVisible();
+  await expect(page.locator(".editor-modal-backdrop")).toHaveCSS("position", "fixed");
+  const date = page.locator('input[type="date"]').first();
+  await expect(date).toBeVisible();
+  const styles = await date.evaluate((element) => ({
+    scheme: getComputedStyle(element).colorScheme,
+    indicator: [...document.styleSheets].flatMap((sheet) => {
+      try {
+        return [...sheet.cssRules].filter((rule) =>
+          rule.selectorText?.includes("calendar-picker-indicator") &&
+          rule.selectorText.includes('html[data-theme="dark"]') &&
+          element.matches(rule.selectorText.split("::")[0]),
+        ).map((rule) => ({ filter: rule.style.filter, opacity: rule.style.opacity }));
+      } catch { return []; }
+    }).find((rule) => rule.filter.includes("invert(0.9)")),
+  }));
+  expect(styles.scheme).toBe("dark");
+  expect(styles.indicator?.filter).toContain("invert(0.9)");
+  expect(styles.indicator?.filter).toContain("brightness(1.15)");
+  expect(Number(styles.indicator?.opacity)).toBeGreaterThanOrEqual(0.9);
+});
+
+test("Student dashboard separates its recent activity and Parent connections sections", async ({ page }) => {
+  await seed(page, student);
+  await page.goto("/dashboard");
+  const sections = page.locator(".student-dashboard-sections");
+  await expect(sections.locator(".recent-ledger")).toBeVisible();
+  await expect(sections.locator(".connection-list")).toBeVisible();
+  const gap = await sections.evaluate((element) => Number.parseFloat(getComputedStyle(element).rowGap));
+  expect(gap).toBeGreaterThanOrEqual(16);
 });
 
 test("Light theme Mejin user bubble meets WCAG AA contrast", async ({ page }) => {

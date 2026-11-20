@@ -222,3 +222,17 @@ html[data-theme="light"] .google-picker { background: var(--studio-panel); }
 @media (prefers-reduced-motion: reduce) {
   .settings-dialog, .settings-choice-row button { transition: none; }
 }
+/* Keep native calendar affordances visible in the dark workspace. */
+html[data-theme="dark"] .app-shell input[type="date"],
+html[data-theme="dark"] .app-shell input[type="datetime-local"],
+html[data-theme="dark"] .studio-dark input[type="date"],
+html[data-theme="dark"] .studio-dark input[type="datetime-local"] {
+  color-scheme: dark !important;
+}
+html[data-theme="dark"] .app-shell input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] .app-shell input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] .studio-dark input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] .studio-dark input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.9) brightness(1.15) !important;
+  opacity: 0.9 !important;
+}

@@ -1894,6 +1894,65 @@
   margin-bottom: 22px;
   box-shadow: none;
 }
+.editor-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.65);
+}
+.editor-modal-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(900px, 100%);
+  max-height: calc(100vh - 64px);
+  min-height: 0;
+  margin: auto;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+.editor-modal-header {
+  position: sticky;
+  top: -1px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0 12px;
+  background: var(--studio-panel, var(--surface));
+}
+.editor-modal-header h2 { margin: 0; }
+.editor-modal-close {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+}
+.editor-modal-window .question-editor-actions,
+.editor-modal-window .assignment-form-actions {
+  position: sticky;
+  bottom: -1px;
+  z-index: 2;
+  padding: 12px 0 2px;
+  border-top: 1px solid var(--line);
+  background: var(--studio-panel, var(--surface));
+}
+.assignment-lock-note { margin: 0; color: var(--muted); font-size: 12px; }
 .question-editor > h2 {
   font-size: 19px;
   margin: 0 0 16px;
@@ -3051,6 +3110,13 @@ html[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator,
 html[data-theme="light"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   filter: none;
   opacity: 1;
+}
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="datetime-local"] { color-scheme: dark !important; }
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.9) brightness(1.15) !important;
+  opacity: 0.9 !important;
 }
 html[data-theme="light"] input[type="checkbox"]:checked,
 html[data-theme="light"] .app-shell input[type="checkbox"]:checked,

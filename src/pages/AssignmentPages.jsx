@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import { useDemo } from "../context/DemoContext";
 import { getAssignableQuestions } from "../data/adminData";
@@ -47,6 +47,7 @@ function AssignmentForm({
   classes,
   activeQuestions,
   initialValue,
+  hasSubmissions = false,
   onSave,
   onCancel,
 }) {
@@ -120,7 +121,7 @@ function AssignmentForm({
   const save = (event) => {
     event.preventDefault();
     setError("");
-    if (form.dueDate && form.dueDate < currentLocalDateTime()) {
+    if (!initialValue && form.dueDate && form.dueDate < currentLocalDateTime()) {
       setError(t("The due date and time cannot be in the past.", "Ngày và giờ đến hạn không được ở trong quá khứ."));
       return;
     }
@@ -145,8 +146,12 @@ function AssignmentForm({
     .filter(Boolean);
 
   return (
-    <Card className="assignment-editor">
-      <h2>{initialValue ? t("Edit assignment", "Chỉnh sửa bài tập") : t("Create assignment draft", "Tạo bản nháp bài tập")}</h2>
+    <div className="editor-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="assignment-editor-title" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel?.(); }}>
+    <Card className="assignment-editor editor-modal-window">
+      <div className="editor-modal-header">
+        <h2 id="assignment-editor-title">{initialValue ? t("Edit assignment", "Chỉnh sửa bài tập") : t("Create assignment draft", "Tạo bản nháp bài tập")}</h2>
+        <button className="editor-modal-close" type="button" aria-label={t("Close", "Đóng")} onClick={onCancel}>×</button>
+      </div>
       <form onSubmit={save} noValidate>
         <div className="assignment-form-grid">
           <label>
@@ -247,7 +252,8 @@ function AssignmentForm({
           />
           {t("Allow submissions after the due date", "Cho phép nộp bài sau hạn")}
         </label>
-        <fieldset className="assignment-question-picker">
+        {hasSubmissions && <p className="assignment-lock-note">{t("Students have submitted this assignment. Question selection and point values are locked; assignment details can still be updated.", "Học sinh đã nộp bài. Danh sách câu hỏi và điểm số đã khóa; bạn vẫn có thể cập nhật thông tin bài tập.")}</p>}
+        <fieldset className="assignment-question-picker" disabled={hasSubmissions}>
           <legend>{t("Select active Question Bank questions", "Chọn câu hỏi đang hoạt động trong ngân hàng câu hỏi")}</legend>
           {questions.length === 0 ? (
             <p className="muted">
@@ -344,6 +350,7 @@ function AssignmentForm({
         </div>
       </form>
     </Card>
+    </div>
   );
 }
 
@@ -438,6 +445,8 @@ function AssignmentCard({
 
 export function TeacherAssignments() {
   const t = useUiText();
+  const location = useLocation();
+  const navigate = useNavigate();
   const {
     state,
     persistenceStatus,
@@ -451,6 +460,12 @@ export function TeacherAssignments() {
   const [editing, setEditing] = useState(undefined);
   const [message, setMessage] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  useEffect(() => {
+    if (location.state?.gradingSaved) {
+      setMessage(t("Grading saved.", "Đã lưu chấm điểm."));
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.pathname, location.state, navigate, t]);
   if (!state.authenticated || state.profile.role !== "Teacher")
     return <Navigate to="/dashboard" replace />;
   const email = state.profile.email.trim().toLowerCase();
@@ -467,7 +482,7 @@ export function TeacherAssignments() {
       ? updateAssignment(editing.id, details)
       : createAssignment(details);
     if (result.success) {
-      setEditing(result.assignment || editing);
+      if (editing?.id) setEditing(undefined);
       setMessage(
         editing?.id ? t("Assignment changes saved.", "Đã lưu thay đổi bài tập.") : t("Draft saved. Review the preview before publishing.", "Đã lưu bản nháp. Hãy xem trước nội dung trước khi đăng."),
       );
@@ -518,6 +533,7 @@ export function TeacherAssignments() {
           classes={classes}
           activeQuestions={activeQuestions}
           initialValue={editing}
+          hasSubmissions={Boolean(editing?.id && getTeacherAssignmentSubmissions(editing.id).length)}
           onSave={save}
           onCancel={() => setEditing(undefined)}
         />
@@ -865,6 +881,7 @@ export function StudentAssignmentAttempt() {
 
 export function TeacherAssignmentReview() {
   const t = useUiText();
+  const navigate = useNavigate();
   const { assignmentId } = useParams();
   const {
     state,
@@ -897,10 +914,11 @@ export function TeacherAssignmentReview() {
       grades,
       feedbackBySubmission[submission.id] ?? submission.feedback,
     );
-    setMessages((current) => ({
-      ...current,
-      [submission.id]: result.error || t("Grading saved.", "Đã lưu kết quả chấm."),
-    }));
+    if (result?.error) {
+      setMessages((current) => ({ ...current, [submission.id]: result.error }));
+      return;
+    }
+    navigate("/assignments", { replace: true, state: { gradingSaved: true } });
   };
   return (
     <>

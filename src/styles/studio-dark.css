@@ -70,7 +70,17 @@ html[data-theme="dark"] input[type="datetime-local"] {
 }
 html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
 html[data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-  filter: invert(1);
+  filter: invert(0.9) brightness(1.15);
+  opacity: 0.9;
+}
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="datetime-local"],
+.studio-dark input[type="date"],
+.studio-dark input[type="datetime-local"] { color-scheme: dark; }
+.studio-dark input[type="date"]::-webkit-calendar-picker-indicator,
+.studio-dark input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.9) brightness(1.15);
+  opacity: 0.9;
 }
 html, body, #root { min-height: 100%; background: var(--studio-canvas); color: var(--studio-text); }
 body, button, input, select, textarea { font-family: var(--font-ui); }
@@ -104,6 +114,7 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .identity-action:hover { border-color: var(--studio-border); background: var(--studio-hover); color: var(--studio-text); }
 .app-shell .identity-action--logout:hover { border-color: var(--studio-coral); color: var(--studio-coral); }
 .app-shell .app-content { min-height: 100vh; margin-left: 220px; margin-right: 0; background: var(--studio-canvas); }
+.app-shell .student-dashboard-sections { display: flex; flex-direction: column; gap: 24px; }
 .app-shell--student .app-content { margin-right: 280px; }
 .app-shell .topbar { min-height: 64px; padding: 8px 24px; border-bottom: 1px solid var(--studio-border); background: rgb(32 35 39 / 96%); backdrop-filter: blur(12px); }
 .workspace-kicker { color: var(--studio-text-muted); }
@@ -255,8 +266,8 @@ html[data-theme="dark"] input[type="checkbox"]:checked { border-color: #38bdf8; 
 .app-shell .assignment-question-picker, .app-shell .assignment-manual-grade {
   border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-panel); color: var(--studio-text); box-shadow: none;
 }
-.app-shell .goal-modal-backdrop { background: rgb(0 0 0 / 72%); }
-.app-shell .goal-modal { max-height: min(90vh, 900px); }
+.app-shell .goal-modal-backdrop { background: rgb(0 0 0 / 65%); }
+.app-shell .goal-modal { max-height: calc(100vh - 64px); }
 .app-shell .goal-modal-actions .button.secondary { background: #272b30 !important; color: #f3f4f6 !important; border: 1px solid #3e444d !important; }
 .app-shell .goal-modal-actions .button.secondary:hover { background: #32373e !important; border-color: #4b5563 !important; }
 .app-shell .goal-modal label, .app-shell .assignment-editor label, .app-shell .assignment-review-card label,
