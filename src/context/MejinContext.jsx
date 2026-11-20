@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useDemo } from "./DemoContext";
 import { createMejinResponse } from "../data/mejinResponses";
+import { useSettings } from "./SettingsContext";
 
 const MejinContext = createContext(null);
 const REQUEST_TIMEOUT_MS = 20000;
@@ -56,6 +57,7 @@ function responseText(payload) {
 
 export function MejinProvider({ children }) {
   const { state } = useDemo();
+  const { preferences } = useSettings();
   const userId = state.authenticated === true ? state.profile?.id : null;
   const [messages, setMessages] = useState([]);
   const [typing, setTyping] = useState(false);
@@ -119,17 +121,26 @@ export function MejinProvider({ children }) {
     setErrorScope(scopeKey);
 
     const fallback = (reason) => {
+      const localizedReason = preferences.language === "VI"
+        ? (reason.includes("no active identity")
+          ? "Tài khoản demo chưa có danh tính đang hoạt động. Gợi ý học tập ngoại tuyến được hiển thị bên dưới."
+          : reason.includes("too long to respond")
+            ? "Mejin phản hồi quá lâu. Tin nhắn của bạn vẫn được giữ lại; hãy thử lại khi dịch vụ khả dụng."
+            : reason.includes("incomplete response")
+              ? "Mejin đã trả về phản hồi chưa đầy đủ. Vui lòng thử lại."
+              : "Mejin hiện không khả dụng. Gợi ý học tập ngoại tuyến được hiển thị bên dưới.")
+        : reason;
       setFailedMessage({ content, context, scope: scopeKey });
       setMessages((current) => [...current, {
         id: `m-${Date.now()}`,
         role: "mejin",
-        content: createMejinResponse(content, context),
+        content: createMejinResponse(content, context, preferences.language),
         date: new Date().toISOString(),
         source: "offline",
         scope: scopeKey,
       }]);
       setStatus("offline");
-      setError(reason);
+      setError(localizedReason);
       setErrorScope(scopeKey);
       setTyping(false);
     };
@@ -191,7 +202,7 @@ export function MejinProvider({ children }) {
         if (currentUserIdRef.current === currentUserId) setTyping(false);
       });
     return true;
-  }, [typing, userId]);
+  }, [typing, userId, preferences.language]);
 
   const retryLastMessage = useCallback(() => {
     if (!failedMessage || typing) return false;

@@ -1,14 +1,13 @@
 /* Graphite Studio Dark: application-wide tokens and authenticated workspace. */
-html,
-body,
-#root {
+html[data-theme="dark"],
+html[data-theme="dark"] body,
+html[data-theme="dark"] #root {
   background-color: #181a1d;
   color-scheme: dark;
   overscroll-behavior-y: none;
 }
 
 :root {
-  color-scheme: dark;
   --studio-canvas: #181a1d;
   --studio-panel: #202327;
   --studio-raised: #272b30;
@@ -63,6 +62,15 @@ body,
   --shadow-tactile: none;
   --shadow-tactile-subtle: none;
   --shadow-sheet: none;
+}
+
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="datetime-local"] {
+  color-scheme: dark;
+}
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
 }
 html, body, #root { min-height: 100%; background: var(--studio-canvas); color: var(--studio-text); }
 body, button, input, select, textarea { font-family: var(--font-ui); }
@@ -306,8 +314,8 @@ html[data-theme="dark"] input[type="checkbox"]:checked { border-color: #38bdf8; 
 .app-shell .mejin-page .mejin-chat .message { max-width: min(72ch, 88%); }
 .app-shell .mejin-page .mejin-chat .message > span { border: 1px solid var(--studio-border); background: var(--studio-raised); color: var(--studio-cyan); }
 .app-shell .mejin-page .mejin-chat .message p { border: 1px solid var(--studio-border); border-radius: 4px 9px 9px 9px; background: var(--studio-raised); color: var(--studio-text); font-size: 13px; line-height: 1.7; }
-.app-shell .mejin-page .mejin-chat .message.user p { border-color: rgb(20 184 166 / 35%); border-radius: 9px 4px 9px 9px; background: #20343a; color: var(--studio-text); }
-.app-shell .mejin-page .mejin-chat .message.user > span { background: #153b39; color: #99f6e4; }
+html[data-theme="dark"] .app-shell .mejin-chat .message.user p { border-color: rgb(20 184 166 / 35%); border-radius: 9px 4px 9px 9px; background: #13262e; color: #f8fafc; }
+html[data-theme="dark"] .app-shell .mejin-page .mejin-chat .message.user > span { background: #153b39; color: #99f6e4; }
 .app-shell .mejin-page .mejin-chat .message.typing p { min-height: 34px; }
 .app-shell .mejin-page .mejin-chat .message.typing i { background: var(--studio-cyan); }
 .app-shell .mejin-page .mejin-composer { flex-shrink: 0; }
@@ -671,7 +679,7 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .lesson-mejin .mejin-messages { min-height: 220px; max-height: 360px; }
 .lesson-mejin .message p, .lesson-mejin .mejin-compose textarea { border: 1px solid var(--studio-border); background: var(--studio-raised); color: var(--studio-text); }
 .lesson-mejin .mejin-chat .message > span { background: var(--studio-highlight); color: var(--studio-cyan); }
-.lesson-mejin .mejin-chat .message.user p { background: var(--studio-raised); color: var(--studio-text); }
+html[data-theme="dark"] .lesson-mejin .mejin-chat .message.user p { background: var(--studio-raised); color: var(--studio-text); }
 .lesson-mejin .mejin-chat .prompt-chips button { border: 1px solid var(--studio-border); background: var(--studio-raised); color: var(--studio-text-secondary); }
 .lesson-mejin .mejin-chat .prompt-chips button:hover { border-color: var(--studio-teal); color: var(--studio-text); }
 .lesson-mejin .mejin-chat .message.typing i { background: var(--studio-cyan); }

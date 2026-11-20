@@ -120,14 +120,14 @@ test.describe("Spec 010 theme-adaptive Copy ID controls", () => {
       expect(light.color).not.toBe(dark.color);
       expect(light.border).not.toBe(dark.border);
       expect(light.width).toBeLessThan(120);
-      expect((await contrastRatio(copyButton)).ratio).toBeGreaterThanOrEqual(4.5);
+      await expect.poll(() => contrastRatio(copyButton).then(({ ratio }) => ratio)).toBeGreaterThanOrEqual(4.5);
       await copyButton.hover();
       await expect.poll(() => buttonStyles(copyButton).then((styles) => styles.background)).not.toBe(light.background);
       await copyButton.click();
       const lightCopied = await buttonStyles(copyButton);
       expect(lightCopied.background).not.toBe(darkCopied.background);
       expect(lightCopied.color).not.toBe(darkCopied.color);
-      expect((await contrastRatio(copyButton)).ratio).toBeGreaterThanOrEqual(4.5);
+      await expect.poll(() => contrastRatio(copyButton).then(({ ratio }) => ratio)).toBeGreaterThanOrEqual(4.5);
       expect(errors).toEqual([]);
     });
   }

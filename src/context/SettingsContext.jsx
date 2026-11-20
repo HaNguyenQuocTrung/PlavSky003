@@ -89,6 +89,13 @@ const translations = {
     feedbackRequired: "Choose a category and complete the subject and description.", feedbackThanks: "Thank you. Your feedback has been saved in this browser.",
     bugReport: "Bug Report", featureRequest: "Feature Request", uiImprovement: "UI/UX Improvement", contentIssue: "Content Issue", other: "Other",
     goalDeadlinePast: "The deadline cannot be in the past.",
+    demoPreview: "Demo Preview (client-side simulation)", closeSettings: "Close settings",
+    demoAccountFallback: "Demo account", noEmail: "No email available", notAssigned: "Not assigned",
+    browserSession: "Browser session", preferenceStorageError: "Your preference is active for this visit, but browser storage could not save it.",
+    passwordEnterCurrent: "Enter the current password to preview this flow.", passwordLength: "Use at least 12 characters for the new password.",
+    passwordComplexity: "Include at least one uppercase letter, one lowercase letter, and one number.",
+    passwordMismatch: "The new password and confirmation do not match.", passwordPreviewDone: "Demo preview complete. No password was changed or saved.",
+    languageGroup: "Language", appearanceGroup: "Appearance", themeDark: "Dark", themeLight: "Light", themeAuto: "Auto",
   },
   VI: {
     overview: "Tổng quan", classrooms: "Lớp học", assignments: "Bài tập",
@@ -132,6 +139,13 @@ const translations = {
     feedbackRequired: "Hãy chọn danh mục và nhập tiêu đề cùng mô tả.", feedbackThanks: "Cảm ơn bạn. Phản hồi đã được lưu trong trình duyệt này.",
     bugReport: "Báo lỗi", featureRequest: "Yêu cầu tính năng", uiImprovement: "Cải thiện giao diện/trải nghiệm", contentIssue: "Lỗi nội dung", other: "Khác",
     goalDeadlinePast: "Hạn chót không được nằm trong quá khứ.",
+    demoPreview: "Bản xem trước (mô phỏng trên thiết bị)", closeSettings: "Đóng cài đặt",
+    demoAccountFallback: "Tài khoản demo", noEmail: "Chưa có email", notAssigned: "Chưa được cấp",
+    browserSession: "Phiên trình duyệt", preferenceStorageError: "Tùy chọn đang có hiệu lực trong lần truy cập này nhưng không thể lưu vào bộ nhớ trình duyệt.",
+    passwordEnterCurrent: "Nhập mật khẩu hiện tại để xem trước quy trình này.", passwordLength: "Mật khẩu mới cần có ít nhất 12 ký tự.",
+    passwordComplexity: "Bao gồm ít nhất một chữ hoa, một chữ thường và một chữ số.",
+    passwordMismatch: "Mật khẩu mới và phần xác nhận không khớp.", passwordPreviewDone: "Đã hoàn tất bản xem trước. Mật khẩu không được thay đổi hoặc lưu lại.",
+    languageGroup: "Ngôn ngữ", appearanceGroup: "Giao diện", themeDark: "Tối", themeLight: "Sáng", themeAuto: "Tự động",
   },
 };
 

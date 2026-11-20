@@ -31,22 +31,22 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
   return (
     <section
       className={`mejin-chat ${compact ? "mejin-compact" : ""}`}
-      aria-label="Mejin AI tutor chat"
+      aria-label={uiText("Mejin AI tutor chat", "Trò chuyện với gia sư AI Mejin")}
     >
       <header className="mejin-chat-head">
         <div>
           <span className="mejin-spark">✦</span>
           <span>
             <b>Mejin</b>
-            <small>AI Tutor · {status === "connecting" ? "Thinking…" : status === "ready" ? "Connected" : status === "offline" ? "Offline guidance" : "Available"}</small>
+            <small>{uiText("AI Tutor", "Gia sư AI")} · {status === "connecting" ? uiText("Thinking…", "Đang suy nghĩ…") : status === "ready" ? uiText("Connected", "Đã kết nối") : status === "offline" ? uiText("Offline guidance", "Hướng dẫn ngoại tuyến") : uiText("Available", "Sẵn sàng")}</small>
           </span>
         </div>
         {compact ? (
           <div>
-            <Link to="/mejin" aria-label="Open full Mejin page">
+            <Link to="/mejin" aria-label={uiText("Open full Mejin page", "Mở trang Mejin đầy đủ")}>
               ↗
             </Link>
-            <button onClick={onClose} aria-label="Minimize Mejin chat">
+            <button onClick={onClose} aria-label={uiText("Minimize Mejin chat", "Thu nhỏ cuộc trò chuyện Mejin")}>
               ×
             </button>
           </div>
@@ -56,22 +56,21 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
         {messages.length === 0 ? (
           <div className="mejin-empty">
             <span>✦</span>
-            <h3>What are you learning?</h3>
+            <h3>{uiText("What are you learning?", "Bạn đang học gì?")}</h3>
             <p>
-              Ask Mejin for a simpler explanation, a small example, or a helpful
-              next step.
+              {uiText("Ask Mejin for a simpler explanation, a small example, or a helpful next step.", "Hãy hỏi Mejin để được giải thích dễ hiểu hơn, xem ví dụ ngắn hoặc nhận gợi ý cho bước tiếp theo.")}
             </p>
           </div>
         ) : (
           messages.map((message) => (
             <div className={`message ${message.role}`} key={message.id}>
-              <span>{message.role === "mejin" ? "M" : "You"}</span>
-              <p>{message.content}{message.source === "offline" ? <small className="mejin-message-source">Local fallback guidance</small> : null}</p>
+              <span>{message.role === "mejin" ? "M" : uiText("You", "Bạn")}</span>
+              <p>{message.content}{message.source === "offline" ? <small className="mejin-message-source">{uiText("Local fallback guidance", "Hướng dẫn dự phòng cục bộ")}</small> : null}</p>
             </div>
           ))
         )}
         {typing && (
-          <div className="message mejin typing" role="status" aria-label="Mejin is preparing a response">
+          <div className="message mejin typing" role="status" aria-label={uiText("Mejin is preparing a response", "Mejin đang chuẩn bị phản hồi")}>
             <span>M</span>
             <p>
               <i />
@@ -81,7 +80,7 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
           </div>
         )}
       </div>
-      {error && <div className="mejin-status" role="status"><span>{error}</span>{failedMessage && <button type="button" disabled={typing} onClick={() => { if (retryLastMessage()) setDraft(""); }}>Retry</button>}</div>}
+      {error && <div className="mejin-status" role="status"><span>{error}</span>{failedMessage && <button type="button" disabled={typing} onClick={() => { if (retryLastMessage()) setDraft(""); }}>{uiText("Retry", "Thử lại")}</button>}</div>}
       <div className="mejin-composer">
         {!compact ? (
           <div className="prompt-chips">
@@ -100,18 +99,18 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
             })}
           </div>
         ) : null}
-        <p className="mejin-keyboard-hint">Enter to send · Shift+Enter for a new line</p>
+        <p className="mejin-keyboard-hint">{uiText("Enter to send · Shift+Enter for a new line", "Nhấn Enter để gửi · Shift+Enter để xuống dòng")}</p>
         <form className="mejin-compose" onSubmit={submit}>
           <textarea
-            aria-label="Message Mejin"
-            placeholder="Ask Mejin a question…"
+            aria-label={uiText("Message Mejin", "Tin nhắn gửi Mejin")}
+            placeholder={uiText("Ask Mejin a question...", "Đặt câu hỏi cho Mejin...")}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={keyDown}
             rows={compact ? 2 : 3}
           />
           <button disabled={!draft.trim() || typing} type="submit">
-            Send
+            {uiText("Send", "Gửi")}
           </button>
         </form>
       </div>
@@ -119,6 +118,7 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
   );
 }
 export function MejinWidget({ open: controlledOpen, onOpenChange }) {
+  const uiText = useUiText();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = onOpenChange ?? setInternalOpen;
@@ -128,7 +128,7 @@ export function MejinWidget({ open: controlledOpen, onOpenChange }) {
       <button
         className="mejin-fab"
         onClick={() => setOpen(!open)}
-        aria-label={open ? "Close Mejin quick chat" : "Open Mejin quick chat"}
+        aria-label={open ? uiText("Close Mejin quick chat", "Đóng trò chuyện nhanh Mejin") : uiText("Open Mejin quick chat", "Mở trò chuyện nhanh Mejin")}
         aria-expanded={open}
       >
         <span>{open ? "×" : "✦"}</span>

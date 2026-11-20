@@ -3041,6 +3041,17 @@ html[data-theme="light"] .auth-form input[type="checkbox"] {
   border-color: #94a3b8;
   background-color: #fff;
 }
+
+/* Native date controls must follow the active appearance, not the OS default. */
+html[data-theme="light"] input[type="date"],
+html[data-theme="light"] input[type="datetime-local"] {
+  color-scheme: light;
+}
+html[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="light"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: none;
+  opacity: 1;
+}
 html[data-theme="light"] input[type="checkbox"]:checked,
 html[data-theme="light"] .app-shell input[type="checkbox"]:checked,
 html[data-theme="light"] .auth-form input[type="checkbox"]:checked {
