@@ -14,14 +14,17 @@ body,
   --studio-raised: #272b30;
   --studio-progress-track: rgb(255 255 255 / 8%);
   --bg-surface: #202327;
+  --bg-surface-elevated: var(--studio-raised);
   --border-subtle: #32373e;
   --studio-hover: #2f343a;
   --studio-border: #32373e;
   --studio-highlight: #3a4048;
   --studio-text: #f3f4f6;
+  --text-primary: var(--studio-text);
   --studio-text-secondary: #9ca3af;
   --studio-text-muted: #8b929b;
   --studio-cyan: #22d3ee;
+  --accent-primary: var(--studio-cyan);
   --studio-teal: #14b8a6;
   --studio-emerald: #10b981;
   --studio-amber: #f59e0b;
@@ -324,8 +327,10 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .student-id-compact { flex-wrap: nowrap; }
 .app-shell .student-id-display .student-id-label { color: var(--studio-text-muted); font: 700 9px/1.2 var(--font-mono); letter-spacing: .07em; white-space: nowrap; }
 .app-shell .student-id-display .student-id-value { color: var(--studio-text); font: 600 11px/1.2 var(--font-mono); letter-spacing: .04em; white-space: nowrap; }
-.app-shell .student-id-display .button { min-height: 27px; padding: 4px 8px; border: 1px solid var(--studio-border); border-radius: 4px; background: #303740; color: var(--studio-text); font-size: 10px; white-space: nowrap; }
-.app-shell .student-id-display .button:hover { border-color: var(--studio-cyan); background: var(--studio-hover); }
+.app-shell .student-id-display .button { min-height: 27px; padding: 4px 8px; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--bg-surface-elevated); color: var(--text-primary); font-size: 10px; white-space: nowrap; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.app-shell .student-id-display .button:hover:not(:disabled) { border-color: var(--accent-primary); background: var(--studio-hover); color: var(--text-primary); }
+.app-shell .student-id-display .button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.app-shell .student-id-display .button.is-copied { border-color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-surface-elevated)); color: var(--text-primary); }
 .app-shell .student-id-copy-status { position: absolute; top: calc(100% + 4px); right: 0; z-index: 2; width: max-content; max-width: 240px; color: var(--studio-teal); font-size: 10px; }
 .app-shell .profile-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px; margin-top: 8px; }
 .app-shell .profile-form-actions .button { min-width: 120px; }
@@ -775,5 +780,10 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .parent-goal-form-card label { display: grid; gap: 5px; color: var(--studio-text-secondary); font-size: 11px; }
 .parent-goal-actions { display: flex; gap: 8px; margin-top: 12px; }
 html[data-theme="light"] .app-shell .progress { background: #e1e7ed; }
+html[data-theme="light"] {
+  --bg-surface-elevated: var(--studio-raised);
+  --text-primary: var(--studio-text);
+  --accent-primary: var(--studio-cyan);
+}
 @media (max-width: 760px) { .parent-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .parent-overview-columns, .parent-progress-details { grid-template-columns: minmax(0,1fr); } .parent-page-heading { align-items: stretch; flex-direction: column; } .parent-student-switcher { width: 100%; } }
 @media (max-width: 430px) { .parent-mastery-grid { grid-template-columns: minmax(0,1fr); } .parent-assignment-heading { flex-direction: column; } .parent-kpi-card { padding: 13px; } .parent-kpi-card > strong { font-size: 23px; } }

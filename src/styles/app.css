@@ -1121,11 +1121,18 @@
   gap: 10px;
 }
 .history-list > .history-entry > .history-entry-checkbox {
-  width: 16px;
-  height: 16px;
+  box-sizing: border-box;
+  appearance: auto;
+  width: 1.125rem;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  min-height: 1.125rem;
+  flex: 0 0 1.125rem;
   padding: 0;
-  margin: 4px 0 0;
-  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--accent-primary, var(--studio-cyan));
+  color-scheme: inherit;
+  cursor: pointer;
 }
 .history-list > .history-entry > div {
   min-width: 0;

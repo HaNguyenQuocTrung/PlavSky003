@@ -25,7 +25,11 @@ export function StudentIdDisplay({ studentId, compact = false }) {
         <span className="student-id-label">STUDENT ID</span>
         <code className="student-id-value">{studentId}</code>
       </div>
-      <Button variant="secondary" onClick={copyId}>
+      <Button
+        variant="secondary"
+        className={message === "Student ID copied." ? "is-copied" : ""}
+        onClick={copyId}
+      >
         Copy ID
       </Button>
       <span className="student-id-copy-status" aria-live="polite">
