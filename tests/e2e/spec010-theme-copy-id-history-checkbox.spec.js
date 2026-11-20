@@ -8,8 +8,8 @@ const profile = {
   studentId: "PPSE260321",
 };
 
-async function seedWorkspace(page, { history = [] } = {}) {
-  await page.addInitScript(({ profile, history }) => {
+async function seedWorkspace(page, { history = [], theme = "dark" } = {}) {
+  await page.addInitScript(({ profile, history, theme }) => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText: async () => {} },
@@ -17,7 +17,7 @@ async function seedWorkspace(page, { history = [] } = {}) {
     localStorage.setItem("plavsky-ui-preferences", JSON.stringify({
       schemaVersion: 1,
       language: "EN",
-      theme: "dark",
+      theme,
     }));
     localStorage.setItem("plavsky-demo", JSON.stringify({
       profile,
@@ -38,7 +38,7 @@ async function seedWorkspace(page, { history = [] } = {}) {
       adminActivity: [],
       teacherRegistrationCodes: [],
     }));
-  }, { profile, history });
+  }, { profile, history, theme });
 }
 
 async function setTheme(page, theme) {
@@ -174,4 +174,95 @@ test("History checkboxes stay square, aligned and theme-adaptive", async ({ page
   expect(light.accent).not.toBe(dark.accent);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test("light-theme unchecked checkboxes and sign-in branding keep strong contrast", async ({ page }) => {
+  const errors = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  const checkboxStyle = async (checkbox) => checkbox.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { background: style.backgroundColor, border: style.borderTopColor, width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height };
+  });
+  await seedWorkspace(page, {
+    theme: "light",
+    history: [{ id: 1, label: "Lesson completed", detail: "HTML foundations", date: "2026-11-19T10:00:00.000Z" }],
+  });
+  await page.goto("/history");
+  const historyCheckbox = page.locator(".history-entry-checkbox").first();
+  await expect(historyCheckbox).toBeVisible();
+  const historyStyle = await checkboxStyle(historyCheckbox);
+  expect(historyStyle.background).toBe("rgb(255, 255, 255)");
+  expect(historyStyle.width).toBe(18);
+  expect(historyStyle.height).toBe(18);
+  expect(historyStyle.border).not.toBe("rgb(43, 48, 58)");
+
+  await page.goto("/login");
+  const rememberCheckbox = page.getByRole("checkbox", { name: "Save this address" });
+  await expect(rememberCheckbox).toBeVisible();
+  expect((await checkboxStyle(rememberCheckbox)).background).toBe("rgb(255, 255, 255)");
+  const heroLogo = page.locator(".auth-copy .auth-lockup .plavsky-wordmark");
+  const logoContrast = await heroLogo.evaluate((element) => {
+    const luminance = (color) => {
+      const values = color.match(/[\d.]+/g).slice(0, 3).map(Number).map((value) => {
+        const channel = value / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
+    };
+    const foreground = getComputedStyle(element).color;
+    const background = getComputedStyle(element.closest(".auth-copy")).backgroundColor;
+    const a = luminance(foreground);
+    const b = luminance(background);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+  expect(logoContrast).toBeGreaterThanOrEqual(4.5);
+  const submit = page.getByRole("button", { name: "Sign in to demo →" });
+  await expect(submit).toBeDisabled();
+  expect((await contrastRatio(submit)).ratio).toBeGreaterThanOrEqual(4.5);
+
+  await seedWorkspace(page, { theme: "light" });
+  await page.goto("/dashboard");
+  await page.getByRole("banner").getByRole("button", { name: "Settings" }).click();
+  const settingsCheckbox = page.locator(".settings-toggle-row input[type='checkbox']");
+  await expect(settingsCheckbox).toBeVisible();
+  expect((await checkboxStyle(settingsCheckbox)).background).toBe("rgb(255, 255, 255)");
+  expect(errors).toEqual([]);
+});
+
+test("fresh demo History starts with Coding & Programming activity", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("plavsky-ui-preferences", JSON.stringify({ schemaVersion: 1, language: "EN", theme: "light" }));
+    localStorage.removeItem("plavsky-demo");
+  });
+  await page.goto("/history");
+  for (const title of ["HTML & CSS Fundamentals", "JavaScript Variables & Functions", "Python Control Flow"]) {
+    await expect(page.getByText(title, { exact: true })).toBeVisible();
+  }
+  for (const title of ["Adding fractions", "Comparing fractions", "Equivalent fractions", "Multiplication and division"]) {
+    await expect(page.getByText(title, { exact: true })).toHaveCount(0);
+  }
+});
+
+test("legacy math demo History is replaced while other saved activity is retained", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("plavsky-ui-preferences", JSON.stringify({ schemaVersion: 1, language: "EN", theme: "light" }));
+    localStorage.setItem("plavsky-demo", JSON.stringify({
+      profile: { id: "legacy-seed-student", name: "Legacy Demo", email: "legacy@example.test", role: "Student" },
+      history: [
+        { id: 1, label: "Lesson completed", detail: "Adding fractions", date: "2026-11-19T10:00:00.000Z" },
+        { id: 2, label: "Lesson completed", detail: "Personal coding practice", date: "2026-11-18T10:00:00.000Z" },
+        { id: 3, label: "Quiz completed", detail: "Comparing fractions", date: "2026-11-17T10:00:00.000Z" },
+      ],
+    }));
+  });
+  await page.goto("/history");
+  for (const title of ["HTML & CSS Fundamentals", "JavaScript Variables & Functions", "Python Control Flow", "Personal coding practice"]) {
+    await expect(page.getByText(title, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText("Adding fractions", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Comparing fractions", { exact: true })).toHaveCount(0);
 });

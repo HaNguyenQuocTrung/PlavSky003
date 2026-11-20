@@ -189,6 +189,8 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .question-editor label, .app-shell .assignment-editor label, .app-shell .assignment-review-card label { display: grid; min-width: 0; gap: 7px; color: var(--studio-text-secondary); font-size: 11px; font-weight: 700; }
 .app-shell .question-editor input, .app-shell .question-editor select, .app-shell .question-editor textarea, .app-shell .assignment-editor input, .app-shell .assignment-editor select, .app-shell .assignment-editor textarea, .app-shell .assignment-review-card input, .app-shell .assignment-review-card textarea { width: 100%; min-width: 0; }
 .app-shell input[type="checkbox"], .app-shell input[type="radio"] { width: 18px; min-width: 18px; height: 18px; min-height: 18px; flex: 0 0 18px; padding: 0; }
+html[data-theme="dark"] input[type="checkbox"] { border: 1.5px solid #475569 !important; background-color: #161b22; }
+html[data-theme="dark"] input[type="checkbox"]:checked { border-color: #38bdf8; background: #38bdf8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3.2 3.2L13 4.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat; }
 .app-shell .question-choice-editor, .app-shell .question-choice-input, .app-shell .assignment-question-row, .app-shell .assignment-preview-question, .app-shell .assignment-response-card { min-width: 0; padding: 14px; border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-raised); }
 .app-shell .analytics-metric { display: grid; gap: 6px; }
 .app-shell .analytics-metric > b { color: var(--studio-cyan); font: 600 22px/1.2 var(--font-mono); }
@@ -756,6 +758,8 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .parent-connect-card h2, .parent-progress-details h2 { margin: 0 0 8px; font-size: 16px; }
 .parent-connect-card p { color: var(--studio-text-secondary); font-size: 12px; }
 .parent-connect-card form { margin-top: 14px; }
+.app-shell .admin-recent-activity { display: block; }
+.app-shell .admin-recent-activity > .section-head.compact { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .parent-connections-list { display: grid; gap: 12px; margin-top: 24px; }
 .parent-progress-section { margin-bottom: 20px; }
 .parent-mastery-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 12px; }
@@ -780,6 +784,8 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .parent-goal-form-card label { display: grid; gap: 5px; color: var(--studio-text-secondary); font-size: 11px; }
 .parent-goal-actions { display: flex; gap: 8px; margin-top: 12px; }
 html[data-theme="light"] .app-shell .progress { background: #e1e7ed; }
+html[data-theme="light"] .auth-copy .auth-lockup .plavsky-emblem { --plavsky-mark-foreground: #0f172a; }
+html[data-theme="light"] .auth-copy .auth-lockup .plavsky-wordmark { color: #0f172a; }
 html[data-theme="light"] {
   --bg-surface-elevated: var(--studio-raised);
   --text-primary: var(--studio-text);

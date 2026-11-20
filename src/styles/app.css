@@ -822,6 +822,11 @@
   min-width: 0;
   flex: 1;
 }
+.parent-connect-card > form + .form-error,
+.parent-connect-card > form + .form-success {
+  display: block;
+  margin-top: 10px;
+}
 .connection-list {
   display: grid;
   align-content: start;
@@ -2991,7 +2996,80 @@
   font: inherit;
 }
 .admin-recent-activity {
+  display: block;
   margin-top: 18px;
+}
+.admin-recent-activity > .section-head.compact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Native checkbox rendering is inconsistent across browsers and themes. */
+input[type="checkbox"] {
+  appearance: none;
+  box-sizing: border-box;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid #94a3b8;
+  border-radius: 4px;
+  background-color: #fff;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 12px 12px;
+  accent-color: #0284c7;
+  vertical-align: middle;
+  cursor: pointer;
+}
+input[type="checkbox"]:checked {
+  border-color: #0284c7;
+  background: #0284c7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3.2 3.2L13 4.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+input[type="checkbox"]:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+html[data-theme="light"] input[type="checkbox"],
+html[data-theme="light"] .app-shell input[type="checkbox"],
+html[data-theme="light"] .auth-form input[type="checkbox"] {
+  border: 1.5px solid #94a3b8 !important;
+  border-color: #94a3b8;
+  background-color: #fff;
+}
+html[data-theme="light"] input[type="checkbox"]:checked,
+html[data-theme="light"] .app-shell input[type="checkbox"]:checked,
+html[data-theme="light"] .auth-form input[type="checkbox"]:checked {
+  border: 1.5px solid #0284c7 !important;
+  border-color: #0284c7;
+  background: #0284c7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3.2 3.2L13 4.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+
+html[data-theme="light"] .auth-copy { background: #e9eef4; color: #0f172a; }
+html[data-theme="light"] .auth-copy h1,
+html[data-theme="light"] .auth-copy .plavsky-wordmark { color: #0f172a; }
+html[data-theme="light"] .auth-copy p { color: #334155; }
+.auth-form .auth-checkbox input,
+.settings-toggle-row input { width: 18px; min-width: 18px; height: 18px; min-height: 18px; }
+.auth-form .button.primary:disabled {
+  border-color: #475569;
+  background: #475569;
+  color: #fff;
+  opacity: 1;
+}
+html[data-theme="light"] .auth-form .button.primary:not(:disabled) {
+  border-color: #0284c7;
+  background: #0284c7;
+  color: #fff;
+}
+html[data-theme="dark"] .auth-form .button.primary:not(:disabled) {
+  border-color: #38bdf8;
+  background: #38bdf8;
+  color: #082f49;
 }
 
 @media (max-width: 620px) {

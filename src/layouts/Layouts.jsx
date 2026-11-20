@@ -337,7 +337,7 @@ export function AuthLayout({ children, title, subtitle }) {
       <Logo className="auth-logo" />
       <div className="auth-panel">
         <div className="auth-copy">
-          <Logo tone="white" className="auth-lockup" />
+          <Logo tone="auto" className="auth-lockup" />
           <span className="eyebrow">PLAVSKY DEMO</span>
           <h1>
             Learn with clarity.
