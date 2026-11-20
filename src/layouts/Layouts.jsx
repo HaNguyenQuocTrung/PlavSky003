@@ -116,8 +116,8 @@ export function PublicLayout() {
           <NavLink to="/contact">Contact</NavLink>
         </nav>
         <div className="header-actions">
-          <Link to="/login">Sign in</Link>
-          <Link className="button primary small" to="/register">
+          <Link to="/register">Sign up</Link>
+          <Link className="button primary small public-primary-cta" to="/register">
             Start learning
           </Link>
         </div>
@@ -337,7 +337,7 @@ export function AuthLayout({ children, title, subtitle }) {
       <Logo className="auth-logo" />
       <div className="auth-panel">
         <div className="auth-copy">
-          <Logo tone="white" className="auth-lockup" />
+          <Logo tone="auto" className="auth-lockup" />
           <span className="eyebrow">PLAVSKY DEMO</span>
           <h1>
             Learn with clarity.

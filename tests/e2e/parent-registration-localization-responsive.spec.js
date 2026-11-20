@@ -52,7 +52,7 @@ test("Parent registration queues a pending connection request for the learner em
   await page.getByLabel("Name", { exact: true }).fill("Pat Parent");
   await page.getByLabel("Email", { exact: true }).fill("pat.parent@example.test");
   await page.getByLabel("Account role").selectOption("Parent");
-  await page.getByLabel("Learner email").fill(learner.email);
+  await page.getByLabel("Student email or Student ID").fill(learner.email);
   await page.getByLabel("Relationship to learner").selectOption({ label: "Parent" });
   await page.getByLabel("Password", { exact: true }).fill("SecureParent123!");
   await page.getByLabel("Confirm password", { exact: true }).fill("SecureParent123!");
@@ -110,12 +110,12 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
         await page.locator(".settings-top-trigger").click();
         const settings = page.getByRole("dialog");
         await settings.getByRole("button", { name: language === "VI" ? /Tiếng Việt/ : /English/ }).click();
-        await settings.getByRole("button", { name: theme === "light" ? "Light" : "Dark" }).click();
+        if (language === "VI") await settings.getByRole("heading", { name: "Giao diện" }).waitFor();
+        await settings.getByRole("button", { name: language === "VI" ? (theme === "light" ? "Sáng" : "Tối") : (theme === "light" ? "Light" : "Dark") }).click();
         await settings.getByRole("button", { name: language === "VI" ? "Hoàn tất" : "Done" }).click();
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await expect(page.getByRole("heading", { name: language === "VI" ? "Kết nối Phụ huynh–Học sinh" : "Parent–Student connections" })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-        await page.screenshot({ path: `test-results/spec005-${language}-${theme}-${viewport.width}.png` });
         for (const route of ["/admin/accounts", "/admin/classrooms", "/admin/questions", "/admin/assignments", "/admin/feedback", "/admin/registration-codes", "/admin/activity"]) {
           await page.goto(route);
           await expect(page.locator("main h1")).toBeVisible();

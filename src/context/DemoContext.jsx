@@ -13,13 +13,31 @@ import {
   writeStudentData,
 } from "../services/studentRepository";
 const DemoContext = createContext();
+const codingHistorySeed = [
+  { id: 1, label: "Lesson completed", detail: "HTML & CSS Fundamentals", date: "2026-11-20T08:00:00.000Z" },
+  { id: 2, label: "Quiz completed", detail: "JavaScript Variables & Functions", date: "2026-11-19T08:00:00.000Z" },
+  { id: 3, label: "Lesson completed", detail: "Python Control Flow", date: "2026-11-18T08:00:00.000Z" },
+];
+const legacyMathDemoTitles = new Set([
+  "Adding fractions",
+  "Comparing fractions",
+  "Equivalent fractions",
+  "Multiplication and division",
+]);
+
+function replaceLegacyMathDemoHistory(history) {
+  if (!Array.isArray(history) || !history.some((activity) => legacyMathDemoTitles.has(activity.detail))) return history;
+  const retained = history.filter((activity) => !legacyMathDemoTitles.has(activity.detail));
+  return [...codingHistorySeed, ...retained].slice(0, 30);
+}
+
 const blank = {
   profile: { name: "Alex Morgan", email: "alex@plavsky.demo" },
   studentSequence: 0,
   authenticated: true,
   progress: {},
   xp: 0,
-  history: [],
+  history: codingHistorySeed,
   quizResults: {},
   preferences: { compact: false, reminders: true },
   parentStudentConnections: [],
@@ -77,6 +95,13 @@ export function DemoProvider({ children }) {
 
     const initialized = {
       ...result.data,
+      history: replaceLegacyMathDemoHistory(result.data.history),
+      accounts: Array.isArray(result.data.accounts)
+        ? result.data.accounts.map((account) => ({
+          ...account,
+          history: replaceLegacyMathDemoHistory(account.history),
+        }))
+        : result.data.accounts,
       profile: {
         ...result.data.profile,
         id: result.data.profile?.id || createAccountId(),

@@ -822,6 +822,11 @@
   min-width: 0;
   flex: 1;
 }
+.parent-connect-card > form + .form-error,
+.parent-connect-card > form + .form-success {
+  display: block;
+  margin-top: 10px;
+}
 .connection-list {
   display: grid;
   align-content: start;
@@ -1121,11 +1126,18 @@
   gap: 10px;
 }
 .history-list > .history-entry > .history-entry-checkbox {
-  width: 16px;
-  height: 16px;
+  box-sizing: border-box;
+  appearance: auto;
+  width: 1.125rem;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  min-height: 1.125rem;
+  flex: 0 0 1.125rem;
   padding: 0;
-  margin: 4px 0 0;
-  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--accent-primary, var(--studio-cyan));
+  color-scheme: inherit;
+  cursor: pointer;
 }
 .history-list > .history-entry > div {
   min-width: 0;
@@ -1551,6 +1563,27 @@
     display: none;
   }
 }
+
+/* Teacher classroom editor: a centered, theme-aware floating dialog. */
+.classroom-modal-backdrop { position: fixed; z-index: 1200; inset: 0; display: grid; place-items: center; padding: 24px; background: rgb(15 23 42 / 58%); }
+.classroom-edit-modal { width: min(680px, 100%); max-height: min(90vh, 820px); overflow: auto; padding: 24px; border: 1px solid #cbd5e1; border-radius: 14px; background: #fff; color: #0f172a; box-shadow: 0 24px 80px rgb(15 23 42 / 28%); }
+.classroom-edit-modal h2 { margin: 6px 0 0; color: #0f172a; font-size: 22px; }
+.classroom-edit-modal .classroom-edit-modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.classroom-edit-modal .classroom-form label { color: #0f172a; }
+.classroom-edit-modal .classroom-form input, .classroom-edit-modal .classroom-form select, .classroom-edit-modal .classroom-form textarea { border: 1px solid #cbd5e1; background: #fff; color: #0f172a; }
+.classroom-save-confirmation { margin: -16px 0 18px; }
+html[data-theme="dark"] .classroom-edit-modal { border-color: #334155; background: #1e293b; color: #f8fafc; }
+html[data-theme="dark"] .classroom-edit-modal h2, html[data-theme="dark"] .classroom-edit-modal .classroom-form label { color: #f8fafc; }
+html[data-theme="dark"] .classroom-edit-modal .classroom-form input, html[data-theme="dark"] .classroom-edit-modal .classroom-form select, html[data-theme="dark"] .classroom-edit-modal .classroom-form textarea { border-color: #334155; background: #0f172a; color: #f8fafc; }
+
+/* Consistent WCAG-safe button variants in the public/light theme. */
+html[data-theme="light"] .button.primary, html[data-theme="light"] .button--primary, html[data-theme="light"] button.primary, html[data-theme="light"] .public-primary-cta { border-color: #0369a1 !important; background: #0369a1 !important; color: #fff !important; }
+html[data-theme="light"] .button.primary:hover:not(:disabled), html[data-theme="light"] .button--primary:hover:not(:disabled), html[data-theme="light"] button.primary:hover:not(:disabled), html[data-theme="light"] .public-primary-cta:hover { border-color: #075985 !important; background: #075985 !important; color: #fff !important; }
+html[data-theme="light"] .button.secondary, html[data-theme="light"] .button--secondary, html[data-theme="light"] .button--outline, html[data-theme="light"] button.secondary { border: 1px solid #cbd5e1 !important; background: #f8fafc !important; color: #0f172a !important; }
+html[data-theme="light"] .button.ghost, html[data-theme="light"] .button--ghost { border: 1px solid #cbd5e1 !important; background: #fff !important; color: #0f172a !important; }
+html[data-theme="light"] .button.danger, html[data-theme="light"] .button--danger, html[data-theme="light"] button.danger, html[data-theme="light"] .delete-btn { border-color: #dc2626 !important; background: #dc2626 !important; color: #fff !important; }
+html[data-theme="light"] .button:disabled, html[data-theme="light"] button:disabled { border-color: #475569 !important; background: #475569 !important; color: #fff !important; opacity: 1 !important; }
+html[data-theme="light"] .student-id-display .button:hover:not(:disabled) { border-color: #0369a1 !important; background: #e0f2fe !important; color: #0f172a !important; }
 .path-domain {
   margin-bottom: 36px;
 }
@@ -1882,6 +1915,67 @@
   margin-bottom: 22px;
   box-shadow: none;
 }
+.editor-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.65);
+}
+.editor-modal-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(900px, 100%);
+  max-height: calc(100vh - 64px);
+  min-height: 0;
+  margin: auto;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding-bottom: 24px;
+}
+.editor-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+.editor-modal-header h2 { margin: 0; }
+.editor-modal-close {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+}
+.editor-modal-window .question-editor-actions,
+.editor-modal-window .assignment-form-actions {
+  position: sticky;
+  bottom: -1px;
+  z-index: 2;
+  padding: 12px 0 2px;
+  border-top: 1px solid var(--line);
+  background: var(--studio-panel, var(--surface));
+}
+.assignment-lock-note { margin: 0; color: var(--muted); font-size: 12px; }
 .question-editor > h2 {
   font-size: 19px;
   margin: 0 0 16px;
@@ -2137,6 +2231,15 @@
   padding: 16px;
   background: #f7fbfe;
 }
+.assignment-preview-summary {
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle, #dceaf5);
+  border-radius: 10px;
+  background: var(--bg-surface, #fff);
+}
+.assignment-preview-summary h3 { margin-top: 0; }
+.assignment-preview-summary > p:last-child { margin-bottom: 0; }
 .assignment-preview h3 {
   margin: 8px 0;
   font-size: 16px;
@@ -2149,8 +2252,10 @@
   overflow-wrap: anywhere;
 }
 .assignment-preview-question {
-  border-top: 1px solid #e4edf4;
-  padding: 10px 0;
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle, #e4edf4);
+  border-radius: 10px;
 }
 .assignment-preview-question b,
 .assignment-preview-question small {
@@ -2984,7 +3089,98 @@
   font: inherit;
 }
 .admin-recent-activity {
+  display: block;
   margin-top: 18px;
+}
+.admin-recent-activity > .section-head.compact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Native checkbox rendering is inconsistent across browsers and themes. */
+input[type="checkbox"] {
+  appearance: none;
+  box-sizing: border-box;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid #94a3b8;
+  border-radius: 4px;
+  background-color: #fff;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 12px 12px;
+  accent-color: #0284c7;
+  vertical-align: middle;
+  cursor: pointer;
+}
+input[type="checkbox"]:checked {
+  border-color: #0284c7;
+  background: #0284c7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3.2 3.2L13 4.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+input[type="checkbox"]:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+html[data-theme="light"] input[type="checkbox"],
+html[data-theme="light"] .app-shell input[type="checkbox"],
+html[data-theme="light"] .auth-form input[type="checkbox"] {
+  border: 1.5px solid #94a3b8 !important;
+  border-color: #94a3b8;
+  background-color: #fff;
+}
+
+/* Native date controls must follow the active appearance, not the OS default. */
+html[data-theme="light"] input[type="date"],
+html[data-theme="light"] input[type="datetime-local"] {
+  color-scheme: light;
+}
+html[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="light"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: none;
+  opacity: 1;
+}
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="datetime-local"] { color-scheme: dark !important; }
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.9) brightness(1.15) !important;
+  opacity: 0.9 !important;
+}
+html[data-theme="light"] input[type="checkbox"]:checked,
+html[data-theme="light"] .app-shell input[type="checkbox"]:checked,
+html[data-theme="light"] .auth-form input[type="checkbox"]:checked {
+  border: 1.5px solid #0284c7 !important;
+  border-color: #0284c7;
+  background: #0284c7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3.2 3.2L13 4.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+
+html[data-theme="light"] .auth-copy { background: #e9eef4; color: #0f172a; }
+html[data-theme="light"] .auth-copy h1,
+html[data-theme="light"] .auth-copy .plavsky-wordmark { color: #0f172a; }
+html[data-theme="light"] .auth-copy p { color: #334155; }
+.auth-form .auth-checkbox input,
+.settings-toggle-row input { width: 18px; min-width: 18px; height: 18px; min-height: 18px; }
+.auth-form .button.primary:disabled {
+  border-color: #475569;
+  background: #475569;
+  color: #fff;
+  opacity: 1;
+}
+html[data-theme="light"] .auth-form .button.primary:not(:disabled) {
+  border-color: #0284c7;
+  background: #0284c7;
+  color: #fff;
+}
+html[data-theme="dark"] .auth-form .button.primary:not(:disabled) {
+  border-color: #38bdf8;
+  background: #38bdf8;
+  color: #082f49;
 }
 
 @media (max-width: 620px) {

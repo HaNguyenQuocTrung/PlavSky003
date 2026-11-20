@@ -38,10 +38,10 @@ export function validateQuestion(question) {
   if (!questionDifficulties.includes(question.difficulty))
     return { error: "Choose Easy, Medium, or Hard difficulty." };
   if (question.type === "Multiple Choice") {
-    if (choices.length < 4)
-      return { error: "Multiple choice questions need at least four distinct options." };
     if (new Set(choices.map((choice) => choice.toLowerCase())).size !== choices.length)
       return { error: "Multiple choice options must be unique." };
+    if (choices.length < 4)
+      return { error: "Multiple choice questions need at least four distinct options." };
     if (!choices.includes(correctAnswer))
       return { error: "Select a correct answer from the options." };
   } else if (question.type === "True / False") {
@@ -420,35 +420,41 @@ export function createAssessmentActions({ state, setState, persistenceStatus }) 
       dueDate.getTime() < startDate.getTime()
     )
       return { error: "Choose valid start and due dates; due date must not precede the start." };
-    if (
-      !Array.isArray(details.questionSelections) ||
-      details.questionSelections.length === 0
-    )
-      return { error: "Select at least one active Question Bank question." };
-    const bank = getQuestionBank(state);
-    const seenQuestionIds = new Set();
-    const questions = [];
-    for (const selection of details.questionSelections) {
-      if (seenQuestionIds.has(selection.questionId))
-        return { error: "Each question may be selected only once." };
-      seenQuestionIds.add(selection.questionId);
-      const source = bank.find(
-        (question) =>
-          question.id === selection.questionId &&
-          question.archived !== true,
-      );
-      const previousSnapshot = existing.questions.find(
-        (question) => question.questionId === selection.questionId,
-      );
-      if (!source && !previousSnapshot)
-        return { error: "A selected question is unavailable or archived." };
-      if (!Number.isFinite(selection.points) || selection.points <= 0)
-        return { error: "Each question must have a positive point value." };
-      questions.push(
-        source
-          ? snapshotAssignmentQuestion(source, selection.points)
-          : { ...previousSnapshot, points: selection.points },
-      );
+    const hasSubmissions = getAssignmentSubmissions(state).some(
+      (submission) => submission.assignmentId === assignmentId,
+    );
+    let questions = existing.questions;
+    if (!hasSubmissions) {
+      if (
+        !Array.isArray(details.questionSelections) ||
+        details.questionSelections.length === 0
+      )
+        return { error: "Select at least one active Question Bank question." };
+      const bank = getQuestionBank(state);
+      const seenQuestionIds = new Set();
+      questions = [];
+      for (const selection of details.questionSelections) {
+        if (seenQuestionIds.has(selection.questionId))
+          return { error: "Each question may be selected only once." };
+        seenQuestionIds.add(selection.questionId);
+        const source = bank.find(
+          (question) =>
+            question.id === selection.questionId &&
+            question.archived !== true,
+        );
+        const previousSnapshot = existing.questions.find(
+          (question) => question.questionId === selection.questionId,
+        );
+        if (!source && !previousSnapshot)
+          return { error: "A selected question is unavailable or archived." };
+        if (!Number.isFinite(selection.points) || selection.points <= 0)
+          return { error: "Each question must have a positive point value." };
+        questions.push(
+          source
+            ? snapshotAssignmentQuestion(source, selection.points)
+            : { ...previousSnapshot, points: selection.points },
+        );
+      }
     }
     if (
       existing.status === "published" &&
@@ -459,16 +465,6 @@ export function createAssessmentActions({ state, setState, persistenceStatus }) 
     )
       return {
         error: "The class cannot be changed after students have started this assignment.",
-      };
-    const hasSubmissions = getAssignmentSubmissions(state).some(
-      (submission) => submission.assignmentId === assignmentId,
-    );
-    if (
-      hasSubmissions &&
-      JSON.stringify(questions) !== JSON.stringify(existing.questions)
-    )
-      return {
-        error: "Question snapshots and points cannot be changed after students have started this assignment.",
       };
     const updatedAt = new Date().toISOString();
     setState((current) => ({

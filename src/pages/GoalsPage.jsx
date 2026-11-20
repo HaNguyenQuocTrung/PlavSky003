@@ -141,9 +141,12 @@ function GoalForm({ initial, onSave, onClose }) {
       onClick={onClose}
     >
       <div className="goal-modal" onClick={(event) => event.stopPropagation()}>
-        <h2 id="goal-modal-title">
-          {initial.id ? t("Edit goal", "Chỉnh sửa mục tiêu") : t("Create a new goal", "Tạo mục tiêu mới")}
-        </h2>
+        <div className="editor-modal-header goal-modal-header">
+          <h2 id="goal-modal-title">
+            {initial.id ? t("Edit goal", "Chỉnh sửa mục tiêu") : t("Create a new goal", "Tạo mục tiêu mới")}
+          </h2>
+          <button className="editor-modal-close" type="button" aria-label={t("Close", "Đóng")} onClick={onClose}>×</button>
+        </div>
         <p>{t("Set a clear learning target with a deadline.", "Đặt mục tiêu học tập rõ ràng cùng thời hạn hoàn thành.")}</p>
         <form onSubmit={submit} noValidate>
           <label>

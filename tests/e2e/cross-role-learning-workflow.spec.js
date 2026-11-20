@@ -138,23 +138,48 @@ test("Teacher assignment flows through Student submission, Teacher grading, Stud
   await expect(page.getByRole("heading", { name: "Submission received" })).toBeVisible();
 
   await switchAccount(page, teacher);
+  await page.goto("/assignments");
+  const teacherCard = page.locator(".assignment-card").filter({ hasText: "HTML checkpoint" });
+  await teacherCard.getByRole("button", { name: "Edit" }).click();
+  const assignmentDialog = page.getByRole("dialog", { name: "Edit assignment" });
+  await expect(assignmentDialog).toBeVisible();
+  await expect(page.locator(".editor-modal-backdrop")).toHaveCSS("position", "fixed");
+  await expect(assignmentDialog.locator(".assignment-question-picker input[type='checkbox']").first()).toBeDisabled();
+  await expect(assignmentDialog.locator(".assignment-lock-note")).toContainText("Question selection and point values are locked");
+  await assignmentDialog.getByLabel("Assignment title").fill("HTML checkpoint revised");
+  await assignmentDialog.getByLabel("Instructions").fill("Updated instructions after submission.");
+  await assignmentDialog.getByLabel("Allow submissions after the due date").check();
+  await assignmentDialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Assignment changes saved.")).toBeVisible();
+  await expect(page.locator(".assignment-card").filter({ hasText: "HTML checkpoint revised" })).toContainText("Updated instructions after submission.");
+
   await page.goto(`/assignments/${assignmentId}/submissions`);
   await expect(page.getByRole("heading", { name: "Review submissions" })).toBeVisible();
   await page.getByLabel(/Mark \(0–1\)/).fill("1");
   await page.getByLabel("Overall feedback").fill("Correct. Well done.");
   await page.getByRole("button", { name: "Save grading" }).click();
-  await expect(page.getByText("Grading saved.")).toBeVisible();
-  await expect(page.locator(".assignment-review-card").getByText("1/1", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/assignments$/);
+  await expect(page.getByRole("status").filter({ hasText: "Grading saved." })).toBeVisible();
+  await expect(page.locator(".assignment-card").filter({ hasText: "HTML checkpoint revised" })).toBeVisible();
 
   await switchAccount(page, student);
   await page.goto("/progress");
-  await expect(page.getByText("HTML checkpoint", { exact: true })).toBeVisible();
+  await expect(page.getByText("HTML checkpoint revised", { exact: true })).toBeVisible();
   await expect(page.getByText("1/1", { exact: true })).toBeVisible();
 
   await switchAccount(page, parent);
   await page.goto("/parent/assignments");
   await expect(page.getByRole("heading", { name: "Assignments", exact: true })).toBeVisible();
-  await expect(page.getByText("HTML checkpoint", { exact: true })).toBeVisible();
+  await expect(page.getByText("HTML checkpoint revised", { exact: true })).toBeVisible();
   await expect(page.getByText("Score: 1/1", { exact: true })).toBeVisible();
   await expect(page.getByText(/Teacher feedback: Correct\. Well done\./)).toBeVisible();
+});
+
+test("Teacher Question Bank Edit opens in a floating dialog", async ({ page }) => {
+  await seedTeacherWorkspace(page);
+  await page.goto("/question-bank");
+  const question = page.locator(".question-bank-record").filter({ hasText: "What does the HTML main element represent?" });
+  await question.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByRole("dialog", { name: "Edit question" })).toBeVisible();
+  await expect(page.locator(".editor-modal-backdrop")).toHaveCSS("position", "fixed");
 });

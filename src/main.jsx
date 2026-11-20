@@ -23,13 +23,13 @@ createRoot(document.getElementById("root")).render(
     <BrowserRouter>
       <DemoProvider>
         <AuthProvider>
-        <MejinProvider>
-          <SettingsProvider>
+        <SettingsProvider>
+          <MejinProvider>
             <GoalsProvider>
               <App />
             </GoalsProvider>
-          </SettingsProvider>
-        </MejinProvider>
+          </MejinProvider>
+        </SettingsProvider>
         </AuthProvider>
       </DemoProvider>
     </BrowserRouter>

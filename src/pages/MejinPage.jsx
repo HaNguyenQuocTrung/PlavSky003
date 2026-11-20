@@ -5,27 +5,29 @@ import { Button } from "../components/UI";
 import { Navigate } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
 import { canAccessMejin } from "../services/mejinPolicy";
+import { useUiText } from "../context/SettingsContext";
 export default function MejinPage() {
   const { state } = useDemo();
   const { messages, clearConversation } = useMejin();
   const [confirm, setConfirm] = useState(false);
+  const t = useUiText();
   if (!canAccessMejin(state.profile.role))
     return <Navigate to="/dashboard" replace />;
   return (
     <section className="mejin-page" aria-label="Mejin full-screen chat workspace">
       <header className="page-title mejin-title">
         <div>
-          <span className="eyebrow">MEJIN AI TUTOR</span>
-          <h1>Mejin AI Tutor</h1>
+          <span className="eyebrow">{t("MEJIN AI TUTOR", "GIA SƯ AI MEJIN")}</span>
+          <h1>{t("Mejin AI Tutor", "Gia sư AI Mejin")}</h1>
         </div>
         {messages.length > 0 && (confirm ? (
           <div className="mejin-clear-actions">
-            <span>Clear this conversation?</span>
-            <Button onClick={() => { clearConversation(); setConfirm(false); }}>Confirm</Button>
-            <Button variant="secondary" onClick={() => setConfirm(false)}>Cancel</Button>
+            <span>{t("Clear this conversation?", "Xóa cuộc trò chuyện này?")}</span>
+            <Button onClick={() => { clearConversation(); setConfirm(false); }}>{t("Confirm", "Xác nhận")}</Button>
+            <Button variant="secondary" onClick={() => setConfirm(false)}>{t("Cancel", "Hủy")}</Button>
           </div>
         ) : (
-          <Button variant="secondary" onClick={() => setConfirm(true)}>New conversation</Button>
+          <Button variant="secondary" onClick={() => setConfirm(true)}>{t("New conversation", "Cuộc trò chuyện mới")}</Button>
         ))}
       </header>
       <div className="mejin-workspace">

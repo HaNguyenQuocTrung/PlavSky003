@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
 import { useSettings } from "../context/SettingsContext";
@@ -25,6 +25,23 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
   const [success, setSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const submissionGuard = useRef(false);
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOutside = (event) => {
+      if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
+    };
+    const closeEscape = (event) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("mousedown", closeOutside);
+    document.addEventListener("keydown", closeEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("mousedown", closeOutside);
+      document.removeEventListener("keydown", closeEscape);
+    };
+  }, [open, setOpen]);
 
   const submit = (event) => {
     event.preventDefault();
@@ -56,7 +73,7 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
   };
 
   return (
-    <div className="global-feedback">
+    <div className="global-feedback" ref={rootRef}>
       {open && (
         <section
           id="global-feedback-panel"

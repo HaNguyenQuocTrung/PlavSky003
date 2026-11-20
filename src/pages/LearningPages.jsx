@@ -77,6 +77,7 @@ export function Dashboard() {
         <div className="stat-strip__item"><span className="stat-strip__label">{t("quizzesPassed")}</span><strong className="stat-strip__value">{Object.keys(state.quizResults).length}</strong></div>
         <div className="stat-strip__item"><span className="stat-strip__label">{t("currentPath")}</span><strong className="stat-strip__value">{pct}%</strong></div>
       </div>
+      <div className="student-dashboard-sections">
       <section className="progression-section">
         <div className="section-head compact"><div><span className="eyebrow">{t("pickUp")}</span><h2>{tr(active.title, active.titleVi)}</h2></div><Link to={`/learning-paths/${active.id}`}>{t("viewCurriculum")} →</Link></div>
         <div className="progression-track">
@@ -101,6 +102,7 @@ export function Dashboard() {
       </section>
       <section className="recent-ledger"><div className="section-head compact"><h2>{t("recentActivity")}</h2><Link to="/history">{t("openHistory")} →</Link></div>{state.history.length ? state.history.slice(0, 5).map((item) => <div className="studio-ledger-row" key={item.id}><span className="ledger-state">✓</span><div><b>{item.label}</b><small>{item.detail}</small></div><time>{new Date(item.date).toLocaleDateString()}</time></div>) : <Empty title={t("noActivity")}>{t("completeLesson")}</Empty>}</section>
       <StudentConnections />
+      </div>
     </>
   );
 }

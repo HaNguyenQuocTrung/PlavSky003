@@ -27,4 +27,14 @@ describe("multiple-choice option requirements", () => {
     expect(validateQuestion(question).error).toMatch(/at least four distinct options/i);
     expect(validateQuestion({ ...question, choices: ["A", "B", "C", "D"] }).value.choices).toEqual(["A", "B", "C", "D"]);
   });
+
+  it("rejects duplicate options after trimming and case-folding", () => {
+    const question = {
+      type: "Multiple Choice", question: "Choose one", choices: ["1", "2", "3", " 1 "],
+      correctAnswer: "1", subject: "Programming", topic: "HTML", difficulty: "Easy",
+    };
+    expect(validateQuestion(question).error).toBe("Multiple choice options must be unique.");
+    expect(validateQuestion({ ...question, choices: ["One", "Two", "Three", "one "] }).error)
+      .toBe("Multiple choice options must be unique.");
+  });
 });

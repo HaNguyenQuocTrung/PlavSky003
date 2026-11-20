@@ -400,6 +400,7 @@ export function Progress() {
 }
 export function History() {
   const { state, deleteActivities, persistenceStatus } = useDemo();
+  const t = useUiText();
   const [nameFilter, setNameFilter] = useState("");
   const [topicFilter, setTopicFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
@@ -480,14 +481,14 @@ export function History() {
     <>
       <div className="page-title studio-page-heading">
         <div>
-          <span className="eyebrow">LEARNING LEDGER</span>
-          <h1>Every step, recorded.</h1>
-          <p>Review lesson activity, quiz attempts, and saved results.</p>
+          <span className="eyebrow">{t("LEARNING LEDGER", "NHẬT KÝ HỌC TẬP")}</span>
+          <h1>{t("Every step, recorded.", "Ghi lại từng bước tiến bộ.")}</h1>
+          <p>{t("Review lesson activity, quiz attempts, and saved results.", "Xem lại hoạt động học, lần làm bài kiểm tra và kết quả đã lưu.")}</p>
         </div>
       </div>
       {persistenceStatus === "initializing" ? (
-        <Empty title="Loading your history">
-          Please wait while your data loads.
+        <Empty title={t("Loading your history", "Đang tải lịch sử") }>
+          {t("Please wait while your data loads.", "Vui lòng chờ trong khi dữ liệu được tải.")}
         </Empty>
       ) : state.history.length ? (
         <>
@@ -496,21 +497,21 @@ export function History() {
               type="search"
               value={nameFilter}
               onChange={(event) => setNameFilter(event.target.value)}
-              placeholder="Search by activity or detail"
-              aria-label="Search history by activity or detail"
+              placeholder={t("Search by activity or detail", "Tìm theo hoạt động hoặc chi tiết")}
+              aria-label={t("Search history by activity or detail", "Tìm lịch sử theo hoạt động hoặc chi tiết")}
             />
             <input
               type="date"
               value={dateFilter}
               onChange={(event) => setDateFilter(event.target.value)}
-              aria-label="Search by date"
+              aria-label={t("Search by date", "Tìm theo ngày")}
             />
             <select
               value={topicFilter}
               onChange={(event) => setTopicFilter(event.target.value)}
-              aria-label="Search by topic"
+              aria-label={t("Search by topic", "Tìm theo chủ đề")}
             >
-              <option value="">All topics</option>
+              <option value="">{t("All topics", "Tất cả chủ đề")}</option>
               {topics.map((topic) => (
                 <option key={topic} value={topic}>
                   {topic}
@@ -520,9 +521,9 @@ export function History() {
             <select
               value={activityFilter}
               onChange={(event) => setActivityFilter(event.target.value)}
-              aria-label="Filter history by activity type"
+              aria-label={t("Filter history by activity type", "Lọc lịch sử theo loại hoạt động")}
             >
-              <option value="all">All activity types</option>
+              <option value="all">{t("All activity types", "Tất cả loại hoạt động")}</option>
               {activityTypes.map((type) => (
                 <option key={type} value={type}>
                   {type}
@@ -541,7 +542,7 @@ export function History() {
                   setActivityFilter("all");
                 }}
               >
-                Clear
+                {t("Clear", "Xóa bộ lọc")}
               </button>
             )}
           </div>
@@ -551,7 +552,7 @@ export function History() {
               onClick={toggleFilteredSelection}
               disabled={!filteredActivities.length}
             >
-              {allFilteredSelected ? "Deselect filtered" : "Select all filtered"}
+              {allFilteredSelected ? t("Deselect filtered", "Bỏ chọn kết quả lọc") : t("Select all filtered", "Chọn tất cả kết quả lọc")}
             </Button>{" "}
             <Button
               variant="ghost"
@@ -561,15 +562,15 @@ export function History() {
               }}
               disabled={!selectedActivities.size}
             >
-              Clear selection
+              {t("Clear selection", "Bỏ chọn")}
             </Button>
-            <span aria-live="polite">{selectedActivities.size} selected</span>{" "}
+            <span aria-live="polite">{selectedActivities.size} {t("selected", "đã chọn")}</span>{" "}
             <Button
               variant="secondary"
               onClick={() => setConfirmDelete(true)}
               disabled={!selectedActivities.size}
             >
-              Delete selected
+              {t("Delete selected", "Xóa mục đã chọn")}
             </Button>
             <Button
               variant="danger"
@@ -579,27 +580,26 @@ export function History() {
               }}
               disabled={!state.history.length}
             >
-              Clear history
+              {t("Clear history", "Xóa lịch sử")}
             </Button>
           </div>
           {confirmDelete && (
-            <div className="history-delete-confirm" role="alertdialog" aria-label="Confirm history deletion">
+            <div className="history-delete-confirm" role="alertdialog" aria-label={t("Confirm history deletion", "Xác nhận xóa lịch sử")}>
               <p>
-                Delete {selectedActivities.size} selected history record
-                {selectedActivities.size === 1 ? "" : "s"}?
+                {t(`Delete ${selectedActivities.size} selected history record${selectedActivities.size === 1 ? "" : "s"}?`, `Xóa ${selectedActivities.size} mục lịch sử đã chọn?`)}
               </p>
-              <Button onClick={removeSelected}>Confirm delete</Button>{" "}
+              <Button onClick={removeSelected}>{t("Confirm delete", "Xác nhận xóa")}</Button>{" "}
               <Button
                 variant="ghost"
                 onClick={() => setConfirmDelete(false)}
               >
-                Cancel
+                {t("Cancel", "Hủy")}
               </Button>
             </div>
           )}
           {persistenceStatus === "blocked" && (
             <p className="form-error" role="status">
-              History changes are kept for this session only and cannot be saved.
+              {t("History changes are kept for this session only and cannot be saved.", "Các thay đổi lịch sử chỉ được giữ trong phiên này và không thể lưu lại.")}
             </p>
           )}
           {filteredActivities.length ? (
@@ -620,7 +620,7 @@ export function History() {
                   <span className="ledger-state">✓</span>
                   <div>
                     <b>{activity.label}</b>
-                    <p>{activity.detail || "PlavSky demo activity"}</p>
+                    <p>{activity.detail || t("PlavSky demo activity", "Hoạt động bản demo PlavSky")}</p>
                   </div>
                   {score && <strong className="history-score">{score}</strong>}
                   <time className="studio-mono">{new Date(activity.date).toLocaleString()}</time>
@@ -628,14 +628,14 @@ export function History() {
               })}
             </Card>
           ) : (
-            <Empty title="No matching activity">
-              Try different search terms or filters.
+            <Empty title={t("No matching activity", "Không tìm thấy hoạt động phù hợp")}>
+              {t("Try different search terms or filters.", "Hãy thử từ khóa hoặc bộ lọc khác.")}
             </Empty>
           )}
         </>
       ) : (
-        <Empty title="No activity yet">
-          Your lessons and quiz results will appear here as you learn.
+        <Empty title={t("No activity yet", "Chưa có hoạt động nào")}>
+          {t("Your lessons and quiz results will appear here as you learn.", "Bài học và kết quả kiểm tra sẽ xuất hiện tại đây khi bạn học.")}
         </Empty>
       )}
     </>

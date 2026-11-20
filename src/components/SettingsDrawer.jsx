@@ -5,8 +5,6 @@ import { useGoals } from "../context/GoalsContext";
 import { useSettings } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
 
-const disclosure = "Demo Preview (client-side simulation)";
-
 function makePreviewCodes() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const random = new Uint8Array(32);
@@ -17,8 +15,8 @@ function makePreviewCodes() {
   );
 }
 
-function DemoLabel() {
-  return <span className="settings-demo-label">{disclosure}</span>;
+function DemoLabel({ label }) {
+  return <span className="settings-demo-label">{label}</span>;
 }
 
 export function SettingsDrawer({ open, onClose }) {
@@ -75,6 +73,7 @@ export function SettingsDrawer({ open, onClose }) {
   if (!open) return null;
 
   const profile = state.profile || {};
+  const roleLabel = ({ Student: t("students"), Teacher: t("teacherWorkspace"), Parent: t("parentWorkspace"), Admin: t("adminWorkspace") })[profile.role] || t("students");
   const initials = (profile.name || "?").split(/\s+/).map((part) => part[0]).slice(0, 2).join("");
   const onCompositionStart = () => { composingRef.current = true; };
   const onCompositionEnd = () => {
@@ -91,12 +90,12 @@ export function SettingsDrawer({ open, onClose }) {
   };
   const previewPasswordChange = (event) => {
     event.preventDefault();
-    if (!passwords.current) return setPasswordMessage("Enter the current password to preview this flow.");
-    if (passwords.next.length < 12) return setPasswordMessage("Use at least 12 characters for the new password.");
+    if (!passwords.current) return setPasswordMessage(t("passwordEnterCurrent"));
+    if (passwords.next.length < 12) return setPasswordMessage(t("passwordLength"));
     if (!/[a-z]/.test(passwords.next) || !/[A-Z]/.test(passwords.next) || !/\d/.test(passwords.next))
-      return setPasswordMessage("Include at least one uppercase letter, one lowercase letter, and one number.");
-    if (passwords.next !== passwords.confirm) return setPasswordMessage("The new password and confirmation do not match.");
-    setPasswordMessage("Demo preview complete. No password was changed or saved.");
+      return setPasswordMessage(t("passwordComplexity"));
+    if (passwords.next !== passwords.confirm) return setPasswordMessage(t("passwordMismatch"));
+    setPasswordMessage(t("passwordPreviewDone"));
     setPasswords({ current: "", next: "", confirm: "" });
   };
   const toggleTwoStep = (enabled) => {
@@ -132,13 +131,13 @@ export function SettingsDrawer({ open, onClose }) {
       <section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" ref={dialogRef}>
         <header className="settings-header">
           <div><span className="settings-eyebrow">PLAVSKY WORKSPACE</span><h2 id="settings-title">{t("settingsTitle")}</h2><p>{t("settingsDescription")}</p></div>
-          <button type="button" className="settings-close" onClick={onClose} aria-label="Close settings">×</button>
+          <button type="button" className="settings-close" onClick={onClose} aria-label={t("closeSettings")}>×</button>
         </header>
 
         <div className="settings-content">
           <section className="settings-section">
             <div className="settings-section-heading"><div><h3>{t("language")}</h3><p>{t("languageDescription")}</p></div></div>
-            <div className="settings-choice-row" role="group" aria-label="Language">
+            <div className="settings-choice-row" role="group" aria-label={t("languageGroup")}>
               <button type="button" aria-pressed={preferences.language === "VI"} className={preferences.language === "VI" ? "is-selected" : ""} onClick={() => setLanguage("VI")}>Tiếng Việt <small>VI</small></button>
               <button type="button" aria-pressed={preferences.language === "EN"} className={preferences.language === "EN" ? "is-selected" : ""} onClick={() => setLanguage("EN")}>English <small>EN</small></button>
             </div>
@@ -146,8 +145,8 @@ export function SettingsDrawer({ open, onClose }) {
 
           <section className="settings-section">
             <div className="settings-section-heading"><div><h3>{t("appearance")}</h3><p>{t("appearanceDescription")}</p></div></div>
-            <div className="settings-choice-row settings-theme-choices" role="group" aria-label="Appearance">
-              {[ ["dark", "Dark"], ["light", "Light"], ["auto", "Auto"] ].map(([value, label]) => <button key={value} type="button" aria-pressed={preferences.theme === value} className={preferences.theme === value ? "is-selected" : ""} onClick={() => setTheme(value)}>{label}</button>)}
+            <div className="settings-choice-row settings-theme-choices" role="group" aria-label={t("appearanceGroup")}>
+              {[ ["dark", t("themeDark")], ["light", t("themeLight")], ["auto", t("themeAuto")] ].map(([value, label]) => <button key={value} type="button" aria-pressed={preferences.theme === value} className={preferences.theme === value ? "is-selected" : ""} onClick={() => setTheme(value)}>{label}</button>)}
             </div>
           </section>
 
@@ -155,17 +154,17 @@ export function SettingsDrawer({ open, onClose }) {
             <div className="settings-section-heading"><div><h3>{t("account")}</h3><p>{t("accountDescription")}</p></div></div>
             <div className="settings-account-card">
               <span className="settings-avatar" aria-hidden="true">{initials}</span>
-              <div><strong>{profile.name || "Demo account"}</strong><span>{profile.email || "No email available"}</span></div>
-              <span className="settings-role">{profile.role || "Student"}</span>
+              <div><strong>{profile.name || t("demoAccountFallback")}</strong><span>{profile.email || t("noEmail")}</span></div>
+              <span className="settings-role">{roleLabel}</span>
             </div>
             <dl className="settings-account-details">
-              <div><dt>{t("accountId")}</dt><dd>{profile.id || "Not assigned"}</dd></div>
+              <div><dt>{t("accountId")}</dt><dd>{profile.id || t("notAssigned")}</dd></div>
               {profile.studentId && <div><dt>{t("studentId")}</dt><dd>{profile.studentId}</dd></div>}
             </dl>
           </section>
 
           <section className="settings-section">
-            <div className="settings-section-heading"><div><h3>{t("changePassword")}</h3><p>{t("passwordDescription")}</p></div><DemoLabel /></div>
+            <div className="settings-section-heading"><div><h3>{t("changePassword")}</h3><p>{t("passwordDescription")}</p></div><DemoLabel label={t("demoPreview")} /></div>
             <form className="settings-form" onSubmit={previewPasswordChange}>
               <label>{t("currentPassword")}<input ref={firstFieldRef} type="password" autoComplete="current-password" value={passwords.current} onChange={(event) => updatePassword("current", event.target.value)} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd} onKeyDown={onImeKeyDown} /></label>
               <label>{t("newPassword")}<input type="password" autoComplete="new-password" value={passwords.next} onChange={(event) => updatePassword("next", event.target.value)} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd} onKeyDown={onImeKeyDown} /></label>
@@ -176,14 +175,14 @@ export function SettingsDrawer({ open, onClose }) {
           </section>
 
           <section className="settings-section">
-            <div className="settings-section-heading"><div><h3>{t("twoStep")}</h3><p>{t("twoStepDescription")}</p></div><DemoLabel /></div>
+            <div className="settings-section-heading"><div><h3>{t("twoStep")}</h3><p>{t("twoStepDescription")}</p></div><DemoLabel label={t("demoPreview")} /></div>
             <label className="settings-toggle-row"><span><strong>{twoStepEnabled ? t("previewEnabled") : t("previewDisabled")}</strong><small>{t("previewSwitchNote")}</small></span><input type="checkbox" checked={twoStepEnabled} onChange={(event) => toggleTwoStep(event.target.checked)} /></label>
             {authenticator && <div className="settings-preview-panel"><strong>{t("previewSecret")}</strong><code>{authenticator.secret}</code><strong>{t("backupCodes")}</strong><div className="settings-backup-codes">{backupCodes.map((code) => <code key={code}>{code}</code>)}</div><small>{t("previewOnly")}</small></div>}
           </section>
 
           <section className="settings-section">
-            <div className="settings-section-heading"><div><h3>{t("session")}</h3><p>{t("sessionDescription")}</p></div><DemoLabel /></div>
-            <div className="settings-session-card"><span className="settings-session-indicator" /><div><strong>{t("currentSession")}</strong><span>{t("sessionStarted")} {sessionStartedAt.toLocaleString()}</span><span>{globalThis.navigator?.userAgent?.split(" ").slice(-2).join(" ") || "Browser session"}</span></div><span className="settings-session-status">{t("current")}</span></div>
+            <div className="settings-section-heading"><div><h3>{t("session")}</h3><p>{t("sessionDescription")}</p></div><DemoLabel label={t("demoPreview")} /></div>
+            <div className="settings-session-card"><span className="settings-session-indicator" /><div><strong>{t("currentSession")}</strong><span>{t("sessionStarted")} {sessionStartedAt.toLocaleString()}</span><span>{globalThis.navigator?.userAgent?.split(" ").slice(-2).join(" ") || t("browserSession")}</span></div><span className="settings-session-status">{t("current")}</span></div>
             <p className="settings-note">{t("sessionNote")}</p>
             <div className="settings-actions"><button type="button" className="settings-secondary" onClick={handleSignOut}>{t("signOut")}</button></div>
           </section>
@@ -192,7 +191,7 @@ export function SettingsDrawer({ open, onClose }) {
             <div className="settings-section-heading"><div><h3>{t("resetWorkspace")}</h3><p>{t("resetDescription")}</p></div></div>
             {!resetConfirm ? <button type="button" className="settings-danger-button" onClick={() => setResetConfirm(true)}>{t("resetButton")}</button> : <div className="settings-reset-confirm"><strong>{t("resetQuestion")}</strong><p>{t("resetExplanation")}</p><div><button type="button" className="settings-secondary" onClick={() => setResetConfirm(false)}>{t("cancel")}</button><button type="button" className="settings-danger-button" onClick={confirmReset}>{t("confirmReset")}</button></div></div>}
           </section>
-          {storageError && <p className="settings-feedback" role="status">Your preference is active for this visit, but browser storage could not save it.</p>}
+          {storageError && <p className="settings-feedback" role="status">{t("preferenceStorageError")}</p>}
         </div>
         <footer className="settings-footer"><span>PlavSky · {t("demoWorkspace")}</span><button type="button" className="settings-secondary" onClick={onClose}>{t("done")}</button></footer>
       </section>

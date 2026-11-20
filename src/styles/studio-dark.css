@@ -1,27 +1,29 @@
 /* Graphite Studio Dark: application-wide tokens and authenticated workspace. */
-html,
-body,
-#root {
+html[data-theme="dark"],
+html[data-theme="dark"] body,
+html[data-theme="dark"] #root {
   background-color: #181a1d;
   color-scheme: dark;
   overscroll-behavior-y: none;
 }
 
 :root {
-  color-scheme: dark;
   --studio-canvas: #181a1d;
   --studio-panel: #202327;
   --studio-raised: #272b30;
   --studio-progress-track: rgb(255 255 255 / 8%);
   --bg-surface: #202327;
+  --bg-surface-elevated: var(--studio-raised);
   --border-subtle: #32373e;
   --studio-hover: #2f343a;
   --studio-border: #32373e;
   --studio-highlight: #3a4048;
   --studio-text: #f3f4f6;
+  --text-primary: var(--studio-text);
   --studio-text-secondary: #9ca3af;
   --studio-text-muted: #8b929b;
   --studio-cyan: #22d3ee;
+  --accent-primary: var(--studio-cyan);
   --studio-teal: #14b8a6;
   --studio-emerald: #10b981;
   --studio-amber: #f59e0b;
@@ -61,6 +63,25 @@ body,
   --shadow-tactile-subtle: none;
   --shadow-sheet: none;
 }
+
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="datetime-local"] {
+  color-scheme: dark;
+}
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.9) brightness(1.15);
+  opacity: 0.9;
+}
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="datetime-local"],
+.studio-dark input[type="date"],
+.studio-dark input[type="datetime-local"] { color-scheme: dark; }
+.studio-dark input[type="date"]::-webkit-calendar-picker-indicator,
+.studio-dark input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.9) brightness(1.15);
+  opacity: 0.9;
+}
 html, body, #root { min-height: 100%; background: var(--studio-canvas); color: var(--studio-text); }
 body, button, input, select, textarea { font-family: var(--font-ui); }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--studio-cyan); outline-offset: 2px; }
@@ -93,6 +114,7 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .identity-action:hover { border-color: var(--studio-border); background: var(--studio-hover); color: var(--studio-text); }
 .app-shell .identity-action--logout:hover { border-color: var(--studio-coral); color: var(--studio-coral); }
 .app-shell .app-content { min-height: 100vh; margin-left: 220px; margin-right: 0; background: var(--studio-canvas); }
+.app-shell .student-dashboard-sections { display: flex; flex-direction: column; gap: 24px; }
 .app-shell--student .app-content { margin-right: 280px; }
 .app-shell .topbar { min-height: 64px; padding: 8px 24px; border-bottom: 1px solid var(--studio-border); background: rgb(32 35 39 / 96%); backdrop-filter: blur(12px); }
 .workspace-kicker { color: var(--studio-text-muted); }
@@ -143,6 +165,8 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .button--primary:hover { border-color: #67e8f9; background: #67e8f9; }
 .app-shell .button--secondary, .app-shell .button--outline { background: var(--studio-raised); color: var(--studio-text); }
 .app-shell .button--secondary:hover, .app-shell .button--outline:hover { border-color: var(--studio-cyan); background: var(--studio-hover); }
+.app-shell .button.secondary { border-color: var(--border-subtle); background: var(--bg-surface-elevated); color: var(--text-primary); }
+.app-shell .button.secondary:hover { border-color: var(--accent-primary); background: var(--studio-hover); color: var(--text-primary); }
 .app-shell .button--danger { border-color: var(--studio-coral); background: #3a2427; color: #fecaca; }
 .app-shell input, .app-shell select, .app-shell textarea { border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-raised); color: var(--studio-text); }
 .app-shell input::placeholder, .app-shell textarea::placeholder { color: var(--studio-text-muted); }
@@ -186,6 +210,8 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .question-editor label, .app-shell .assignment-editor label, .app-shell .assignment-review-card label { display: grid; min-width: 0; gap: 7px; color: var(--studio-text-secondary); font-size: 11px; font-weight: 700; }
 .app-shell .question-editor input, .app-shell .question-editor select, .app-shell .question-editor textarea, .app-shell .assignment-editor input, .app-shell .assignment-editor select, .app-shell .assignment-editor textarea, .app-shell .assignment-review-card input, .app-shell .assignment-review-card textarea { width: 100%; min-width: 0; }
 .app-shell input[type="checkbox"], .app-shell input[type="radio"] { width: 18px; min-width: 18px; height: 18px; min-height: 18px; flex: 0 0 18px; padding: 0; }
+html[data-theme="dark"] input[type="checkbox"] { border: 1.5px solid #475569 !important; background-color: #161b22; }
+html[data-theme="dark"] input[type="checkbox"]:checked { border-color: #38bdf8; background: #38bdf8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3.2 3.2L13 4.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat; }
 .app-shell .question-choice-editor, .app-shell .question-choice-input, .app-shell .assignment-question-row, .app-shell .assignment-preview-question, .app-shell .assignment-response-card { min-width: 0; padding: 14px; border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-raised); }
 .app-shell .analytics-metric { display: grid; gap: 6px; }
 .app-shell .analytics-metric > b { color: var(--studio-cyan); font: 600 22px/1.2 var(--font-mono); }
@@ -242,8 +268,9 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .assignment-question-picker, .app-shell .assignment-manual-grade {
   border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-panel); color: var(--studio-text); box-shadow: none;
 }
-.app-shell .goal-modal-backdrop { background: rgb(0 0 0 / 72%); }
-.app-shell .goal-modal { max-height: min(90vh, 900px); }
+.app-shell .goal-modal-backdrop { background: rgb(0 0 0 / 65%); }
+.app-shell .goal-modal { max-height: calc(100vh - 64px); }
+.app-shell .goal-modal-header, .app-shell .goal-modal-actions { background: var(--bg-surface); border-color: var(--border-subtle); }
 .app-shell .goal-modal-actions .button.secondary { background: #272b30 !important; color: #f3f4f6 !important; border: 1px solid #3e444d !important; }
 .app-shell .goal-modal-actions .button.secondary:hover { background: #32373e !important; border-color: #4b5563 !important; }
 .app-shell .goal-modal label, .app-shell .assignment-editor label, .app-shell .assignment-review-card label,
@@ -274,7 +301,8 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .assignment-buckets button.active { border-color: var(--studio-cyan); background: #20343a; color: var(--studio-text); }
 .app-shell .assignment-buckets button span { background: #343a42; color: var(--studio-text); }
 .app-shell .assignment-response-choices label { border-color: var(--studio-border); background: var(--studio-raised); color: var(--studio-text); }
-.app-shell .assignment-preview-question, .app-shell .assignment-question-row { border-color: var(--studio-border); }
+.app-shell .assignment-preview-summary, .app-shell .assignment-preview-question, .app-shell .assignment-question-row { border-color: var(--border-subtle); background: var(--bg-surface-elevated); }
+.app-shell .assignment-preview-question { border-radius: 10px; }
 .app-shell .assignment-submission-confirmation { border-color: rgb(16 185 129 / 35%); background: #182d28; color: var(--studio-text); }
 .lesson-theory-copy__translation { margin-top: 10px; padding: 10px 12px; border-left: 2px solid var(--studio-teal); background: rgb(20 184 166 / 7%); color: var(--studio-text-secondary) !important; }
 
@@ -301,8 +329,8 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .mejin-page .mejin-chat .message { max-width: min(72ch, 88%); }
 .app-shell .mejin-page .mejin-chat .message > span { border: 1px solid var(--studio-border); background: var(--studio-raised); color: var(--studio-cyan); }
 .app-shell .mejin-page .mejin-chat .message p { border: 1px solid var(--studio-border); border-radius: 4px 9px 9px 9px; background: var(--studio-raised); color: var(--studio-text); font-size: 13px; line-height: 1.7; }
-.app-shell .mejin-page .mejin-chat .message.user p { border-color: rgb(20 184 166 / 35%); border-radius: 9px 4px 9px 9px; background: #20343a; color: var(--studio-text); }
-.app-shell .mejin-page .mejin-chat .message.user > span { background: #153b39; color: #99f6e4; }
+html[data-theme="dark"] .app-shell .mejin-chat .message.user p { border-color: rgb(20 184 166 / 35%); border-radius: 9px 4px 9px 9px; background: #13262e; color: #f8fafc; }
+html[data-theme="dark"] .app-shell .mejin-page .mejin-chat .message.user > span { background: #153b39; color: #99f6e4; }
 .app-shell .mejin-page .mejin-chat .message.typing p { min-height: 34px; }
 .app-shell .mejin-page .mejin-chat .message.typing i { background: var(--studio-cyan); }
 .app-shell .mejin-page .mejin-composer { flex-shrink: 0; }
@@ -324,8 +352,10 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .student-id-compact { flex-wrap: nowrap; }
 .app-shell .student-id-display .student-id-label { color: var(--studio-text-muted); font: 700 9px/1.2 var(--font-mono); letter-spacing: .07em; white-space: nowrap; }
 .app-shell .student-id-display .student-id-value { color: var(--studio-text); font: 600 11px/1.2 var(--font-mono); letter-spacing: .04em; white-space: nowrap; }
-.app-shell .student-id-display .button { min-height: 27px; padding: 4px 8px; border: 1px solid var(--studio-border); border-radius: 4px; background: #303740; color: var(--studio-text); font-size: 10px; white-space: nowrap; }
-.app-shell .student-id-display .button:hover { border-color: var(--studio-cyan); background: var(--studio-hover); }
+.app-shell .student-id-display .button { min-height: 27px; padding: 4px 8px; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--bg-surface-elevated); color: var(--text-primary); font-size: 10px; white-space: nowrap; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.app-shell .student-id-display .button:hover:not(:disabled) { border-color: var(--accent-primary); background: var(--studio-hover); color: var(--text-primary); }
+.app-shell .student-id-display .button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.app-shell .student-id-display .button.is-copied { border-color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-surface-elevated)); color: var(--text-primary); }
 .app-shell .student-id-copy-status { position: absolute; top: calc(100% + 4px); right: 0; z-index: 2; width: max-content; max-width: 240px; color: var(--studio-teal); font-size: 10px; }
 .app-shell .profile-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px; margin-top: 8px; }
 .app-shell .profile-form-actions .button { min-width: 120px; }
@@ -664,7 +694,7 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .lesson-mejin .mejin-messages { min-height: 220px; max-height: 360px; }
 .lesson-mejin .message p, .lesson-mejin .mejin-compose textarea { border: 1px solid var(--studio-border); background: var(--studio-raised); color: var(--studio-text); }
 .lesson-mejin .mejin-chat .message > span { background: var(--studio-highlight); color: var(--studio-cyan); }
-.lesson-mejin .mejin-chat .message.user p { background: var(--studio-raised); color: var(--studio-text); }
+html[data-theme="dark"] .lesson-mejin .mejin-chat .message.user p { background: var(--studio-raised); color: var(--studio-text); }
 .lesson-mejin .mejin-chat .prompt-chips button { border: 1px solid var(--studio-border); background: var(--studio-raised); color: var(--studio-text-secondary); }
 .lesson-mejin .mejin-chat .prompt-chips button:hover { border-color: var(--studio-teal); color: var(--studio-text); }
 .lesson-mejin .mejin-chat .message.typing i { background: var(--studio-cyan); }
@@ -751,6 +781,8 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .parent-connect-card h2, .parent-progress-details h2 { margin: 0 0 8px; font-size: 16px; }
 .parent-connect-card p { color: var(--studio-text-secondary); font-size: 12px; }
 .parent-connect-card form { margin-top: 14px; }
+.app-shell .admin-recent-activity { display: block; }
+.app-shell .admin-recent-activity > .section-head.compact { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .parent-connections-list { display: grid; gap: 12px; margin-top: 24px; }
 .parent-progress-section { margin-bottom: 20px; }
 .parent-mastery-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 12px; }
@@ -775,5 +807,29 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .parent-goal-form-card label { display: grid; gap: 5px; color: var(--studio-text-secondary); font-size: 11px; }
 .parent-goal-actions { display: flex; gap: 8px; margin-top: 12px; }
 html[data-theme="light"] .app-shell .progress { background: #e1e7ed; }
+html[data-theme="light"] .auth-copy .auth-lockup .plavsky-emblem { --plavsky-mark-foreground: #0f172a; }
+html[data-theme="light"] .auth-copy .auth-lockup .plavsky-wordmark { color: #0f172a; }
+html[data-theme="light"] {
+  --bg-surface-elevated: var(--studio-raised);
+  --text-primary: var(--studio-text);
+  --accent-primary: var(--studio-cyan);
+}
+body:has(.public-header) main .public-primary-cta,
+.public-header .public-primary-cta { background: #0284C7 !important; color: #FFFFFF !important; font-weight: 600 !important; }
+body:has(.public-header) main .public-primary-cta:hover,
+.public-header .public-primary-cta:hover { background: #0369A1 !important; color: #FFFFFF !important; }
+body:has(.public-header) .about-grid .about-feature-card { border-color: #dce8f1; border-top: 3px solid var(--about-accent); background: #fff; color: #0f172a; box-shadow: 0 12px 30px rgba(15,42,68,.08); }
+body:has(.public-header) .about-feature-card h2 { color: #0f172a; }
+body:has(.public-header) .about-feature-card p { color: #526174; }
+@media (max-width: 900px) { .about-grid { grid-template-columns: 1fr; } .about-grid .card p { min-height: 0; } }
 @media (max-width: 760px) { .parent-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .parent-overview-columns, .parent-progress-details { grid-template-columns: minmax(0,1fr); } .parent-page-heading { align-items: stretch; flex-direction: column; } .parent-student-switcher { width: 100%; } }
 @media (max-width: 430px) { .parent-mastery-grid { grid-template-columns: minmax(0,1fr); } .parent-assignment-heading { flex-direction: column; } .parent-kpi-card { padding: 13px; } .parent-kpi-card > strong { font-size: 23px; } }
+
+/* Final button contrast contract for Graphite Studio Dark Mode. */
+html[data-theme="dark"] .button.primary, html[data-theme="dark"] .button--primary, html[data-theme="dark"] button.primary, html[data-theme="dark"] .public-primary-cta { border-color: #0369a1 !important; background: #0369a1 !important; color: #fff !important; }
+html[data-theme="dark"] .button.primary:hover:not(:disabled), html[data-theme="dark"] .button--primary:hover:not(:disabled), html[data-theme="dark"] button.primary:hover:not(:disabled), html[data-theme="dark"] .public-primary-cta:hover { border-color: #075985 !important; background: #075985 !important; color: #fff !important; }
+html[data-theme="dark"] .button.secondary, html[data-theme="dark"] .button--secondary, html[data-theme="dark"] .button--outline, html[data-theme="dark"] button.secondary { border: 1px solid #334155 !important; background: #1e293b !important; color: #f8fafc !important; }
+html[data-theme="dark"] .button.ghost, html[data-theme="dark"] .button--ghost { border: 1px solid #334155 !important; background: #1e293b !important; color: #f8fafc !important; }
+html[data-theme="dark"] .button.danger, html[data-theme="dark"] .button--danger, html[data-theme="dark"] button.danger, html[data-theme="dark"] .delete-btn { border-color: #dc2626 !important; background: #dc2626 !important; color: #fff !important; }
+html[data-theme="dark"] .button:disabled, html[data-theme="dark"] button:disabled { border-color: #475569 !important; background: #475569 !important; color: #fff !important; opacity: 1 !important; }
+html[data-theme="dark"] .student-id-display .button:hover:not(:disabled) { border-color: #22d3ee !important; background: #2f343a !important; color: #f3f4f6 !important; }

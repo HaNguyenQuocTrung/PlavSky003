@@ -47,7 +47,7 @@ test("language and appearance preferences update live and persist after reload",
   await expect(dialog.getByRole("heading", { name: "Cài đặt" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tiếp tục tiến về phía trước." })).toBeVisible();
   await dialog.getByRole("heading", { name: "Giao diện" }).waitFor();
-  await dialog.getByRole("button", { name: "Light" }).click();
+  await dialog.getByRole("button", { name: "Sáng" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await dialog.getByRole("button", { name: "Hoàn tất" }).click();
   await expect(page.getByRole("link", { name: /Lộ trình học/ }).first()).toBeVisible();
