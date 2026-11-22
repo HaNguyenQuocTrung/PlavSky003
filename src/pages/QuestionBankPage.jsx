@@ -77,7 +77,8 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
         <h2 id="question-editor-title">{initialQuestion ? t("Edit question", "Chỉnh sửa câu hỏi") : t("Create a question", "Tạo câu hỏi")}</h2>
         <button className="editor-modal-close" type="button" aria-label={t("Close", "Đóng")} onClick={onCancel}>×</button>
       </div>
-      <form onSubmit={submit} noValidate>
+      <form className="editor-modal-form" onSubmit={submit} noValidate>
+        <div className="editor-modal-body question-editor-body">
         <div className="question-editor-grid">
           <label>
             {t("Question type", "Loại câu hỏi")}
@@ -290,7 +291,8 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="form-success" role="status">{notice}</p>}
-        <div className="question-editor-actions">
+        </div>
+        <div className="question-editor-actions editor-modal-footer">
           <Button type="submit">{initialQuestion ? t("Save changes", "Lưu thay đổi") : t("Save question", "Lưu câu hỏi")}</Button>
           {onCancel && (
             <Button type="button" variant="secondary" onClick={onCancel}>

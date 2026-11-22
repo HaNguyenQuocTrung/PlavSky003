@@ -70,7 +70,6 @@ function StudentDetail({ student }) {
       </div>
       <div className="analytics-metrics">
         <Metric value={`${progressPercent}%`} label={t("Overall lesson completion", "Tỷ lệ hoàn thành bài học")} />
-        <Metric value={student.xp} label={t("Recorded XP", "XP đã ghi nhận")} />
         <Metric
           value={`${completedLessons}/${totalLessons}`}
           label={t("Completed lessons", "Bài học đã hoàn thành")}
@@ -611,7 +610,6 @@ export default function TeacherAnalytics() {
                       <ProgressBar value={percent} label={t("Learning path lessons", "Bài học trong lộ trình")} />
                       <div className="analytics-roster-meta">
                         <span>{student.completedLessons} {t("lessons", "bài học")}</span>
-                        <span>{student.xp} XP</span>
                         <span>
                           {student.averageQuizPercentage === null
                             ? t("Quiz data unavailable", "Không có dữ liệu kiểm tra")

@@ -119,7 +119,23 @@ function RoleDashboardSection({ id, title, description, status, action }) {
 }
 
 function TeacherDashboard({ name }) {
-  const { t } = useSettings();
+  const { t, preferences } = useSettings();
+  const { state, getTeacherAssignmentSubmissions } = useDemo();
+  const tr = (en, vi) => preferences.language === "VI" ? vi : en;
+  const email = (state.profile.email || "").trim().toLowerCase();
+  const classrooms = (Array.isArray(state.classrooms) ? state.classrooms : [])
+    .filter((item) => item.teacherEmail === email);
+  const assignments = (Array.isArray(state.assignments) ? state.assignments : [])
+    .filter((item) => item.teacherEmail === email);
+  const students = new Set(classrooms.flatMap((item) => Array.isArray(item.members) ? item.members : []));
+  const activeAssignments = assignments.filter((item) => item.status === "published");
+  const recentSubmissions = assignments.flatMap((assignment) =>
+    getTeacherAssignmentSubmissions(assignment.id)
+      .filter((submission) => submission.status === "submitted")
+      .map((submission) => ({ ...submission, assignmentTitle: assignment.title })),
+  ).sort((a, b) => new Date(b.submittedAt || b.updatedAt || 0) - new Date(a.submittedAt || a.updatedAt || 0)).slice(0, 5);
+  const pendingReviews = assignments.reduce((total, assignment) =>
+    total + getTeacherAssignmentSubmissions(assignment.id).filter((item) => item.status === "submitted").length, 0);
   return (
     <>
       <div className="page-title">
@@ -130,31 +146,25 @@ function TeacherDashboard({ name }) {
         </div>
         <Button to="/classrooms">{t("manageClassrooms")} →</Button>
       </div>
-      <div className="role-dashboard-grid">
-        <RoleDashboardSection
-          id="classroom"
-          title={t("classroomManagement")}
-          description="Your classroom overview will appear here when classroom workflows are introduced."
-          status="CLASSROOM"
-        />
-        <RoleDashboardSection
-          id="students"
-          title={t("students")}
-          description="No student roster is connected in this frontend demo."
-          status="LEARNERS"
-        />
-        <RoleDashboardSection
-          id="assignments"
-          title={t("assignments")}
-          description="Assignment creation and tracking are planned for a later phase."
-          status="TEACHING"
-        />
-        <RoleDashboardSection
-          id="class-performance"
-          title={t("classPerformance")}
-          description="Class-wide performance insights will be shown when classroom data is available."
-          status="OVERVIEW"
-        />
+      <section className="teacher-overview-kpis" aria-label={tr("Teaching overview metrics", "Chỉ số tổng quan giảng dạy")}>
+        {[
+          [tr("Classrooms", "Lớp học"), classrooms.length, "▦"],
+          [tr("Total Students", "Tổng học sinh"), students.size, "♙"],
+          [tr("Active Assignments", "Bài tập đang hoạt động"), activeAssignments.length, "▣"],
+          [tr("Pending Reviews", "Bài cần chấm"), pendingReviews, "◷"],
+        ].map(([label, value, icon]) => <Card className="teacher-kpi-card" key={label}><span aria-hidden="true">{icon}</span><small>{label}</small><strong>{value}</strong></Card>)}
+      </section>
+      <div className="teacher-overview-grid">
+        <Card className="teacher-overview-panel teacher-submissions-panel">
+          <div className="section-head compact"><div><span className="eyebrow">{tr("REVIEW QUEUE", "HÀNG ĐỢI CHẤM BÀI")}</span><h2>{tr("Recent student submissions", "Bài nộp gần đây")}</h2></div><span className="teacher-panel-count">{pendingReviews}</span></div>
+          {recentSubmissions.length ? <div className="teacher-overview-list">{recentSubmissions.map((submission) => <Link className="teacher-overview-row" key={submission.id} to={`/assignments/${submission.assignmentId}/submissions`}><span><b>{submission.studentName || submission.studentEmail}</b><small>{submission.assignmentTitle}</small></span><span>{tr("Review", "Chấm bài")} →</span></Link>)}</div> : <p className="teacher-empty-note">{tr("No submissions need grading right now.", "Hiện chưa có bài nộp nào cần chấm.")}</p>}
+          <Link className="teacher-panel-link" to="/teacher-analytics">{tr("View teaching analytics", "Xem phân tích giảng dạy")} →</Link>
+        </Card>
+        <Card className="teacher-overview-panel">
+          <div className="section-head compact"><div><span className="eyebrow">{tr("YOUR TEACHING SPACE", "KHÔNG GIAN GIẢNG DẠY")}</span><h2>{tr("Your classrooms", "Lớp học của bạn")}</h2></div><Link to="/classrooms">{tr("Manage", "Quản lý")} →</Link></div>
+          {classrooms.length ? <div className="teacher-overview-list">{classrooms.slice(0, 5).map((classroom) => <Link className="teacher-overview-row" key={classroom.id} to="/classrooms"><span><b>{classroom.name}</b><small>{classroom.subject} · {classroom.gradeLevel}</small></span><span>{(classroom.members || []).length} {tr("students", "học sinh")}</span></Link>)}</div> : <p className="teacher-empty-note">{tr("Create your first classroom to start inviting students.", "Tạo lớp học đầu tiên để bắt đầu mời học sinh.")}</p>}
+          <div className="teacher-quick-actions"><h3>{tr("Quick actions", "Thao tác nhanh")}</h3><Link to="/assignments">＋ {tr("Create assignment", "Tạo bài tập")}</Link><Link to="/question-bank">＋ {tr("Manage Question Bank", "Quản lý ngân hàng câu hỏi")}</Link><Link to="/classrooms">＋ {tr("Create classroom", "Tạo lớp học")}</Link></div>
+        </Card>
       </div>
     </>
   );
@@ -166,6 +176,7 @@ function StudentConnections() {
     respondToParentConnection,
     removeParentConnection,
   } = useDemo();
+  const { t } = useSettings();
   const [error, setError] = useState("");
   const email = state.profile.email.trim().toLowerCase();
   const connections = (Array.isArray(state.parentStudentConnections)
@@ -177,25 +188,28 @@ function StudentConnections() {
   const accounts = getStoredAccounts(state);
   const respond = (id, status) => {
     const result = respondToParentConnection(id, status);
-    setError(result.error || "");
+    const errorKeys = {
+      "This connection response is not available.": "parentConnectionResponseUnavailable",
+      "This request is no longer pending.": "parentConnectionNoLongerPending",
+      "You are already connected to another Parent.": "alreadyConnectedToAnotherParent",
+    };
+    setError(result.error ? t(errorKeys[result.error] || result.error) : "");
   };
 
   return (
     <>
       <section className="connection-list">
         <div className="section-head compact">
-          <h2>Parent connections</h2>
+          <h2>{t("parentConnections")}</h2>
         </div>
         <p className="muted">
-          Approve a Parent before sharing your learning overview. Your Student
-          ID is required to send a request.
+          {t("parentConnectionsDescription")}
         </p>
         {error && <p className="form-error">{error}</p>}
         {connections.length === 0 ? (
           <Card>
-            <Empty title="No Parent connection requests">
-              Requests will appear here when a Parent enters your Student ID.
-              Your learning data remains private unless you approve.
+            <Empty title={t("noParentConnectionRequests")}>
+              {t("parentConnectionRequestsHelp")}
             </Empty>
           </Card>
         ) : (
@@ -205,32 +219,32 @@ function StudentConnections() {
             );
             const isPending = connection.status === "pending";
             return (
-              <Card className="connection-record" key={connection.id}>
+              <Card className="connection-record" key={connection.id} data-notification-target={connection.id}>
                 <div className="connection-record-heading">
                   <div>
-                    <h3>{parent?.profile.name || "Parent account"}</h3>
+            <h3>{parent?.profile.name || t("parentAccount")}</h3>
                     {parent?.profile.email && (
                       <p className="muted">{parent.profile.email}</p>
                     )}
                   </div>
                   <span className={`connection-status ${connection.status}`}>
-                    {connection.status}
+                    {t(connection.status)}
                   </span>
                 </div>
                 {isPending && (
                   <>
                     <p className="muted">
-                      Approve to share your learning overview with this Parent.
+                      {t("approveParentOverview")}
                     </p>
                     <div className="connection-actions">
                       <Button onClick={() => respond(connection.id, "approved")}>
-                        Approve
+                        {t("approve")}
                       </Button>
                       <Button
                         variant="secondary"
                         onClick={() => respond(connection.id, "rejected")}
                       >
-                        Reject
+                        {t("reject")}
                       </Button>
                     </div>
                   </>
@@ -238,19 +252,19 @@ function StudentConnections() {
                 {connection.status === "approved" && (
                   <>
                     <p className="muted">
-                      This Parent can view your learning overview.
+                      {t("parentCanViewOverview")}
                     </p>
                     <Button
                       variant="ghost"
                       onClick={() => removeParentConnection(connection.id)}
                     >
-                      Disconnect Parent
+                      {t("disconnectParent")}
                     </Button>
                   </>
                 )}
                 {connection.status === "rejected" && (
                   <p className="muted">
-                    You rejected this connection request.
+                    {t("rejectedParentConnection")}
                   </p>
                 )}
               </Card>

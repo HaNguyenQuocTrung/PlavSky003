@@ -6,6 +6,7 @@ import { createClassroomRepository } from "../../src/repositories/classroomRepos
 import { createProgressRepository } from "../../src/repositories/progressRepository";
 import { createConnectionRepository } from "../../src/repositories/connectionRepository";
 import { createFeedbackRepository } from "../../src/repositories/feedbackRepository";
+import { createNotificationRepository } from "../../src/repositories/notificationRepository";
 import { hydrateWorkspaceRepositories, persistWorkspaceRepositories } from "../../src/services/workspaceRepository";
 
 function memoryStorage() {
@@ -76,5 +77,32 @@ describe("local repository adapters", () => {
     expect(reloaded.assignments[0].id).toBe("assignment-1");
     expect(reloaded.progress).toEqual({ "html-css": ["html-foundations"] });
     expect(reloaded.quizResults["html-css-quiz"].score).toBe(2);
+  });
+});
+
+describe("notification repository", () => {
+  it("creates localized notifications, scopes unread counts, and marks one or all as read", async () => {
+    const storage = memoryStorage();
+    let sequence = 0;
+    const repository = createNotificationRepository({
+      storageProvider: () => storage,
+      idFactory: () => `notification-${++sequence}`,
+      now: () => "2026-11-20T08:00:00.000Z",
+    });
+    const first = await repository.createNotification({
+      userId: "student@example.test", role: "Student", type: "assignment",
+      title: { en: "New assignment", vi: "Bài tập mới" },
+      body: { en: "Complete the work.", vi: "Hoàn thành bài tập." }, route: "/assignments",
+    });
+    await repository.createNotification({ userId: "student@example.test", body: { en: "Review ready" } });
+    await repository.createNotification({ userId: "teacher@example.test", body: { en: "Submission received" } });
+    expect(await repository.getUnreadCount("student@example.test")).toBe(2);
+    expect(await repository.listByUser("student@example.test")).toHaveLength(2);
+    expect((await repository.listByUser("student@example.test", { unreadOnly: true })).find((item) => item.id === first.id).title.vi).toBe("Bài tập mới");
+    await repository.markAsRead(first.id, "student@example.test");
+    expect(await repository.getUnreadCount("student@example.test")).toBe(1);
+    expect(await repository.markAllAsRead("student@example.test")).toBe(1);
+    expect(await repository.getUnreadCount("student@example.test")).toBe(0);
+    expect(await repository.getUnreadCount("teacher@example.test")).toBe(1);
   });
 });

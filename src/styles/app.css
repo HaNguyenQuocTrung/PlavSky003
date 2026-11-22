@@ -1887,6 +1887,21 @@ html[data-theme="light"] .student-id-display .button:hover:not(:disabled) { bord
     right: 12px;
     bottom: 84px;
   }
+  .auth-page > .global-feedback,
+  .public-header + main + .global-feedback {
+    position: relative;
+    inset: auto;
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 18px 16px;
+  }
+  .auth-page > .global-feedback .global-feedback-panel,
+  .public-header + main + .global-feedback .global-feedback-panel {
+    right: 0;
+    bottom: calc(100% + 8px);
+    width: calc(100vw - 36px);
+    max-height: calc(100dvh - 140px);
+  }
   .global-feedback-panel {
     right: 0;
     width: calc(100vw - 24px);
@@ -3140,18 +3155,8 @@ html[data-theme="light"] input[type="date"],
 html[data-theme="light"] input[type="datetime-local"] {
   color-scheme: light;
 }
-html[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator,
-html[data-theme="light"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-  filter: none;
-  opacity: 1;
-}
 html[data-theme="dark"] input[type="date"],
 html[data-theme="dark"] input[type="datetime-local"] { color-scheme: dark !important; }
-html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
-html[data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.9) brightness(1.15) !important;
-  opacity: 0.9 !important;
-}
 html[data-theme="light"] input[type="checkbox"]:checked,
 html[data-theme="light"] .app-shell input[type="checkbox"]:checked,
 html[data-theme="light"] .auth-form input[type="checkbox"]:checked {
@@ -3199,3 +3204,36 @@ html[data-theme="dark"] .auth-form .button.primary:not(:disabled) {
     flex-direction: column;
   }
 }
+
+/* Spec 018: modal shells keep actions visible while only the form body scrolls. */
+.editor-modal-backdrop,
+.goal-modal-backdrop,
+.classroom-modal-backdrop { z-index: 1000 !important; }
+.editor-modal-window { max-height: 85vh; overflow: hidden; padding-bottom: 0; }
+.editor-modal-header { flex: 0 0 auto; position: relative; }
+.editor-modal-form { display: flex !important; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; gap: 0 !important; }
+.editor-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 2px 18px 0; }
+.editor-modal-footer { position: relative; flex: 0 0 auto; margin: 0 !important; padding: 14px 0 2px; border-top: 1px solid var(--border-subtle, var(--line)); background: var(--bg-surface, #fff); }
+.assignment-editor.editor-modal-window,
+.question-editor.editor-modal-window { display: flex; flex-direction: column; }
+.assignment-editor .assignment-form-body,
+.question-editor .question-editor-body { display: grid; align-content: start; gap: 14px; }
+.assignment-editor .assignment-form-actions,
+.question-editor .question-editor-actions { margin: 0; }
+.classroom-edit-modal { display: flex; flex-direction: column; max-height: 85vh; overflow: hidden; }
+.classroom-edit-modal .classroom-edit-modal-heading { flex: 0 0 auto; margin-bottom: 12px; }
+.classroom-modal-form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
+.classroom-modal-form .classroom-form-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 12px; padding: 4px 4px 16px 0; }
+.classroom-modal-form .classroom-form-actions { flex: 0 0 auto; padding-top: 14px; border-top: 1px solid var(--line); }
+.goal-modal { display: flex; flex-direction: column; max-height: 85vh; overflow: hidden; padding-bottom: 0; }
+.goal-modal-header { flex: 0 0 auto; margin: -32px -32px 0; }
+.goal-modal-form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
+.goal-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 4px 12px 0; }
+.goal-modal-body > p { margin-bottom: 16px; }
+.goal-modal-form .goal-modal-actions { flex: 0 0 auto; margin: 0; padding: 14px 0 2px; border-top: 1px solid var(--line); background: var(--bg-surface, #fff); }
+
+/* Calendar controls remain visible inside nested modal and themed containers. */
+html[data-theme="light"] input[type="date"],
+html[data-theme="light"] input[type="datetime-local"] { color-scheme: light !important; }
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="datetime-local"] { color-scheme: dark !important; }

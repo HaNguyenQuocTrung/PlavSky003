@@ -118,7 +118,7 @@ export function AdminAccounts() {
       ) : (
         <div className="admin-record-list">
           {filtered.map((account) => (
-            <Card className="admin-record" key={account.email}>
+            <Card className="admin-record" key={account.email} data-notification-target={account.email}>
               <div className="admin-record-heading">
                 <div>
                   <h2>{account.profile.name || t("Unnamed account", "Tài khoản chưa có tên")}</h2>
@@ -158,7 +158,6 @@ export function AdminAccounts() {
                   <div className="admin-account-inspection">
                     <h3>{t("Learning records", "Dữ liệu học tập")}</h3>
                     <p>
-                      XP: {Number.isFinite(account.xp) ? account.xp : t("Unavailable", "Không có dữ liệu")} ·
                       {t("Completed lessons:", "Bài học đã hoàn thành:")} {Object.values(account.progress || {}).reduce(
                         (count, lessons) => count + (Array.isArray(lessons) ? lessons.length : 0),
                         0,
@@ -419,7 +418,7 @@ export function AdminFeedback() {
       ) : (
         <div className="admin-record-list">
           {filtered.map((item) => (
-            <Card className="admin-record admin-feedback-record" key={item.id}>
+            <Card className="admin-record admin-feedback-record" key={item.id} data-notification-target={item.id}>
               <div className="admin-record-heading">
                 <span className="badge">{item.category}</span>
                 <span className={`feedback-status ${item.status?.toLowerCase().replaceAll(" ", "-")}`}>

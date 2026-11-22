@@ -186,3 +186,7 @@ body:has(.public-header) .public-primary-cta:hover { background: #075985; color:
   font-weight: 700;
   margin-bottom: 20px;
 }
+
+/* Date picker icon visibility is independent of surrounding component styles. */
+html[data-theme="light"] input[type="date"], html[data-theme="light"] input[type="datetime-local"] { color-scheme: light !important; }
+html[data-theme="dark"] input[type="date"], html[data-theme="dark"] input[type="datetime-local"] { color-scheme: dark !important; }

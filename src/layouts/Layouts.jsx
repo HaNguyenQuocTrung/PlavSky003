@@ -15,6 +15,7 @@ import { SettingsDrawer } from "../components/SettingsDrawer";
 import { useSettings } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
 import { WorkspaceErrorBoundary } from "../components/WorkspaceErrorBoundary";
+import { NotificationBell } from "../components/NotificationBell";
 const navTranslationKeys = {
   Overview: "overview", Classrooms: "classrooms", Assignments: "assignments",
   "My Goals": "goals", "Learning paths": "learningPaths", "Mejin AI Tutor": "mejin",
@@ -106,19 +107,21 @@ const adminRoutes = ["/admin"];
 const parentRoutes = ["/parent/connections", "/parent/progress", "/parent/assignments", "/parent/goals"];
 
 export function PublicLayout() {
+  const { preferences } = useSettings();
+  const vi = preferences.language === "VI";
   return (
     <>
       <header className="public-header">
         <Logo />
         <nav>
-          <NavLink to="/">Home</NavLink>
-          <NavLink to="/about">About</NavLink>
-          <NavLink to="/contact">Contact</NavLink>
+          <NavLink to="/">{vi ? "Trang chủ" : "Home"}</NavLink>
+          <NavLink to="/about">{vi ? "Giới thiệu" : "About"}</NavLink>
+          <NavLink to="/contact">{vi ? "Liên hệ" : "Contact"}</NavLink>
         </nav>
         <div className="header-actions">
-          <Link to="/register">Sign up</Link>
-          <Link className="button primary small public-primary-cta" to="/register">
-            Start learning
+          <Link to="/register">{vi ? "Đăng ký" : "Sign up"}</Link>
+          <Link className="button primary small public-primary-cta" to="/login">
+            {vi ? "Bắt đầu học" : "Start learning"}
           </Link>
         </div>
       </header>
@@ -128,8 +131,8 @@ export function PublicLayout() {
       <GlobalFeedback />
       <footer>
         <Logo tone="white" />
-        <p>Thoughtful programming foundations for independent learners.</p>
-        <span>© 2026 PlavSky · Frontend demo</span>
+        <p>{vi ? "Nền tảng lập trình được thiết kế để người học chủ động phát triển." : "Thoughtful programming foundations for independent learners."}</p>
+        <span>{vi ? "© 2026 PlavSky · Bản demo frontend" : "© 2026 PlavSky · Frontend demo"}</span>
       </footer>
     </>
   );
@@ -142,6 +145,7 @@ export function AppLayout() {
   const navigate = useNavigate();
   const role = state.profile.role || "Student";
   const topbarToolsRef = useRef(null);
+  const handledNotificationNonce = useRef(null);
   const [mejinOpen, setMejinOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -153,6 +157,27 @@ export function AppLayout() {
   useEffect(() => {
     setCollapsed(focusMode);
   }, [focusMode, location.pathname]);
+  useEffect(() => {
+    const targetId = location.state?.notificationTargetId;
+    const nonce = location.state?.notificationNonce;
+    if (!targetId || !nonce || handledNotificationNonce.current === nonce) return;
+    handledNotificationNonce.current = nonce;
+    let attempts = 0;
+    let frame;
+    const findTarget = () => {
+      const target = document.getElementById(String(targetId)) ||
+        [...document.querySelectorAll("[data-notification-target]")].find((element) => element.dataset.notificationTarget === String(targetId));
+      if (!target && attempts++ < 12) { frame = window.requestAnimationFrame(findTarget); return; }
+      if (!target) return;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.classList.remove("notification-target-highlight");
+      void target.offsetWidth;
+      target.classList.add("notification-target-highlight");
+      window.setTimeout(() => target.classList.remove("notification-target-highlight"), 3000);
+    };
+    frame = window.requestAnimationFrame(findTarget);
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.pathname, location.state]);
   useEffect(() => {
     const closePopovers = (event) => {
       if (event.key === "Escape") {
@@ -287,6 +312,7 @@ export function AppLayout() {
           </div>
           <span className="demo-chip">● {t("demoWorkspace")}</span>
           <div className="topbar-tools" ref={topbarToolsRef}>
+            <NotificationBell userEmail={state.profile.email} role={role} />
             {role === "Student" && (
               <MejinWidget
                 open={mejinOpen}
@@ -332,6 +358,8 @@ export function AppLayout() {
   );
 }
 export function AuthLayout({ children, title, subtitle }) {
+  const { preferences } = useSettings();
+  const vi = preferences.language === "VI";
   return (
     <div className="auth-page">
       <Logo className="auth-logo" />
@@ -340,19 +368,20 @@ export function AuthLayout({ children, title, subtitle }) {
           <Logo tone="auto" className="auth-lockup" />
           <span className="eyebrow">PLAVSKY DEMO</span>
           <h1>
-            Learn with clarity.
+            {vi ? "Học tập rõ ràng." : "Learn with clarity."}
             <br />
-            Build with confidence.
+            {vi ? "Tự tin xây dựng." : "Build with confidence."}
           </h1>
           <p>
-            Explore a practical learning space built for steady, self-directed
-            progress.
+            {vi
+              ? "Khám phá không gian học tập thực tiễn, giúp bạn tiến bộ đều đặn theo nhịp độ của riêng mình."
+              : "Explore a practical learning space built for steady, self-directed progress."}
           </p>
           <div className="orb" />
         </div>
         <div className="auth-form">
           <Link className="back-link" to="/">
-            ← Back to home
+            {vi ? "← Về trang chủ" : "← Back to home"}
           </Link>
           <h2>{title}</h2>
           <p>{subtitle}</p>

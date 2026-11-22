@@ -116,11 +116,12 @@ test("Teacher assignment flows through Student submission, Teacher grading, Stud
   await page.locator(".assignment-question-row input[type='checkbox']").check();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Draft saved.")).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog", { name: "Create assignment draft" })).toHaveCount(0);
   page.on("dialog", (dialog) => dialog.accept());
   const assignmentCard = page.locator(".assignment-card").filter({ hasText: "HTML checkpoint" });
   await assignmentCard.getByRole("button", { name: "Publish" }).click();
   await expect(assignmentCard.locator(".feedback-status")).toContainText("published");
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem("plavsky-notifications") || "[]").some((item) => item.userId === "student-loop@example.test" && item.type === "assignment"))).toBe(true);
 
   const assignmentId = await page.evaluate(() => {
     const state = JSON.parse(localStorage.getItem("plavsky-demo") || "{}");
@@ -136,6 +137,11 @@ test("Teacher assignment flows through Student submission, Teacher grading, Stud
   await page.getByLabel("Your answer").fill("4");
   await page.getByRole("button", { name: "Submit assignment" }).click();
   await expect(page.getByRole("heading", { name: "Submission received" })).toBeVisible();
+  await expect.poll(async () => page.evaluate(() => {
+    const notifications = JSON.parse(localStorage.getItem("plavsky-notifications") || "[]");
+    return notifications.some((item) => item.userId === "teacher-loop@example.test" && item.type === "submitted") &&
+      notifications.some((item) => item.userId === "parent-loop@example.test" && item.type === "completed");
+  })).toBe(true);
 
   await switchAccount(page, teacher);
   await page.goto("/assignments");
@@ -158,6 +164,7 @@ test("Teacher assignment flows through Student submission, Teacher grading, Stud
   await page.getByLabel(/Mark \(0–1\)/).fill("1");
   await page.getByLabel("Overall feedback").fill("Correct. Well done.");
   await page.getByRole("button", { name: "Save grading" }).click();
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem("plavsky-notifications") || "[]").some((item) => item.userId === "student-loop@example.test" && item.type === "graded"))).toBe(true);
   await expect(page).toHaveURL(/\/assignments$/);
   await expect(page.getByRole("status").filter({ hasText: "Grading saved." })).toBeVisible();
   await expect(page.locator(".assignment-card").filter({ hasText: "HTML checkpoint revised" })).toBeVisible();

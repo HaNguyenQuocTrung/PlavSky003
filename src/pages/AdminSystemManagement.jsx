@@ -152,7 +152,7 @@ export function AdminConnections() {
             const parent = accounts.find((account) => account.email === connection.parentEmail);
             const student = accounts.find((account) => account.email === connection.studentEmail);
             return (
-              <Card className="admin-record" key={connection.id}>
+              <Card className="admin-record" key={connection.id} data-notification-target={connection.id}>
                 <div className="admin-record-heading">
                   <div><h2>{parent?.profile?.name || t("Parent", "Phụ huynh")} ↔ {student?.profile?.name || t("Student", "Học sinh")}</h2><p>{connection.parentEmail} · {connection.studentEmail}</p></div>
                   <span className="badge">{t(connection.status, ({ approved: "Đã phê duyệt", pending: "Đang chờ", rejected: "Đã từ chối", disconnected: "Đã ngắt kết nối" })[connection.status])}</span>
@@ -216,7 +216,7 @@ export function AdminAssignments() {
             const teacher = accounts.find((account) => account.email === assignment.teacherEmail);
             const classroom = classrooms.find((item) => item.id === assignment.classId);
             return (
-              <Card className="admin-record" key={assignment.id}>
+              <Card className="admin-record" key={assignment.id} data-notification-target={assignment.id}>
                 <div className="admin-record-heading">
                   <div><h2>{assignment.title}</h2><p>{classroom?.name || assignment.className || t("Class unavailable", "Lớp không khả dụng")} · {teacher?.profile?.name || assignment.teacherEmail}</p></div>
                   <span className="badge">{t(assignment.status, ({ draft: "Bản nháp", published: "Đã đăng", archived: "Đã lưu trữ" })[assignment.status])}</span>

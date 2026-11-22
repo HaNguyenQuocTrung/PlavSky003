@@ -20,27 +20,30 @@ const REGISTERABLE_ROLES = ["Student", "Teacher", "Parent"];
 const AUTHENTICATED_ROLES = ["Student", "Teacher", "Parent", "Admin"];
 
 export function Home() {
+  const { preferences } = useSettings();
+  const vi = preferences.language === "VI";
   return (
     <>
       <section className="hero">
         <div>
-          <span className="eyebrow">A CALMER WAY TO LEARN CODE</span>
+          <span className="eyebrow">{vi ? "CÁCH HỌC LẬP TRÌNH NHẸ NHÀNG HƠN" : "A CALMER WAY TO LEARN CODE"}</span>
           <h1>
-            Find your flow.
+            {vi ? "Tìm nhịp học của bạn." : "Find your flow."}
             <br />
-            <em>Build what’s next.</em>
+            <em>{vi ? "Tự tin xây dựng điều tiếp theo." : "Build what’s next."}</em>
           </h1>
           <p>
-            Learn web fundamentals, JavaScript, programming logic, and the
-            command line through clear lessons, runnable examples, and practice.
+            {vi
+              ? "Học nền tảng web, JavaScript, tư duy lập trình và dòng lệnh thông qua bài học rõ ràng, ví dụ có thể chạy và bài tập thực hành."
+              : "Learn web fundamentals, JavaScript, programming logic, and the command line through clear lessons, runnable examples, and practice."}
           </p>
           <div className="hero-actions">
-            <Button to="/register" className="public-primary-cta">Start learning</Button>
+            <Button to="/login" className="public-primary-cta">{vi ? "Bắt đầu học" : "Start learning"}</Button>
           </div>
           <div className="trust">
-            <span>▣ Guided lessons</span>
-            <span>◎ Active practice</span>
-            <span>↗ Your pace</span>
+            <span>▣ {vi ? "Bài học có hướng dẫn" : "Guided lessons"}</span>
+            <span>◎ {vi ? "Thực hành chủ động" : "Active practice"}</span>
+            <span>↗ {vi ? "Theo nhịp độ của bạn" : "Your pace"}</span>
           </div>
         </div>
         <div className="hero-visual">
@@ -52,65 +55,65 @@ export function Home() {
               <span>◔</span>
             </div>
             <div className="preview-body">
-              <p>GOOD MORNING, ALEX</p>
-              <h3>Keep your momentum.</h3>
+              <p>{vi ? "CHÀO BUỔI SÁNG, ALEX" : "GOOD MORNING, ALEX"}</p>
+              <h3>{vi ? "Duy trì đà học tập." : "Keep your momentum."}</h3>
               <div className="preview-course">
                 <i>JS</i>
                 <div>
                   <b>JavaScript Fundamentals</b>
                   <ProgressBar value={50} />
-                  <small>2 of 4 lessons completed</small>
+                  <small>{vi ? "Hoàn thành 2/4 bài học" : "2 of 4 lessons completed"}</small>
                 </div>
                 <span>→</span>
               </div>
               <div className="preview-stats">
                 <div>
                   <b>75</b>
-                  <small>XP earned</small>
+                  <small>{vi ? "XP tích lũy" : "XP earned"}</small>
                 </div>
                 <div>
                   <b>2</b>
-                  <small>Lessons done</small>
+                  <small>{vi ? "Bài học hoàn thành" : "Lessons done"}</small>
                 </div>
               </div>
             </div>
           </div>
           <span className="float-card">
-            ✦ <b>On a roll</b>
-            <small>2-day learning rhythm</small>
+            ✦ <b>{vi ? "Đang tiến bộ" : "On a roll"}</b>
+            <small>{vi ? "Duy trì học tập 2 ngày" : "2-day learning rhythm"}</small>
           </span>
         </div>
       </section>
       <section className="section">
         <div className="section-head">
           <div>
-            <span className="eyebrow">WHAT YOU’LL LEARN & HOW IT WORKS</span>
-            <h2>Three steps from curiosity to confidence.</h2>
+            <span className="eyebrow">{vi ? "BẠN SẼ HỌC GÌ VÀ BẮT ĐẦU RA SAO" : "WHAT YOU’LL LEARN & HOW IT WORKS"}</span>
+            <h2>{vi ? "Ba bước từ tò mò đến tự tin." : "Three steps from curiosity to confidence."}</h2>
           </div>
         </div>
         <div className="home-overview-grid">
           <article className="home-overview-card">
             <span className="home-overview-number">01</span>
             <span className="home-overview-icon" aria-hidden="true">&lt;/&gt;</span>
-            <h3>Web & Frontend Foundations</h3>
-            <p>Build clear, responsive pages with HTML, CSS, and the browser fundamentals behind the web.</p>
+            <h3>{vi ? "Nền tảng Web & Frontend" : "Web & Frontend Foundations"}</h3>
+            <p>{vi ? "Xây dựng trang web rõ ràng, thích ứng tốt với HTML, CSS và những kiến thức nền tảng về trình duyệt." : "Build clear, responsive pages with HTML, CSS, and the browser fundamentals behind the web."}</p>
           </article>
           <article className="home-overview-card">
             <span className="home-overview-number">02</span>
             <span className="home-overview-icon" aria-hidden="true">JS</span>
-            <h3>Core Programming Languages</h3>
-            <p>Learn JavaScript and programming logic through small examples that make each idea easier to apply.</p>
+            <h3>{vi ? "Ngôn ngữ lập trình cốt lõi" : "Core Programming Languages"}</h3>
+            <p>{vi ? "Học JavaScript và tư duy lập trình qua những ví dụ nhỏ giúp bạn dễ dàng áp dụng từng khái niệm." : "Learn JavaScript and programming logic through small examples that make each idea easier to apply."}</p>
           </article>
           <article className="home-overview-card">
             <span className="home-overview-number">03</span>
             <span className="home-overview-icon" aria-hidden="true">⌘</span>
-            <h3>Hands-On Practice & Guided Hints</h3>
-            <p>Practice as you go, work with Terminal and Git, and use guided hints to understand your next step.</p>
+            <h3>{vi ? "Thực hành và gợi ý có hướng dẫn" : "Hands-On Practice & Guided Hints"}</h3>
+            <p>{vi ? "Thực hành trong quá trình học, làm việc với Terminal và Git, đồng thời nhận gợi ý để hiểu bước tiếp theo." : "Practice as you go, work with Terminal and Git, and use guided hints to understand your next step."}</p>
           </article>
         </div>
         <div className="home-overview-cta">
-          <p>Ready to find your starting point?</p>
-          <Button to="/learning-paths" className="public-primary-cta">Explore Curriculum</Button>
+          <p>{vi ? "Sẵn sàng tìm điểm bắt đầu của bạn?" : "Ready to find your starting point?"}</p>
+          <Button to="/learning-paths" className="public-primary-cta">{vi ? "Khám phá lộ trình học" : "Explore Curriculum"}</Button>
         </div>
       </section>
     </>
@@ -668,7 +671,7 @@ function AuthForm({ register = false }) {
       <form onSubmit={submit} noValidate>
         {register && (
           <label>
-            Name
+            {t("Name", "Họ và tên")}
             <input
               autoComplete="name"
               value={data.name}
@@ -680,13 +683,13 @@ function AuthForm({ register = false }) {
           <label>
             {t("Account role", "Vai trò tài khoản")}
             <select aria-label={t("Account role", "Vai trò tài khoản")} value={data.role} onChange={(e) => setData({ ...data, role: e.target.value })}>
-              {AUTHENTICATED_ROLES.map((role) => <option key={role} value={role}>{role}</option>)}
+              {AUTHENTICATED_ROLES.map((role) => <option key={role} value={role}>{t(role, ({ Student: "Học sinh", Teacher: "Giáo viên", Parent: "Phụ huynh", Admin: "Quản trị viên" })[role])}</option>)}
             </select>
           </label>
         )}
         {register && (
           <label>
-            Account role
+            {t("Account role", "Vai trò tài khoản")}
             <select
               value={data.role}
               onChange={(e) =>
@@ -695,7 +698,7 @@ function AuthForm({ register = false }) {
             >
               {REGISTERABLE_ROLES.map((role) => (
                 <option key={role} value={role}>
-                  {role}
+                  {t(role, ({ Student: "Học sinh", Teacher: "Giáo viên", Parent: "Phụ huynh" })[role])}
                 </option>
               ))}
             </select>
@@ -704,7 +707,7 @@ function AuthForm({ register = false }) {
         {register && data.role === "Student" && (
           <>
             <label>
-              Enrollment year
+              {t("Enrollment year", "Năm nhập học")}
               <input
                 type="number"
                 min="1900"
@@ -717,19 +720,17 @@ function AuthForm({ register = false }) {
               />
             </label>
             <label>
-              Learning focus
+              {t("Learning focus", "Lĩnh vực học tập")}
               <select
                 value={data.learningFocus}
                 onChange={(e) =>
                   setData({ ...data, learningFocus: e.target.value })
                 }
               >
-                <option value="">Choose a learning focus</option>
-                <option value="Web development">Web development</option>
-                <option value="Programming fundamentals">
-                  Programming fundamentals
-                </option>
-                <option value="Command line">Command line</option>
+                <option value="">{t("Choose a learning focus", "Chọn lĩnh vực học tập")}</option>
+                <option value="Web development">{t("Web development", "Phát triển web")}</option>
+                <option value="Programming fundamentals">{t("Programming fundamentals", "Lập trình cơ bản")}</option>
+                <option value="Command line">{t("Command line", "Dòng lệnh")}</option>
               </select>
             </label>
           </>
@@ -737,7 +738,7 @@ function AuthForm({ register = false }) {
         {register && data.role === "Teacher" && (
           <>
             <label>
-              School or organization
+              {t("School or organization", "Trường học hoặc tổ chức")}
               <input
                 autoComplete="organization"
                 value={data.organization}
@@ -747,7 +748,7 @@ function AuthForm({ register = false }) {
               />
             </label>
             <label>
-              Admin-issued Teacher Registration Code
+              {t("Admin-issued Teacher Registration Code", "Mã đăng ký giáo viên do Admin cấp")}
               <input
                 autoComplete="off"
                 value={data.registrationCode}
@@ -757,8 +758,7 @@ function AuthForm({ register = false }) {
               />
             </label>
             <p className="registration-note">
-              Enter an active code created in the Admin demo workspace. Codes
-              are stored in this browser and are not secure authorization.
+              {t("Enter an active code created in the Admin demo workspace. Codes are stored in this browser and are not secure authorization.", "Nhập mã còn hiệu lực được tạo trong không gian quản trị demo. Mã được lưu trong trình duyệt này và không phải cơ chế xác thực an toàn.")}
             </p>
           </>
         )}
@@ -776,16 +776,16 @@ function AuthForm({ register = false }) {
               />
             </label>
             <label>
-              Relationship to learner
+              {t("Relationship to learner", "Mối quan hệ với học sinh")}
               <select
                 value={data.relationship}
                 onChange={(e) =>
                   setData({ ...data, relationship: e.target.value })
                 }
               >
-                <option value="">Choose a relationship</option>
-                <option value="Parent">Parent</option>
-                <option value="Guardian">Guardian</option>
+                <option value="">{t("Choose a relationship", "Chọn mối quan hệ")}</option>
+                <option value="Parent">{t("Parent", "Phụ huynh")}</option>
+                <option value="Guardian">{t("Guardian", "Người giám hộ")}</option>
               </select>
             </label>
           </>
@@ -814,7 +814,7 @@ function AuthForm({ register = false }) {
         {register && <div className="password-strength" aria-live="polite"><strong>{t("Password requirements", "Yêu cầu mật khẩu")}</strong><ul>{passwordRequirements.map((item) => <li key={item.id} data-met={item.met}>{item.met ? "✓" : "○"} {t(item.label, ({ length: "Ít nhất 12 ký tự", lower: "Một chữ thường", upper: "Một chữ hoa", number: "Một chữ số", symbol: "Một ký tự đặc biệt" })[item.id])}</li>)}</ul></div>}
         {register && (
           <label>
-            Confirm password
+            {t("Confirm password", "Xác nhận mật khẩu")}
             <input
               type="password"
               autoComplete="new-password"
@@ -825,8 +825,7 @@ function AuthForm({ register = false }) {
         )}
         {register && (
           <p className="registration-note">
-            This demo stores profile details in this browser. Roles are
-            informational and do not provide secure access control.
+            {t("This demo stores profile details in this browser. Roles are informational and do not provide secure access control.", "Bản demo lưu thông tin hồ sơ trong trình duyệt này. Vai trò chỉ mang tính thông tin và không cung cấp cơ chế kiểm soát truy cập an toàn.")}
           </p>
         )}
         <CaptchaWidget language={language} onChange={updateCaptcha} />
@@ -843,14 +842,14 @@ function AuthForm({ register = false }) {
           {googleError && <p className="form-error" role="alert">{googleError}</p>}
         </div>
         <p className="form-foot">
-          {register ? "Already exploring? " : "New to PlavSky? "}
+          {register ? t("Already exploring? ", "Đã sẵn sàng khám phá? ") : t("New to PlavSky? ", "Mới đến với PlavSky? ")}
           <Link to={register ? "/login" : "/register"}>
-            {register ? "Sign in" : "Create a demo profile"}
+            {register ? t("Sign in", "Đăng nhập") : t("Create a demo profile", "Tạo hồ sơ demo")}
           </Link>
         </p>
         {!register && (
           <p className="form-foot">
-            First-time demo setup? <Link to="/admin-bootstrap">Initialize Demo Admin</Link>
+            {t("First-time demo setup? ", "Lần đầu thiết lập bản demo? ")} <Link to="/admin-bootstrap">{t("Initialize Demo Admin", "Khởi tạo quản trị viên demo")}</Link>
           </p>
         )}
       </form>

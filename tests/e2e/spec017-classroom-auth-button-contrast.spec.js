@@ -28,6 +28,8 @@ test("Teacher can edit and persist classroom details and status", async ({ page 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Edit classroom" });
   await expect(dialog).toBeVisible();
+  const layers = await dialog.evaluate((element) => ({ modal: Number(getComputedStyle(document.querySelector(".classroom-modal-backdrop")).zIndex), navbar: Number(getComputedStyle(document.querySelector(".topbar")).zIndex) }));
+  expect(layers.modal).toBeGreaterThan(layers.navbar);
   await dialog.getByLabel("Class name").fill("Updated classroom");
   await dialog.getByLabel("Description").fill("Updated classroom description");
   await dialog.getByLabel("Classroom status").selectOption("active");

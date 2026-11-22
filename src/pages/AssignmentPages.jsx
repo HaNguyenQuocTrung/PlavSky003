@@ -152,7 +152,8 @@ function AssignmentForm({
         <h2 id="assignment-editor-title">{initialValue ? t("Edit assignment", "Chỉnh sửa bài tập") : t("Create assignment draft", "Tạo bản nháp bài tập")}</h2>
         <button className="editor-modal-close" type="button" aria-label={t("Close", "Đóng")} onClick={onCancel}>×</button>
       </div>
-      <form onSubmit={save} noValidate>
+      <form className="editor-modal-form" onSubmit={save} noValidate>
+        <div className="editor-modal-body assignment-form-body">
         <div className="assignment-form-grid">
           <label>
             {t("Class", "Lớp học")}
@@ -342,7 +343,8 @@ function AssignmentForm({
           ))}
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="assignment-form-actions">
+        </div>
+        <div className="assignment-form-actions editor-modal-footer">
           <Button type="submit">{initialValue ? t("Save changes", "Lưu thay đổi") : t("Save draft", "Lưu bản nháp")}</Button>
           {onCancel && (
             <Button type="button" variant="secondary" onClick={onCancel}>
@@ -375,7 +377,7 @@ function AssignmentCard({
       ? "Overdue"
       : "Not Started";
   return (
-    <Card className="assignment-card">
+    <Card className="assignment-card" data-notification-target={assignment.id}>
       <div className="assignment-card-header">
         <div>
           <span className={`feedback-status ${assignment.status === "published" ? "resolved" : assignment.status === "archived" ? "closed" : ""}`}>
@@ -484,7 +486,7 @@ export function TeacherAssignments() {
       ? updateAssignment(editing.id, details)
       : createAssignment(details);
     if (result.success) {
-      if (editing?.id) setEditing(undefined);
+      setEditing(undefined);
       setMessage(
         editing?.id ? t("Assignment changes saved.", "Đã lưu thay đổi bài tập.") : t("Draft saved. Review the preview before publishing.", "Đã lưu bản nháp. Hãy xem trước nội dung trước khi đăng."),
       );
@@ -937,7 +939,7 @@ export function TeacherAssignmentReview() {
       ) : (
         <div className="assignment-list">
           {submissions.map((submission) => (
-            <Card className="assignment-review-card" key={submission.id}>
+            <Card className="assignment-review-card" key={submission.id} data-notification-target={submission.id}>
               <div className="assignment-card-header">
                 <div>
                   <h2>{submission.studentEmail}</h2>

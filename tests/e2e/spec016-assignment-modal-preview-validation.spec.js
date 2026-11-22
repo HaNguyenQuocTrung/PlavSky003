@@ -76,7 +76,7 @@ async function createPublishedAssignment(page) {
   await dialog.locator(".assignment-question-row input[type='checkbox']").first().check();
   await dialog.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toContainText("Draft saved.");
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
   page.once("dialog", (nativeDialog) => nativeDialog.accept());
   const card = page.locator(".assignment-card").filter({ hasText: "Spec 016 published assignment" });
   await card.getByRole("button", { name: "Publish" }).click();

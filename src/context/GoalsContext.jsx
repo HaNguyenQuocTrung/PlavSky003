@@ -10,6 +10,8 @@ import {
 import { readGoals, writeGoals } from "../services/studentRepository";
 import { useDemo } from "./DemoContext";
 import { migrateLegacyGoals } from "../utils/migrations";
+import { paths } from "../data/learningData";
+import { notificationRepository } from "../repositories/notificationRepository";
 
 const GoalsContext = createContext();
 const blank = [];
@@ -26,6 +28,8 @@ export function GoalsProvider({ children }) {
   const [loadedStorageKey, setLoadedStorageKey] = useState(null);
   const persistenceStatusRef = useRef("initializing");
   const initializedStorageKey = useRef(null);
+  const previousGoalStatuses = useRef(null);
+  const previousAccountKey = useRef(null);
   const pendingUpdates = useRef([]);
   const skipInitialWrite = useRef(true);
   const setGoals = useCallback((update) => {
@@ -84,6 +88,40 @@ export function GoalsProvider({ children }) {
       setPersistenceStatus("blocked");
     }
   }, [goals, persistenceStatus, storageKey, loadedStorageKey]);
+
+  useEffect(() => {
+    if (persistenceStatus !== "ready" || loadedStorageKey !== storageKey) return;
+    const progressFor = (goal) => {
+      if (goal.type === "path") {
+        const path = paths.find((item) => item.id === goal.targetPathId);
+        return path ? Math.min(100, Math.round(((demoState.progress[goal.targetPathId] || []).length / path.lessons.length) * 100)) : 0;
+      }
+      if (goal.type === "lessons") {
+        const completed = Object.values(demoState.progress || {}).reduce((total, lessons) => total + lessons.length, 0);
+        return Math.min(100, Math.round((completed / Math.max(1, goal.targetCount)) * 100));
+      }
+      if (goal.type === "quiz") return Math.min(100, Math.round((Object.keys(demoState.quizResults || {}).length / Math.max(1, goal.targetCount)) * 100));
+      return 0;
+    };
+    const currentStatuses = new Map(goals.map((goal) => [goal.id, progressFor(goal) >= 100 ? "completed" : "incomplete"]));
+    if (previousAccountKey.current !== accountKey || !previousGoalStatuses.current) {
+      previousAccountKey.current = accountKey;
+      previousGoalStatuses.current = currentStatuses;
+      return;
+    }
+    const studentEmail = demoState.profile.email?.trim().toLowerCase();
+    const parents = (demoState.parentStudentConnections || [])
+      .filter((connection) => connection.studentEmail === studentEmail && connection.status === "approved")
+      .map((connection) => connection.parentEmail);
+    goals.filter((goal) => currentStatuses.get(goal.id) === "completed" && previousGoalStatuses.current.get(goal.id) !== "completed")
+      .forEach((goal) => parents.forEach((parentEmail) => notificationRepository.createNotification({
+        userId: parentEmail, role: "Parent", type: "completed",
+        title: { en: "Learning goal completed", vi: "Đã hoàn thành mục tiêu học tập" },
+        body: { en: `${demoState.profile.name} completed the goal “${goal.title}”.`, vi: `${demoState.profile.name} đã hoàn thành mục tiêu “${goal.title}”.` },
+        route: "/parent/goals", entityId: goal.id,
+      }).catch(() => {})));
+    previousGoalStatuses.current = currentStatuses;
+  }, [goals, persistenceStatus, loadedStorageKey, storageKey, accountKey, demoState.progress, demoState.quizResults, demoState.profile.email, demoState.profile.name, demoState.parentStudentConnections]);
 
   const addGoal = (goal) => {
     const newGoal = {

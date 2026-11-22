@@ -242,7 +242,7 @@ export function createAdminActions({ state, setState, persistenceStatus }) {
         ...(Array.isArray(current.feedback) ? current.feedback : []),
       ],
     }));
-    return { success: true };
+    return { success: true, feedbackId: record.id };
   };
 
   const updateFeedback = (feedbackId, { status, note }) => {
