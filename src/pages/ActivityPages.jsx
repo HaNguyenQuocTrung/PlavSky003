@@ -705,10 +705,10 @@ export function Profile() {
                   compact
                 />
               )}
-              <div className="profile-xp-summary">
+              {state.profile.role === "Student" && <div className="profile-xp-summary">
                 <b>{state.xp}</b>
                 <span>XP earned</span>
-              </div>
+              </div>}
               <Button className="profile-logout" type="button" variant="secondary" onClick={handleLogout}>
                 Log out
               </Button>

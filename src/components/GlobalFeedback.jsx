@@ -169,6 +169,7 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
       <button
         type="button"
         className="global-feedback-trigger"
+        aria-label={t("feedbackButton")}
         aria-expanded={open}
         aria-controls={open ? "global-feedback-panel" : undefined}
         onClick={() => {
@@ -177,7 +178,7 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
           setSuccess("");
         }}
       >
-        <span aria-hidden="true">✦</span> {t("feedbackButton")}
+        <span aria-hidden="true">✦</span><span className="global-feedback-label">{t("feedbackButton")}</span>
       </button>
     </div>
   );

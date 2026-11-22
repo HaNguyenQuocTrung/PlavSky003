@@ -229,10 +229,62 @@ html[data-theme="dark"] .studio-dark input[type="date"],
 html[data-theme="dark"] .studio-dark input[type="datetime-local"] {
   color-scheme: dark !important;
 }
-html[data-theme="dark"] .app-shell input[type="date"]::-webkit-calendar-picker-indicator,
-html[data-theme="dark"] .app-shell input[type="datetime-local"]::-webkit-calendar-picker-indicator,
-html[data-theme="dark"] .studio-dark input[type="date"]::-webkit-calendar-picker-indicator,
-html[data-theme="dark"] .studio-dark input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.9) brightness(1.15) !important;
-  opacity: 0.9 !important;
+
+/* Final native calendar icon contract after all theme and settings overrides. */
+html[data-theme="light"] .app-shell input[type="date"], html[data-theme="light"] .app-shell input[type="datetime-local"],
+html[data-theme="light"] .editor-modal-backdrop input[type="date"], html[data-theme="light"] .editor-modal-backdrop input[type="datetime-local"] { color-scheme: light !important; }
+html[data-theme="dark"] .app-shell input[type="date"], html[data-theme="dark"] .app-shell input[type="datetime-local"],
+html[data-theme="dark"] .editor-modal-backdrop input[type="date"], html[data-theme="dark"] .editor-modal-backdrop input[type="datetime-local"] { color-scheme: dark !important; }
+/* Explicit calendar glyphs: do not depend on native indicator inversion. */
+html[data-theme="light"] input[type="date"],
+html[data-theme="light"] input[type="datetime-local"] {
+  color-scheme: light !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%230F172A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M8 3v4m8-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right 8px center !important; background-size: 18px 18px !important;
 }
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="datetime-local"] {
+  color-scheme: dark !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M8 3v4m8-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right 8px center !important; background-size: 18px 18px !important;
+}
+html[data-theme="light"] input[type="date"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%230F172A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M8 3v4m8-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 8px center !important; background-size: 18px 18px !important; }
+html[data-theme="dark"] input[type="date"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M8 3v4m8-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 8px center !important; background-size: 18px 18px !important; }
+html[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="light"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: none !important; opacity: 0 !important; cursor: pointer !important;
+}
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: none !important; opacity: 0 !important; cursor: pointer !important;
+}
+
+.notification-bell { position: relative; display: flex; align-items: center; }
+.app-shell .notification-bell-trigger { position: relative; display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-raised); color: var(--studio-text-secondary); cursor: pointer; }
+.app-shell .notification-bell-trigger:hover, .app-shell .notification-bell-trigger[aria-expanded="true"] { border-color: var(--studio-cyan); color: var(--studio-cyan); }
+.notification-bell-trigger svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.notification-count { position: absolute; top: -6px; right: -6px; display: grid; min-width: 17px; height: 17px; place-items: center; padding: 0 4px; border: 2px solid var(--studio-panel); border-radius: 20px; background: #dc3545; color: #fff; font: 700 9px/1 var(--font-mono); }
+.notification-popover { position: absolute; top: calc(100% + 12px); right: -54px; z-index: 1800; width: min(390px, calc(100vw - 28px)); overflow: hidden; border: 1px solid var(--studio-border); border-radius: 8px; background: var(--studio-panel); color: var(--studio-text); box-shadow: 0 18px 55px rgb(0 0 0 / 28%); }
+.notification-popover-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 16px; border-bottom: 1px solid var(--studio-border); }
+.notification-popover-header h2 { margin: 0; color: var(--studio-text); font-size: 14px; }
+.notification-header-actions { display: flex; align-items: center; gap: 12px; }
+.notification-popover-header .notification-sound-toggle { padding: 5px 8px; border: 1px solid var(--studio-border); border-radius: 6px; color: var(--studio-text-secondary); }
+.notification-popover-header .notification-sound-toggle:hover { border-color: var(--studio-cyan); color: var(--studio-cyan); }
+.notification-popover-header button { padding: 5px 0; border: 0; background: transparent; color: var(--studio-cyan); font-size: 10px; font-weight: 700; cursor: pointer; }
+.notification-list { max-height: min(430px, 65vh); overflow-y: auto; }
+.notification-empty { margin: 0; padding: 28px 18px; color: var(--studio-text-muted); font-size: 12px; text-align: center; }
+.notification-item { display: flex; width: 100%; gap: 10px; padding: 13px 15px; border: 0; border-bottom: 1px solid var(--studio-border); background: transparent; color: var(--studio-text); text-align: left; cursor: pointer; }
+.notification-item:last-child { border-bottom: 0; }
+.notification-item:hover { background: var(--studio-hover); }
+.notification-unread-dot { width: 7px; height: 7px; flex: 0 0 7px; margin-top: 5px; border-radius: 50%; background: var(--studio-cyan); }
+.notification-item.is-read .notification-unread-dot { background: transparent; }
+.notification-item-copy { display: grid; min-width: 0; flex: 1; gap: 4px; }
+.notification-item-copy b { color: var(--studio-text); font-size: 11px; }
+.notification-item-copy > span { color: var(--studio-text-secondary); font-size: 10px; line-height: 1.5; }
+.notification-item-copy time { color: var(--studio-text-muted); font-size: 9px; }
+@media (max-width: 620px) { .notification-popover { right: -44px; } }
+.notification-target-highlight { position: relative; z-index: 1; border-radius: 10px; animation: notification-target-pulse 2.8s ease-out both; }
+@keyframes notification-target-pulse { 0%, 18% { outline: 3px solid var(--studio-cyan); outline-offset: 3px; box-shadow: 0 0 0 7px color-mix(in srgb, var(--studio-cyan) 22%, transparent); } 100% { outline-color: transparent; box-shadow: 0 0 0 0 transparent; } }
+
+.parent-goal-actions > button:last-child { padding: 6px 14px !important; border: 1px solid #dc2626 !important; border-radius: 8px !important; background: #dc2626 !important; color: #fff !important; font-weight: 600 !important; }
+html[data-theme="dark"] .parent-goal-actions > button:last-child { border-color: #ef4444 !important; background: #b91c1c !important; color: #fff !important; }

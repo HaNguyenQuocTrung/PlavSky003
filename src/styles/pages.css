@@ -467,3 +467,7 @@
 .not-found h1 {
   margin: 0 0 10px;
 }
+
+/* Keep native date-picker affordances visible in page-level forms and dialogs. */
+html[data-theme="light"] input[type="date"], html[data-theme="light"] input[type="datetime-local"] { color-scheme: light !important; }
+html[data-theme="dark"] input[type="date"], html[data-theme="dark"] input[type="datetime-local"] { color-scheme: dark !important; }

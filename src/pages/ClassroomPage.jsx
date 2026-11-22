@@ -171,7 +171,7 @@ function TeacherClassrooms({ state, context }) {
           classrooms.map((classroom) => {
             const requests = classroom.joinRequests;
             return (
-              <Card className="classroom-card" key={classroom.id}>
+              <Card className="classroom-card" key={classroom.id} data-notification-target={classroom.id}>
                 <div className="classroom-card-heading">
                   <div>
                     <h3>{classroom.name}</h3>
@@ -352,14 +352,16 @@ function TeacherClassrooms({ state, context }) {
               </div>
               <Button type="button" variant="ghost" aria-label={t("Close", "Đóng")} onClick={() => { setEditingId(""); setForm(emptyClassForm); setError(""); }}>×</Button>
             </div>
-            <form className="classroom-form" onSubmit={saveClass}>
+            <form className="classroom-form classroom-modal-form" onSubmit={saveClass}>
+              <div className="classroom-form-body">
               <label>{t("Class name", "Tên lớp")}<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
               <label>{t("Subject", "Môn học")}<input required value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} /></label>
               <label>{t("Grade level", "Khối lớp")}<input required value={form.gradeLevel} onChange={(event) => setForm({ ...form, gradeLevel: event.target.value })} /></label>
               <label className="classroom-form-wide">{t("Description", "Mô tả")}<textarea rows="3" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
               <label>{t("Classroom status", "Trạng thái lớp")}<select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">{t("Active", "Đang hoạt động")}</option><option value="archived">{t("Archived", "Đã lưu trữ")}</option></select></label>
               {error && <p className="form-error classroom-form-wide" role="alert">{error}</p>}
-              <div className="classroom-form-actions classroom-form-wide">
+              </div>
+              <div className="classroom-form-actions classroom-form-wide editor-modal-footer">
                 <Button type="submit">{t("Save changes", "Lưu thay đổi")}</Button>
                 <Button type="button" variant="secondary" onClick={() => { setEditingId(""); setForm(emptyClassForm); setError(""); }}>{t("Cancel", "Hủy")}</Button>
               </div>
@@ -452,7 +454,7 @@ function StudentClassrooms({ state, context }) {
       (entry) => entry.studentEmail === studentEmail,
     );
     return (
-      <Card className="classroom-card" key={classroom.id}>
+      <Card className="classroom-card" key={classroom.id} data-notification-target={classroom.id}>
         <div className="classroom-card-heading">
           <div>
             <h3>{classroom.name}</h3>

@@ -58,6 +58,7 @@ import { createAssessmentActions, getQuestionBank, getAssignments, getAssignment
 import { createAdminActions } from "./demo/adminDomain";
 import { createAnalyticsActions } from "./demo/analyticsDomain";
 import { hydrateWorkspaceRepositories, persistWorkspaceRepositories } from "../services/workspaceRepository";
+import { notificationRepository } from "../repositories/notificationRepository";
 
 export { createAccountId, getStoredAccounts, saveAccountSnapshot, snapshotAccount };
 
@@ -195,11 +196,87 @@ export function DemoProvider({ children }) {
     });
   }, [persistenceStatus, state, setState]);
 
-  const { hasDemoAdmin, bootstrapDemoAdmin, createTeacherRegistrationCode, revokeTeacherRegistrationCode, registerTeacherAccount } = createAuthActions({ state, setState, persistenceStatus });
-  const { createClassroom, updateClassroom, archiveClassroom, inviteStudentToClass, requestClassroomMembership, respondToClassJoinRequest, respondToClassInvitation } = createClassroomActions({ state, setState, persistenceStatus });
-  const { requestParentConnection, respondToParentConnection, removeParentConnection, getParentConnectedStudents, getParentStudentOverview, getParentGoalsForStudent, saveParentGoal, deleteParentGoal } = createParentActions({ state, setState, persistenceStatus });
-  const { createBankQuestion, updateBankQuestion, setBankQuestionArchived, getAssignmentsForCurrentUser, getAssignmentForCurrentUser, getStudentAssignmentSubmission, getTeacherAssignmentSubmissions, createAssignment, updateAssignment, publishAssignment, archiveAssignment, startStudentAssignment, saveStudentAssignmentProgress, submitStudentAssignment, gradeAssignmentSubmission } = createAssessmentActions({ state, setState, persistenceStatus });
-  const { setAdminAccountStatus, setAdminClassroomStatus, setAdminConnectionStatus, submitFeedback, updateFeedback, setAdminAssignmentArchived } = createAdminActions({ state, setState, persistenceStatus });
+  const { hasDemoAdmin, bootstrapDemoAdmin, createTeacherRegistrationCode, revokeTeacherRegistrationCode, registerTeacherAccount: registerTeacherAccountAction } = createAuthActions({ state, setState, persistenceStatus });
+  const { createClassroom, updateClassroom, archiveClassroom, inviteStudentToClass, requestClassroomMembership: requestClassroomMembershipAction, respondToClassJoinRequest, respondToClassInvitation: respondToClassInvitationAction } = createClassroomActions({ state, setState, persistenceStatus });
+  const { requestParentConnection: requestParentConnectionAction, respondToParentConnection: respondToParentConnectionAction, removeParentConnection, getParentConnectedStudents, getParentStudentOverview, getParentGoalsForStudent, saveParentGoal, deleteParentGoal } = createParentActions({ state, setState, persistenceStatus });
+  const { createBankQuestion, updateBankQuestion, setBankQuestionArchived, getAssignmentsForCurrentUser, getAssignmentForCurrentUser, getStudentAssignmentSubmission, getTeacherAssignmentSubmissions, createAssignment, updateAssignment, publishAssignment: publishAssignmentAction, archiveAssignment, startStudentAssignment, saveStudentAssignmentProgress, submitStudentAssignment: submitStudentAssignmentAction, gradeAssignmentSubmission: gradeAssignmentSubmissionAction } = createAssessmentActions({ state, setState, persistenceStatus });
+  const { setAdminAccountStatus, setAdminClassroomStatus, setAdminConnectionStatus, submitFeedback: submitFeedbackAction, updateFeedback, setAdminAssignmentArchived } = createAdminActions({ state, setState, persistenceStatus });
+  const notify = (userId, role, type, title, body, route, entityId, action = null) => {
+    if (!userId) return;
+    notificationRepository.createNotification({ userId, role, type, title, body, route, entityId, targetId: entityId, action }).catch(() => {});
+  };
+  const accountFor = (email) => getStoredAccounts(state).find((account) => account.email === email?.trim().toLowerCase());
+  const notifyAccounts = (emails, type, title, body, route, entityId) => {
+    [...new Set(emails.filter(Boolean).map((email) => email.trim().toLowerCase()))].forEach((email) => {
+      const account = accountFor(email);
+      if (account) notify(email, account.role, type, title, body, route, entityId);
+    });
+  };
+  const notifyAdmins = (type, title, body, route, entityId) => notifyAccounts(getStoredAccounts(state).filter((account) => account.role === "Admin").map((account) => account.email), type, title, body, route, entityId);
+  const requestParentConnection = (studentId) => {
+    const result = requestParentConnectionAction(studentId);
+    if (result.success) {
+      const student = getStoredAccounts(state).find((account) => account.role === "Student" && account.profile.studentId?.toUpperCase() === studentId.trim().toUpperCase());
+      if (student) notify(student.email, "Student", "connection", { en: "Parent connection request", vi: "Yêu cầu kết nối phụ huynh" }, { en: `${state.profile.name} wants to connect with you.`, vi: `${state.profile.name} muốn kết nối với bạn.` }, "/dashboard", result.requestId, "review-connection");
+    }
+    return result;
+  };
+  const respondToParentConnection = (requestId, status) => {
+    const request = state.parentStudentConnections.find((item) => item.id === requestId);
+    const result = respondToParentConnectionAction(requestId, status);
+    if (result.success && status === "approved" && request) notify(request.parentEmail, "Parent", "approved", { en: "Connection approved", vi: "Đã duyệt kết nối" }, { en: `${state.profile.name} approved your connection request.`, vi: `${state.profile.name} đã duyệt yêu cầu kết nối.` }, "/parent/connections", requestId);
+    return result;
+  };
+  const requestClassroomMembership = (classId) => {
+    const result = requestClassroomMembershipAction(classId);
+    if (result.success) {
+      const classroom = state.classrooms.find((item) => item.id === classId);
+      if (classroom) notify(classroom.teacherEmail, "Teacher", "classroom", { en: "Student wants to join your classroom", vi: "Học sinh muốn tham gia lớp học" }, { en: `${state.profile.name} requested to join ${classroom.name}.`, vi: `${state.profile.name} đã gửi yêu cầu tham gia lớp ${classroom.name}.` }, "/classrooms", classId);
+    }
+    return result;
+  };
+  const respondToClassInvitation = (classId, invitationId, accept) => {
+    const classroom = state.classrooms.find((item) => item.id === classId);
+    const result = respondToClassInvitationAction(classId, invitationId, accept);
+    if (result.success && accept && classroom) notify(classroom.teacherEmail, "Teacher", "classroom", { en: "Student joined your classroom", vi: "Học sinh đã tham gia lớp học" }, { en: `${state.profile.name} joined ${classroom.name}.`, vi: `${state.profile.name} đã tham gia lớp ${classroom.name}.` }, "/classrooms", classId);
+    return result;
+  };
+  const publishAssignment = (assignmentId) => {
+    const assignment = state.assignments.find((item) => item.id === assignmentId);
+    const result = publishAssignmentAction(assignmentId);
+    if (result.success && assignment) {
+      const classroom = state.classrooms.find((item) => item.id === assignment.classId);
+      notifyAccounts(classroom?.members || [], "assignment", { en: "New assignment", vi: "Bài tập mới" }, { en: `${assignment.title} is ready in ${assignment.className || classroom?.name || "your classroom"}.`, vi: `Bài tập ${assignment.title} đã có trong lớp ${assignment.className || classroom?.name || "của bạn"}.` }, "/assignments", assignmentId);
+    }
+    return result;
+  };
+  const submitStudentAssignment = (assignmentId, answers) => {
+    const assignment = state.assignments.find((item) => item.id === assignmentId);
+    const result = submitStudentAssignmentAction(assignmentId, answers);
+    if (result.success && assignment) {
+      notify(assignment.teacherEmail, "Teacher", "submitted", { en: "Assignment submitted", vi: "Học sinh đã nộp bài" }, { en: `${state.profile.name} submitted ${assignment.title}.`, vi: `${state.profile.name} đã nộp bài ${assignment.title}.` }, `/assignments/${assignmentId}/submissions`, result.submission?.id || assignmentId, "review-submission");
+      const parents = state.parentStudentConnections.filter((item) => item.studentEmail === state.profile.email?.toLowerCase() && item.status === "approved").map((item) => item.parentEmail);
+      notifyAccounts(parents, "completed", { en: "Assignment completed", vi: "Đã hoàn thành bài tập" }, { en: `${state.profile.name} submitted ${assignment.title}.`, vi: `${state.profile.name} đã hoàn thành bài tập ${assignment.title}.` }, "/parent/assignments", assignmentId);
+    }
+    return result;
+  };
+  const gradeAssignmentSubmission = (assignmentId, submissionId, grades, feedback) => {
+    const submission = state.assignmentSubmissions.find((item) => item.id === submissionId);
+    const assignment = state.assignments.find((item) => item.id === assignmentId);
+    const result = gradeAssignmentSubmissionAction(assignmentId, submissionId, grades, feedback);
+    if (result.success && submission) notify(submission.studentEmail, "Student", "graded", { en: "Assignment reviewed", vi: "Bài tập đã được nhận xét" }, { en: `${assignment?.title || "Your assignment"} has been reviewed by ${state.profile.name}.`, vi: `${assignment?.title || "Bài tập của bạn"} đã được ${state.profile.name} nhận xét.` }, "/assignments", assignmentId);
+    return result;
+  };
+  const submitFeedback = (details) => {
+    const result = submitFeedbackAction(details);
+    if (result.success) notifyAdmins("feedback", { en: "New feedback", vi: "Phản hồi mới" }, { en: `${details.subject} was submitted for review.`, vi: `Phản hồi ${details.subject} đang chờ xem xét.` }, "/admin/feedback", result.feedbackId);
+    return result;
+  };
+  const registerTeacherAccount = (...args) => {
+    const result = registerTeacherAccountAction(...args);
+    if (result.success) notifyAdmins("teacher", { en: "New Teacher registered", vi: "Giáo viên mới đăng ký" }, { en: `${args[0]?.name || args[0]?.email || "A Teacher"} registered with an Admin code.`, vi: `${args[0]?.name || args[0]?.email || "Một giáo viên"} đã đăng ký bằng mã quản trị.` }, "/admin/accounts", args[0]?.email?.trim().toLowerCase());
+    return result;
+  };
   const { getTeacherAnalytics } = createAnalyticsActions({ state, setState, persistenceStatus });
   const addActivity = (label, detail = "") => {
     const activity = {
@@ -246,6 +323,9 @@ export function DemoProvider({ children }) {
     return { success: true };
   };
   const completeLesson = (pathId, lessonId) => {
+    const path = paths.find((item) => item.id === pathId);
+    const currentDone = state.progress[pathId] || [];
+    const completesPath = Boolean(path && !currentDone.includes(lessonId) && path.lessons.every((lesson) => lesson.id === lessonId || currentDone.includes(lesson.id)));
     const activity = {
       id: Date.now(),
       label: "Lesson completed",
@@ -265,6 +345,10 @@ export function DemoProvider({ children }) {
         history: [activity, ...s.history],
       };
     });
+    if (completesPath) {
+      const parents = state.parentStudentConnections.filter((item) => item.studentEmail === state.profile.email?.trim().toLowerCase() && item.status === "approved").map((item) => item.parentEmail);
+      notifyAccounts(parents, "completed", { en: "Learning goal completed", vi: "Đã hoàn thành mục tiêu học tập" }, { en: `${state.profile.name} completed the ${path.title} learning path.`, vi: `${state.profile.name} đã hoàn thành lộ trình ${path.title}.` }, "/parent/progress", pathId);
+    }
   };
   const resetPath = (pathId) => {
     const activity = {

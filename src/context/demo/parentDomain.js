@@ -123,7 +123,7 @@ export function createParentActions({ state, setState, persistenceStatus }) {
         request,
       ],
     }));
-    return { success: true };
+    return { success: true, requestId: request.id };
   };
 
   const respondToParentConnection = (requestId, status) => {

@@ -147,8 +147,9 @@ function GoalForm({ initial, onSave, onClose }) {
           </h2>
           <button className="editor-modal-close" type="button" aria-label={t("Close", "Đóng")} onClick={onClose}>×</button>
         </div>
-        <p>{t("Set a clear learning target with a deadline.", "Đặt mục tiêu học tập rõ ràng cùng thời hạn hoàn thành.")}</p>
-        <form onSubmit={submit} noValidate>
+        <form className="goal-modal-form" onSubmit={submit} noValidate>
+          <div className="goal-modal-body">
+          <p>{t("Set a clear learning target with a deadline.", "Đặt mục tiêu học tập rõ ràng cùng thời hạn hoàn thành.")}</p>
           <label>
             {t("Goal title", "Tên mục tiêu")}
             <input
@@ -274,7 +275,8 @@ function GoalForm({ initial, onSave, onClose }) {
 
           {error && <p className="form-error">{error}</p>}
 
-          <div className="goal-modal-actions">
+          </div>
+          <div className="goal-modal-actions editor-modal-footer">
             <Button variant="secondary" type="button" onClick={onClose}>
               {t("Cancel", "Hủy")}
             </Button>
@@ -307,7 +309,7 @@ function GoalCard({ goal, progress, status, onEdit, onDelete }) {
         : `${goal.targetCount} ${goal.targetCount === 1 ? "quiz" : "quizzes"}`;
 
   return (
-    <Card className="goal-card">
+    <Card className="goal-card" data-notification-target={goal.id}>
       <div className="goal-card-head">
         <h3>{goal.title}</h3>
         <span className={`goal-status ${status}`}>{t(STATUS_LABELS[status], ({ completed: "✓ Hoàn thành", "in-progress": "▶ Đang thực hiện", overdue: "⚠ Quá hạn", "not-started": "○ Chưa bắt đầu" })[status])}</span>

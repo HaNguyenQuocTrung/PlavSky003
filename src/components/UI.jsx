@@ -17,8 +17,8 @@ export function Button({
     </button>
   );
 }
-export function Card({ children, className = "" }) {
-  return <section className={`card ${className}`}>{children}</section>;
+export function Card({ children, className = "", ...props }) {
+  return <section className={`card ${className}`} {...props}>{children}</section>;
 }
 export function ProgressBar({ value = 0, label }) {
   return (
