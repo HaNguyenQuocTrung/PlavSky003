@@ -1,14 +1,21 @@
 import { useEffect, useState } from "react";
 import { createCaptchaChallenge, validateCaptchaAnswer } from "../domain/authDomain";
+import { getAuthConfig } from "../services/authApi";
 
-const siteKey = import.meta.env.VITE_CAPTCHA_SITE_KEY;
+const fallbackSiteKey = import.meta.env.VITE_CAPTCHA_SITE_KEY;
 
-export function CaptchaWidget({ language = "EN", onChange }) {
+export function CaptchaWidget({ language = "EN", onChange, resetSignal = 0 }) {
   const [challenge, setChallenge] = useState(createCaptchaChallenge);
+  const [siteKey, setSiteKey] = useState(fallbackSiteKey || "");
   const [answer, setAnswer] = useState("");
   const [token, setToken] = useState("");
   const [providerReady, setProviderReady] = useState(false);
   const vi = language === "VI";
+  useEffect(() => {
+    let active = true;
+    getAuthConfig().then((config) => { if (active) setSiteKey(config.turnstileSiteKey || fallbackSiteKey || ""); }).catch(() => { if (active) setSiteKey(fallbackSiteKey || ""); });
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     if (!siteKey) return undefined;
     const script = document.createElement("script");
@@ -18,14 +25,21 @@ export function CaptchaWidget({ language = "EN", onChange }) {
     script.onload = () => setProviderReady(true);
     document.head.appendChild(script);
     return () => { script.remove(); };
-  }, []);
+  }, [siteKey]);
   useEffect(() => {
     if (!siteKey || !providerReady || !window.turnstile) return undefined;
     const container = document.getElementById("plavsky-turnstile");
     if (!container) return undefined;
     const widgetId = window.turnstile.render(container, { sitekey: siteKey, callback: (value) => setToken(value), "expired-callback": () => setToken(""), "error-callback": () => setToken("") });
-    return () => window.turnstile?.remove(widgetId);
+    container.dataset.widgetId = widgetId;
+    return () => { delete container.dataset.widgetId; window.turnstile?.remove(widgetId); };
   }, [providerReady]);
+  useEffect(() => {
+    if (!resetSignal || !window.turnstile) return;
+    const container = document.getElementById("plavsky-turnstile");
+    const widgetId = container?.dataset.widgetId;
+    if (widgetId) window.turnstile.reset(widgetId);
+  }, [resetSignal]);
   useEffect(() => { onChange?.(siteKey ? token : validateCaptchaAnswer(challenge, answer)); }, [challenge, answer, token, onChange]);
   const refresh = () => { setChallenge(createCaptchaChallenge()); setAnswer(""); };
   return siteKey ? (

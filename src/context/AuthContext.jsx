@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { revokeAuthSession } from "../services/authApi";
 
 const AuthContext = createContext(null);
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -22,7 +23,7 @@ export function AuthProvider({ children }) {
     signInWithGoogle: () => supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/login` } }),
     signInWithPassword: (credentials) => supabase.auth.signInWithPassword(credentials),
     signOut: async () => {
-      try { return supabase ? await supabase.auth.signOut() : { error: null }; }
+      try { revokeAuthSession(); return supabase ? await supabase.auth.signOut() : { error: null }; }
       finally { setSession(null); }
     },
     signUp: (credentials) => supabase.auth.signUp(credentials),
