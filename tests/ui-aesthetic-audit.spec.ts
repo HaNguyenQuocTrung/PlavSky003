@@ -261,12 +261,29 @@ test.describe("PlavSky UI aesthetic audit", () => {
       await inspectRenderedPage(page, "Public/Auth", config, findings);
       await saveScreenshot(page, "Public/Auth", config);
       await page.goto("/login");
+      await expect(page.locator(".captcha-widget")).toHaveCount(0);
       await inspectRenderedPage(page, "Public/Auth", config, findings);
+      if (config.viewport.width === 1440) {
+        const loginHeight = await page.evaluate(() => ({ document: document.documentElement.scrollHeight, body: document.body.scrollHeight, viewport: window.innerHeight }));
+        expect(loginHeight.document, `login vertical overflow ${config.locale}: ${loginHeight.document}px`).toBeLessThanOrEqual(loginHeight.viewport + 1);
+        expect(loginHeight.body, `login body vertical overflow ${config.locale}: ${loginHeight.body}px`).toBeLessThanOrEqual(loginHeight.viewport + 1);
+      }
       await saveScreenshot(page, "Public/Auth", {
         ...config,
         viewport: { ...config.viewport, name: `${config.viewport.name}-login` },
       });
       await page.goto("/register");
+      await expect(page.locator(".captcha-widget")).toHaveCount(0);
+      const passwordGuidance = page.locator(".password-strength");
+      await expect(passwordGuidance).toBeHidden();
+      await page.getByLabel(config.locale === "VI" ? "Mật khẩu" : "Password", { exact: true }).fill("weak");
+      await page.getByLabel(config.locale === "VI" ? "Xác nhận mật khẩu" : "Confirm password", { exact: true }).blur();
+      await expect(passwordGuidance).toBeVisible();
+      if (config.viewport.width === 1440) {
+        const registerHeight = await page.evaluate(() => ({ document: document.documentElement.scrollHeight, body: document.body.scrollHeight, viewport: window.innerHeight }));
+        expect(registerHeight.document, `register vertical overflow ${config.locale}: ${registerHeight.document}px`).toBeLessThanOrEqual(registerHeight.viewport + 1);
+        expect(registerHeight.body, `register body vertical overflow ${config.locale}: ${registerHeight.body}px`).toBeLessThanOrEqual(registerHeight.viewport + 1);
+      }
       await inspectRenderedPage(page, "Public/Auth", config, findings);
       await saveScreenshot(page, "Public/Auth", {
         ...config,

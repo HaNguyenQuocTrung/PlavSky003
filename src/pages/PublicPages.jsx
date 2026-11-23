@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button, Card, ProgressBar, Badge } from "../components/UI";
 import { paths, pathIcon } from "../data/learningData";
 import { AuthLayout } from "../layouts/Layouts";
 import { useSettings } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
-import { CaptchaWidget } from "../components/CaptchaWidget";
 import { createParentConnectionRequest } from "../context/demo/parentDomain";
 import { createDemoCredential, createEmailOtp, createLoginLockout, getPasswordRequirements, normalizeEmail, readRememberedEmail, verifyDemoCredential, verifyEmailOtp, writeRememberedEmail } from "../domain/authDomain";
 import {
@@ -288,7 +287,7 @@ function AuthForm({ register = false }) {
   const nav = useNavigate();
   const { preferences } = useSettings();
   const language = preferences.language;
-  const { configured, session, signInWithGoogle, signInWithPassword, signUp, verifyOtp, resendOtp, verifyCaptcha, signOut } = useAuth();
+  const { configured, session, signInWithGoogle, signInWithPassword, signUp, verifyOtp, resendOtp, signOut } = useAuth();
   const {
     state,
     setState,
@@ -310,7 +309,6 @@ function AuthForm({ register = false }) {
   });
   const [error, setError] = useState("");
   const [rememberEmail, setRememberEmail] = useState(Boolean(readRememberedEmail()));
-  const [captchaProof, setCaptchaProof] = useState(false);
   const [googlePickerOpen, setGooglePickerOpen] = useState(false);
   const [pendingRegistration, setPendingRegistration] = useState(null);
   const [otp, setOtp] = useState("");
@@ -328,8 +326,8 @@ function AuthForm({ register = false }) {
   const t = (en, vi) => language === "VI" ? vi : en;
   const passwordRequirements = getPasswordRequirements(data.password);
   const passwordStrong = passwordRequirements.every((item) => item.met);
-  const updateCaptcha = useCallback((proof) => setCaptchaProof(proof), []);
-  const captchaPassed = Boolean(captchaProof);
+  const [passwordValidationAttempted, setPasswordValidationAttempted] = useState(false);
+  const showPasswordRequirements = register && !passwordStrong && (Boolean(data.password) || passwordValidationAttempted);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 250);
@@ -465,16 +463,8 @@ function AuthForm({ register = false }) {
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    if (register && !passwordStrong) setPasswordValidationAttempted(true);
     if (pendingRegistration) return;
-    if (!captchaPassed) return setError(t("Complete the CAPTCHA challenge to continue.", "Hãy hoàn thành CAPTCHA để tiếp tục."));
-    if (typeof captchaProof === "string") {
-      if (!configured) return setError(t("External CAPTCHA needs a configured Supabase verification function.", "CAPTCHA bên ngoài cần hàm xác minh Supabase được cấu hình."));
-      let captchaResult;
-      let captchaError;
-      try { ({ data: captchaResult, error: captchaError } = await verifyCaptcha(captchaProof)); }
-      catch { return setError(t("CAPTCHA verification is unavailable. Please try again.", "Dịch vụ xác minh CAPTCHA hiện không khả dụng. Vui lòng thử lại.")); }
-      if (captchaError || !captchaResult?.success) return setError(t("CAPTCHA verification failed. Please try again.", "Xác minh CAPTCHA thất bại. Vui lòng thử lại."));
-    }
     if (persistenceStatus !== "ready") {
       return setError(t("Your profile is still loading. Please try again.", "Hồ sơ đang được tải. Vui lòng thử lại."));
     }
@@ -668,7 +658,7 @@ function AuthForm({ register = false }) {
           </form>
         </>
       ) : (
-      <form onSubmit={submit} noValidate>
+      <form className={register ? "auth-register-form" : "auth-login-form"} onSubmit={submit} noValidate>
         {register && (
           <label>
             {t("Name", "Họ và tên")}
@@ -790,7 +780,7 @@ function AuthForm({ register = false }) {
             </label>
           </>
         )}
-        <label>
+        <label className={register ? "auth-register-email" : undefined}>
           Email
           <input
             type="email"
@@ -810,8 +800,7 @@ function AuthForm({ register = false }) {
           />
         </label>
         {!register && <Link className="forgot-password-link" to="/forgot-password">{t("Forgot password?", "Quên mật khẩu?")}</Link>}
-        {needsDemoCredential && <p className="registration-note">{t("This account needs a new session password. Complete the local email verification step to continue.", "Tài khoản cần mật khẩu mới cho phiên này. Hãy hoàn tất bước xác minh email bản demo để tiếp tục.")}</p>}
-        {register && <div className="password-strength" aria-live="polite"><strong>{t("Password requirements", "Yêu cầu mật khẩu")}</strong><ul>{passwordRequirements.map((item) => <li key={item.id} data-met={item.met}>{item.met ? "✓" : "○"} {t(item.label, ({ length: "Ít nhất 12 ký tự", lower: "Một chữ thường", upper: "Một chữ hoa", number: "Một chữ số", symbol: "Một ký tự đặc biệt" })[item.id])}</li>)}</ul></div>}
+        {!register && needsDemoCredential && <p className="registration-note">{t("This account needs a new session password. Complete the local email verification step to continue.", "Tài khoản cần mật khẩu mới cho phiên này. Hãy hoàn tất bước xác minh email bản demo để tiếp tục.")}</p>}
         {register && (
           <label>
             {t("Confirm password", "Xác nhận mật khẩu")}
@@ -823,15 +812,15 @@ function AuthForm({ register = false }) {
             />
           </label>
         )}
+        {showPasswordRequirements && <div className="password-strength" aria-live="polite"><strong>{t("Password requirements", "Yêu cầu mật khẩu")}</strong><ul>{passwordRequirements.map((item) => <li key={item.id} data-met={item.met}>{item.met ? "✓" : "○"} {t(item.label, ({ length: "Ít nhất 12 ký tự", lower: "Một chữ thường", upper: "Một chữ hoa", number: "Một chữ số", symbol: "Một ký tự đặc biệt" })[item.id])}</li>)}</ul></div>}
         {register && (
           <p className="registration-note">
             {t("This demo stores profile details in this browser. Roles are informational and do not provide secure access control.", "Bản demo lưu thông tin hồ sơ trong trình duyệt này. Vai trò chỉ mang tính thông tin và không cung cấp cơ chế kiểm soát truy cập an toàn.")}
           </p>
         )}
-        <CaptchaWidget language={language} onChange={updateCaptcha} />
         {!register && lockStatus.locked && <p className="form-error" role="alert">{t(`Login locked. Try again in ${Math.ceil(lockStatus.remainingMs / 1000)} seconds.`, `Đăng nhập bị khóa. Hãy thử lại sau ${Math.ceil(lockStatus.remainingMs / 1000)} giây.`)}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <Button type="submit" className="full" disabled={busy || !captchaPassed || (!register && lockStatus.locked)}>{busy ? t("Please wait…", "Vui lòng chờ…") : register ? t("Create account", "Tạo tài khoản") : configured ? t("Sign in", "Đăng nhập") : t("Sign in to demo", "Đăng nhập bản demo")} →</Button>
+        <Button type="submit" className="full" disabled={busy || (!register && lockStatus.locked)}>{busy ? t("Please wait…", "Vui lòng chờ…") : register ? t("Create account", "Tạo tài khoản") : configured ? t("Sign in", "Đăng nhập") : t("Sign in to demo", "Đăng nhập bản demo")} →</Button>
         <div className="auth-google">
           <div className="auth-divider">{t("or", "hoặc")}</div>
           <button type="button" className="google-button" onClick={handleGoogle} disabled={busy}>

@@ -45,13 +45,6 @@ async function seedDemoAccount(page: Page, role: Role) {
   }, { account: accounts[role], password });
 }
 
-async function solveMathCaptcha(page: Page) {
-  const challenge = await page.locator(".captcha-widget label strong").innerText();
-  const match = challenge.match(/(\d+)\s*\+\s*(\d+)/);
-  expect(match, `Unexpected math CAPTCHA challenge: ${challenge}`).not.toBeNull();
-  await page.locator("#captcha-answer").fill(String(Number(match![1]) + Number(match![2])));
-}
-
 async function authenticate(page: Page, role: Role) {
   const account = accounts[role];
   await seedDemoAccount(page, role);
@@ -59,7 +52,6 @@ async function authenticate(page: Page, role: Role) {
   await page.getByLabel("Account role").selectOption(account.role);
   await page.getByLabel("Email", { exact: true }).fill(account.email);
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await solveMathCaptcha(page);
   await page.getByRole("button", { name: /Sign in to demo/ }).click();
   await expect(page).toHaveURL(/\/dashboard\/?(?:[?#].*)?$/);
   const workspace = { student: "LEARN", teacher: "TEACHER WORKSPACE", parent: "PARENT WORKSPACE" }[role];

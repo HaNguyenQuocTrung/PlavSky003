@@ -6,6 +6,7 @@ import { useSettings } from "./SettingsContext";
 const MejinContext = createContext(null);
 const REQUEST_TIMEOUT_MS = 20000;
 const MAX_MESSAGE_LENGTH = 4000;
+const MEJIN_CHAT_ENDPOINT = String(import.meta.env.VITE_MEJIN_CHAT_ENDPOINT || import.meta.env.VITE_MEJIN_API_URL || "/api/mejin/chat").trim() || "/api/mejin/chat";
 
 function conversationStorageKey(userId, scope) {
   return `mejin:conversation:${userId}:${scope}`;
@@ -162,7 +163,7 @@ export function MejinProvider({ children }) {
       lessonContext: lessonContextFrom(context),
     };
 
-    fetch("/api/mejin/chat", {
+    fetch(MEJIN_CHAT_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

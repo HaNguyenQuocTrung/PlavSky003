@@ -197,9 +197,6 @@ test("logout and account switch clear the previous Mejin conversation pointer", 
   });
   await page.getByLabel("Email").fill("second@example.test");
   await page.getByLabel("Password").fill("demo1234");
-  const challenge = await page.locator(".captcha-widget label strong").innerText();
-  const [left, right] = challenge.match(/\d+/g).map(Number);
-  await page.getByLabel(/Verify: solve/).locator("..").getByRole("textbox").fill(String(left + right));
   await page.getByRole("button", { name: /Sign in to demo/ }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("link", { name: /Second Student/ })).toBeVisible();

@@ -1,3 +1,4 @@
+import { notificationRepository } from "../../repositories/notificationRepository";
 import { getStoredAccounts } from "./authDomain";
 
 export const getClassrooms = (state) =>
@@ -163,6 +164,21 @@ export function createClassroomActions({ state, setState, persistenceStatus }) {
           : item,
       ),
     }));
+    notificationRepository.createNotification({
+      userId: studentEmail,
+      role: "Student",
+      type: "classroom_invitation",
+      title: { en: "New classroom invitation", vi: "Lời mời tham gia lớp học mới" },
+      body: {
+        en: `${state.profile.name || teacherEmail} invited you to join ${classroom.name}.`,
+        vi: `${state.profile.name || teacherEmail} đã mời bạn tham gia lớp ${classroom.name}.`,
+      },
+      route: "/classrooms",
+      action: "view-classroom-invitation",
+      entityId: classId,
+      targetId: classId,
+      focusId: invitation.id,
+    }).catch(() => {});
     return { success: true };
   };
 

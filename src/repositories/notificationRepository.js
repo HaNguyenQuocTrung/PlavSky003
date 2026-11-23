@@ -14,8 +14,13 @@ function read(storage = globalThis.localStorage) {
 function write(records, storage = globalThis.localStorage) {
   if (!storage) throw new Error("Browser storage is unavailable.");
   storage.setItem(STORAGE_KEY, JSON.stringify(records));
-  if (typeof globalThis.dispatchEvent === "function" && typeof globalThis.CustomEvent === "function")
-    globalThis.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { storageKey: STORAGE_KEY } }));
+  if (typeof globalThis.CustomEvent === "function") {
+    const detail = { storageKey: STORAGE_KEY };
+    if (typeof globalThis.dispatchEvent === "function")
+      globalThis.dispatchEvent(new CustomEvent(EVENT_NAME, { detail }));
+    if (globalThis.document?.dispatchEvent)
+      globalThis.document.dispatchEvent(new CustomEvent(EVENT_NAME, { detail }));
+  }
   return records;
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
-import { useDemo } from "../context/DemoContext";
+import { getStoredAccounts, useDemo } from "../context/DemoContext";
 import { getAssignableQuestions } from "../data/adminData";
 import { useUiText } from "../context/SettingsContext";
 
@@ -896,11 +896,13 @@ export function TeacherAssignmentReview() {
   const [gradesBySubmission, setGradesBySubmission] = useState({});
   const [feedbackBySubmission, setFeedbackBySubmission] = useState({});
   const [messages, setMessages] = useState({});
+  const [expandedSubmissionId, setExpandedSubmissionId] = useState(null);
   const assignment = getAssignmentForCurrentUser(assignmentId);
   if (!state.authenticated || state.profile.role !== "Teacher")
     return <Navigate to="/dashboard" replace />;
   if (!assignment) return <Navigate to="/assignments" replace />;
   const submissions = getTeacherAssignmentSubmissions(assignment.id);
+  const studentAccounts = getStoredAccounts(state);
   const saveGrade = (submission, event) => {
     event.preventDefault();
     const submittedGrades = gradesBySubmission[submission.id] || {};
@@ -938,27 +940,102 @@ export function TeacherAssignmentReview() {
         <Card><Empty title={t("No submissions yet", "Chưa có bài nộp")}>{t("Student submissions will appear here.", "Bài nộp của học sinh sẽ hiển thị tại đây.")}</Empty></Card>
       ) : (
         <div className="assignment-list">
-          {submissions.map((submission) => (
+          {submissions.map((submission) => {
+            const studentEmail = String(submission.studentEmail || "").trim().toLowerCase();
+            const studentAccount = studentAccounts.find((account) => String(account.email || "").trim().toLowerCase() === studentEmail);
+            const studentProfile = studentAccount?.profile || {};
+            const showDetails = expandedSubmissionId === submission.id;
+            const submissionKey = String(submission.id).replace(/[^a-zA-Z0-9_-]/g, "-");
+            const gradeSectionId = `grade-feedback-${submissionKey}`;
+            return (
             <Card className="assignment-review-card" key={submission.id} data-notification-target={submission.id}>
               <div className="assignment-card-header">
                 <div>
-                  <h2>{submission.studentEmail}</h2>
+                  <h2>{submission.studentName || studentProfile.name || submission.studentEmail}</h2>
                   <span className={`feedback-status ${submission.status === "graded" ? "resolved" : ""}`}>
-                    {difficultyLabels[submission.status]}
+                    {t(difficultyLabels[submission.status], ({ "In Progress": "Đang thực hiện", Submitted: "Đã nộp", Graded: "Đã chấm" })[difficultyLabels[submission.status]])}
                   </span>
                 </div>
                 <b>
                   {submission.score === null
-                    ? `${submission.autoScore} auto points pending manual grading`
+                    ? t(`${submission.autoScore} auto points pending manual grading`, `${submission.autoScore} điểm tự động, đang chờ chấm thủ công`)
                     : `${submission.score}/${submission.totalPoints}`}
                 </b>
               </div>
-              <p>Submitted {new Date(submission.submittedAt).toLocaleString()}</p>
+              <p>{t("Submitted", "Đã nộp")}: {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : t("Time unavailable", "Không có thời gian nộp")}</p>
+              <div className="submission-detail-toolbar">
+                <button
+                  type="button"
+                  className="button secondary submission-detail-toggle"
+                  aria-expanded={showDetails}
+                  onClick={() => setExpandedSubmissionId(showDetails ? null : submission.id)}
+                >
+                  {showDetails ? t("Hide submission details", "Ẩn chi tiết bài nộp") : t("View submission details", "Xem chi tiết bài nộp")}
+                </button>
+              </div>
+              {showDetails && (
+                <section className="submission-detail" aria-label={t("Submission details", "Chi tiết bài nộp")}>
+                  <div className="submission-detail-overview">
+                    <article>
+                      <h3>{t("Student information", "Thông tin học sinh")}</h3>
+                      <dl>
+                        <div><dt>{t("Name", "Họ tên")}</dt><dd>{submission.studentName || studentProfile.name || t("Name unavailable", "Chưa có tên")}</dd></div>
+                        <div><dt>Email</dt><dd>{submission.studentEmail || t("Unavailable", "Không có dữ liệu")}</dd></div>
+                        <div><dt>{t("Student ID", "Mã học sinh")}</dt><dd>{studentProfile.studentId || t("Not provided", "Chưa cung cấp")}</dd></div>
+                        <div><dt>{t("Enrollment year", "Năm nhập học")}</dt><dd>{studentProfile.enrollmentYear || t("Not provided", "Chưa cung cấp")}</dd></div>
+                        <div><dt>{t("Learning focus", "Lĩnh vực học tập")}</dt><dd>{studentProfile.learningFocus || t("Not provided", "Chưa cung cấp")}</dd></div>
+                      </dl>
+                    </article>
+                    <article>
+                      <h3>{t("Assignment prompt", "Đề bài")}</h3>
+                      <p className="submission-assignment-prompt">{assignment.instructions || t("No assignment instructions were provided.", "Bài tập chưa có hướng dẫn.")}</p>
+                      <dl>
+                        <div><dt>{t("Assignment", "Bài tập")}</dt><dd>{assignment.title}</dd></div>
+                        <div><dt>{t("Class", "Lớp học")}</dt><dd>{assignment.className}</dd></div>
+                        <div><dt>{t("Due date", "Hạn nộp")}</dt><dd>{assignment.dueDate ? new Date(assignment.dueDate).toLocaleString() : t("Not set", "Chưa thiết lập")}</dd></div>
+                        <div><dt>{t("Total points", "Tổng điểm")}</dt><dd>{assignment.totalPoints}</dd></div>
+                      </dl>
+                    </article>
+                  </div>
+                  <div className="submission-answers">
+                    <h3>{t("Submitted answers", "Câu trả lời đã nộp")}</h3>
+                    {submission.questions?.length ? submission.questions.map((question, index) => {
+                      const answer = submission.answers?.[question.questionId];
+                      const hasAnswer = typeof answer === "string" && answer.trim().length > 0;
+                      const typeLabel = t(question.type, ({ "Multiple Choice": "Trắc nghiệm", "True / False": "Đúng / Sai", "Short Answer": "Câu trả lời ngắn" })[question.type]);
+                      return (
+                        <article className="submission-answer" key={question.questionId}>
+                          <div className="submission-answer-heading">
+                            <b>{t("Question", "Câu hỏi")} {index + 1}. {typeLabel}</b>
+                            <span>{question.points} {t("points", "điểm")}</span>
+                          </div>
+                          <p className="submission-question-prompt">{question.question}</p>
+                          {question.choices?.length > 0 && (
+                            <ul className="submission-choice-list">
+                              {question.choices.map((choice, choiceIndex) => (
+                                <li className={answer === choice ? "is-selected" : ""} key={`${question.questionId}-${choiceIndex}`}>
+                                  <span>{choice}</span>
+                                  {answer === choice && <b>{t("Selected answer", "Đáp án đã chọn")}</b>}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <div className="submission-answer-value">
+                            <span>{t("Student response", "Câu trả lời của học sinh")}</span>
+                            {hasAnswer ? <pre>{answer}</pre> : <p className="submission-empty-answer">{t("No answer was submitted for this question.", "Học sinh chưa nộp câu trả lời cho câu hỏi này.")}</p>}
+                          </div>
+                        </article>
+                      );
+                    }) : <p className="submission-empty-answer">{t("No question details are available for this submission.", "Không có thông tin câu hỏi cho bài nộp này.")}</p>}
+                  </div>
+                  <a className="submission-grade-link" href={`#${gradeSectionId}`}>{t("Continue to Grade & Feedback", "Tiếp tục chấm điểm và phản hồi")} ↓</a>
+                </section>
+              )}
               {submission.questions.some(
                 (question) => question.type === "Short Answer",
               ) && (
                 <p className="assignment-grade-progress">
-                  Short answers graded{" "}
+                  {t("Short answers graded", "Câu trả lời ngắn đã chấm")}{" "}
                   {
                     submission.questions.filter(
                       (question) =>
@@ -968,7 +1045,7 @@ export function TeacherAssignmentReview() {
                         ),
                     ).length
                   }{" "}
-                  of{" "}
+                  {t("of", "trên tổng số")}{" "}
                   {
                     submission.questions.filter(
                       (question) => question.type === "Short Answer",
@@ -976,6 +1053,8 @@ export function TeacherAssignmentReview() {
                   }
                 </p>
               )}
+              <div className="submission-grade-section" id={gradeSectionId}>
+                <h3>{t("Grade & Feedback", "Chấm điểm và phản hồi")}</h3>
               <form onSubmit={(event) => saveGrade(submission, event)}>
                 {submission.questions
                   .filter((question) => question.type === "Short Answer")
@@ -990,7 +1069,7 @@ export function TeacherAssignmentReview() {
                         <p><b>{t("Student answer:", "Câu trả lời của học sinh:")}</b> {submission.answers[question.questionId]}</p>
                         <p><b>{t("Accepted answer:", "Đáp án chấp nhận:")}</b> {question.correctAnswer}</p>
                         <label>
-                          Mark (0–{question.points})
+                          {t("Mark", "Điểm")} (0–{question.points})
                           <input
                             type="number"
                             min="0"
@@ -1012,7 +1091,7 @@ export function TeacherAssignmentReview() {
                           />
                         </label>
                         <label>
-                          Question feedback
+                          {t("Question feedback", "Nhận xét cho câu hỏi")}
                           <textarea
                             rows={2}
                             maxLength={2000}
@@ -1035,7 +1114,7 @@ export function TeacherAssignmentReview() {
                     );
                   })}
                 <label className="assignment-overall-feedback">
-                  Overall feedback
+                  {t("Overall feedback", "Nhận xét chung")}
                   <textarea
                     rows={3}
                     maxLength={5000}
@@ -1055,8 +1134,10 @@ export function TeacherAssignmentReview() {
                   )}
                 </div>
               </form>
+              </div>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
     </>

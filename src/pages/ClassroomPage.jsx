@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Navigate, useLocation } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import { getStoredAccounts, useDemo } from "../context/DemoContext";
 import { useUiText } from "../context/SettingsContext";
@@ -36,6 +36,7 @@ function TeacherClassrooms({ state, context }) {
   const [editingId, setEditingId] = useState("");
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [toast, setToast] = useState("");
   const [studentIds, setStudentIds] = useState({});
   const [inviteErrors, setInviteErrors] = useState({});
   const [showArchived, setShowArchived] = useState(false);
@@ -57,9 +58,11 @@ function TeacherClassrooms({ state, context }) {
     setForm(emptyClassForm);
     setEditingId("");
     setError("");
-    setConfirmation(editingId
+    const successMessage = editingId
       ? t("Classroom updated successfully.", "Đã cập nhật lớp học thành công.")
-      : t("Classroom created successfully.", "Đã tạo lớp học thành công."));
+      : t("Classroom created successfully.", "Đã tạo lớp học thành công.");
+    setConfirmation(successMessage);
+    setToast(successMessage);
   };
   const editClass = (classroom) => {
     setEditingId(classroom.id);
@@ -72,6 +75,17 @@ function TeacherClassrooms({ state, context }) {
     });
     setError("");
     setConfirmation("");
+    setToast("");
+  };
+  const archiveClass = (classroom) => {
+    const result = context.archiveClassroom(classroom.id);
+    if (result.error) { setToast(""); setError(result.error); return; }
+    setToast(t("Classroom archived successfully.", "Đã lưu trữ lớp học thành công."));
+    setConfirmation(t("Classroom archived successfully.", "Đã lưu trữ lớp học thành công."));
+  };
+  const respondToJoinRequest = (classroom, request, status) => {
+    const result = context.respondToClassJoinRequest(classroom.id, request.id, status);
+    setToast(result.error || t(status === "approved" ? "Student added to the classroom." : "Join request rejected.", status === "approved" ? "Đã thêm học sinh vào lớp." : "Đã từ chối yêu cầu tham gia."));
   };
   const invite = (classroom) => {
     const result = context.inviteStudentToClass(
@@ -82,8 +96,12 @@ function TeacherClassrooms({ state, context }) {
       ...current,
       [classroom.id]: result.error || "Invitation sent. Student acceptance is required.",
     }));
-    if (!result.error)
+    if (!result.error) {
       setStudentIds((current) => ({ ...current, [classroom.id]: "" }));
+      setToast(t("Invitation sent. The Student can review and accept it from Notifications or Classroom invitations.", "Đã gửi lời mời. Học sinh có thể xem và chấp nhận trong Thông báo hoặc Lời mời lớp học."));
+    } else {
+      setToast("");
+    }
   };
 
   return (
@@ -95,6 +113,7 @@ function TeacherClassrooms({ state, context }) {
           <p>{t("Create classes, review join requests, and invite Students.", "Tạo lớp, xem yêu cầu tham gia và mời học sinh.")}</p>
         </div>
       </div>
+      {toast && <div className="plavsky-action-toast" role="status" aria-live="polite"><span>{toast}</span><button type="button" aria-label={t("Dismiss notification", "Đóng thông báo")} onClick={() => setToast("")}>×</button></div>}
       <Card className="classroom-form-card" id="owned">
         <span className="eyebrow">{t("NEW CLASS", "LỚP MỚI")}</span>
         <h2>{t("Create a class", "Tạo lớp học")}</h2>
@@ -189,7 +208,7 @@ function TeacherClassrooms({ state, context }) {
                   {classroom.status === "active" && (
                     <Button
                       variant="ghost"
-                      onClick={() => context.archiveClassroom(classroom.id)}
+                      onClick={() => archiveClass(classroom)}
                     >
                       {t("Archive", "Lưu trữ")}
                     </Button>
@@ -256,25 +275,13 @@ function TeacherClassrooms({ state, context }) {
                             classroom.status === "active" && (
                               <div className="classroom-card-actions">
                                 <Button
-                                  onClick={() =>
-                                    context.respondToClassJoinRequest(
-                                      classroom.id,
-                                      request.id,
-                                      "approved",
-                                    )
-                                  }
+                                  onClick={() => respondToJoinRequest(classroom, request, "approved")}
                                 >
                                   Approve
                                 </Button>
                                 <Button
                                   variant="secondary"
-                                  onClick={() =>
-                                    context.respondToClassJoinRequest(
-                                      classroom.id,
-                                      request.id,
-                                      "rejected",
-                                    )
-                                  }
+                                  onClick={() => respondToJoinRequest(classroom, request, "rejected")}
                                 >
                                   Reject
                                 </Button>
@@ -375,6 +382,8 @@ function TeacherClassrooms({ state, context }) {
 
 function StudentClassrooms({ state, context }) {
   const t = useUiText();
+  const location = useLocation();
+  const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [subjectFilter, setSubjectFilter] = useState("");
   const [gradeFilter, setGradeFilter] = useState("");
@@ -399,6 +408,11 @@ function StudentClassrooms({ state, context }) {
       )
       .map((invitation) => ({ classroom, invitation })),
   );
+  useEffect(() => {
+    if (location.state?.notificationAction === "view-classroom-invitation") {
+      document.getElementById("teacher-invitations")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [location.key, location.state?.notificationAction, invitations.length]);
   const accounts = getStoredAccounts(state);
   const available = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -433,6 +447,7 @@ function StudentClassrooms({ state, context }) {
   const requestMembership = (classId) => {
     const result = context.requestClassroomMembership(classId);
     setErrors((current) => ({ ...current, [classId]: result.error || "" }));
+    setNotice(result.error ? "" : t("Join request sent to the Teacher.", "Đã gửi yêu cầu tham gia đến giáo viên."));
   };
   const invitationResponse = (classId, invitationId, accept) => {
     const result = context.respondToClassInvitation(
@@ -444,6 +459,7 @@ function StudentClassrooms({ state, context }) {
       ...current,
       [classId]: result.error || "",
     }));
+    setNotice(result.error ? "" : t(accept ? "Classroom invitation accepted." : "Classroom invitation declined.", accept ? "Đã chấp nhận lời mời tham gia lớp học." : "Đã từ chối lời mời tham gia lớp học."));
   };
 
   const renderClass = (classroom, controls) => {
@@ -529,8 +545,9 @@ function StudentClassrooms({ state, context }) {
           </Card>
         )}
       </section>
-      <section className="classroom-section studio-panel">
+      <section id="teacher-invitations" className="classroom-section studio-panel">
         <h2>{t("Teacher invitations", "Lời mời từ giáo viên")}</h2>
+        {notice && <p className="form-success" role="status" aria-live="polite">{notice}</p>}
         {invitations.length === 0 ? (
           <Card>
             <Empty title={t("No pending invitations", "Không có lời mời đang chờ") }>

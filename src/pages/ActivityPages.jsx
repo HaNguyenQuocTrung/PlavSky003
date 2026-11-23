@@ -134,58 +134,90 @@ export function Practice() {
       </div>
       <div className="lesson-workspace practice-workspace">
         <section className="lesson-workspace__theory"><span className="eyebrow">01 / QUICK REVIEW</span><h2>{q.topic}</h2><div className="lesson-summary"><b>KEY IDEA</b><p>{q.explanation}</p></div><div className="lesson-theory-copy"><h3>Practice routine</h3><p>Read the question carefully, compare each option, then choose the answer that best fits the concept.</p></div><div className="lesson-formula-callout"><span className="eyebrow">SESSION PROGRESS</span><p className="studio-mono">{index + 1} / {practiceQuestions.length} questions</p><div className="studio-progress"><i style={{ width: `${((index + 1) / practiceQuestions.length) * 100}%` }} /></div></div></section>
-        <section className="lesson-workspace__practice"><div className="lesson-pane-heading"><span className="eyebrow">02 / PRACTICE QUESTION</span><Badge>{q.topic}</Badge></div><h2 className="studio-question-title">{q.question}</h2><div className="lesson-workspace__options">{options.map((choice, i) => <button type="button" key={choice} className="lesson-workspace__option" aria-pressed={selected === i} disabled={submitted} onClick={() => setSelected(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === q.answer && <b className="option-result">CORRECT</b>}</button>)}</div>{submitted && <div className={`lesson-feedback ${selected === q.answer ? "is-correct" : "is-incorrect"}`} role="status"><b>{selected === q.answer ? "Correct" : "Review this concept"}</b><p>{q.explanation}</p></div>}<button type="button" className="lesson-workspace__submit" disabled={!submitted && selected === null} onClick={submitted ? next : () => setSubmitted(true)}>{submitted ? index === practiceQuestions.length - 1 ? "FINISH PRACTICE [Enter]" : "NEXT QUESTION [Enter] →" : "SUBMIT [Enter]"}</button><p className="lesson-shortcut-hint" data-testid="practice-shortcut-hint">{uiText("Press", "Nhấn")} <kbd>1</kbd>–<kbd>{options.length}</kbd> {uiText("to choose", "để chọn")} · <kbd>Enter</kbd> {uiText("to submit or advance", "để nộp hoặc chuyển câu")}</p></section>
+        <section className="lesson-workspace__practice"><div className="lesson-pane-heading"><span className="eyebrow">02 / PRACTICE QUESTION</span><Badge>{q.topic}</Badge></div><h2 className="studio-question-title">{q.question}</h2><div className="lesson-workspace__options">{options.map((choice, i) => <button type="button" key={choice} className={`lesson-workspace__option ${submitted && i === q.answer ? "is-correct" : ""}`} aria-pressed={selected === i} disabled={submitted} onClick={() => setSelected(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === q.answer && <b className="option-result">CORRECT</b>}</button>)}</div>{submitted && <div className={`lesson-feedback ${selected === q.answer ? "is-correct" : "is-incorrect"}`} role="status"><b>{selected === q.answer ? "Correct" : "Review this concept"}</b><p>{q.explanation}</p></div>}<button type="button" className="lesson-workspace__submit" disabled={!submitted && selected === null} onClick={submitted ? next : () => setSubmitted(true)}>{submitted ? index === practiceQuestions.length - 1 ? "FINISH PRACTICE [Enter]" : "NEXT QUESTION [Enter] →" : "SUBMIT [Enter]"}</button><p className="lesson-shortcut-hint" data-testid="practice-shortcut-hint">{uiText("Press", "Nhấn")} <kbd>1</kbd>–<kbd>{options.length}</kbd> {uiText("to choose", "để chọn")} · <kbd>Enter</kbd> {uiText("to submit or advance", "để nộp hoặc chuyển câu")}</p></section>
       </div>
     </div>
   );
 }
 export function Quizzes() {
   const { state } = useDemo();
+  const t = useUiText();
+  const [activeDomain, setActiveDomain] = useState("All");
+  const domains = [...new Set(paths.map((path) => path.domain))];
+  const visibleQuizzes = quizzes.filter((quiz) => {
+    const path = findPath(quiz.pathId);
+    return activeDomain === "All" || path?.domain === activeDomain;
+  });
+  const domainLabel = (domain) => {
+    if (domain === "All") return t("All topics", "Tất cả chủ đề");
+    const translations = {
+      "Web Development": "Phát triển web",
+      "General Programming": "Lập trình tổng quát",
+      "Mobile Development": "Phát triển ứng dụng di động",
+    };
+    return t(domain, translations[domain] || domain);
+  };
   return (
     <>
       <div className="page-title">
         <div>
-          <span className="eyebrow">KNOWLEDGE CHECKPOINTS</span>
-          <h1>Put your learning to the test.</h1>
-          <p>Short, focused quizzes tied to each learning path.</p>
+          <span className="eyebrow">{t("KNOWLEDGE CHECKPOINTS", "BÀI KIỂM TRA KIẾN THỨC")}</span>
+          <h1>{t("Put your learning to the test.", "Kiểm tra kiến thức bạn đã học.")}</h1>
+          <p>{t("Short, focused quizzes tied to each learning path.", "Bài kiểm tra ngắn gọn gắn với từng lộ trình học.")}</p>
         </div>
       </div>
-      <div className="quiz-list">
-        {quizzes.map((q) => {
-          const path = findPath(q.pathId),
-            result = state.quizResults[q.id];
-          return (
-            <Card key={q.id} className="quiz-row">
-              <div className="mini-icon" style={{ background: path.color }}>
-                {pathIcon(path.id)}
-              </div>
-              <div>
-                <Badge>{q.difficulty}</Badge>
-                <h2>{q.title}</h2>
-                <p>
-                  {q.questions.length} questions · {path.title}
-                </p>
-              </div>
-              {result ? (
-                <div className="quiz-status">
-                  <b>
-                    {result.score}/{result.total}
-                  </b>
-                  <small>Latest score</small>
-                </div>
-              ) : (
-                <div className="quiz-status">
-                  <b>—</b>
-                  <small>Not attempted</small>
-                </div>
-              )}
-              <Button to={`/quizzes/${q.id}`}>
-                {result ? "Try again" : "Start quiz"} →
-              </Button>
-            </Card>
-          );
-        })}
+      <div className="quiz-catalog-filters" role="group" aria-label={t("Filter quizzes by topic", "Lọc bài kiểm tra theo chủ đề")}>
+        {["All", ...domains].map((domain) => (
+          <button
+            type="button"
+            key={domain}
+            aria-pressed={activeDomain === domain}
+            onClick={() => setActiveDomain(domain)}
+          >
+            {domainLabel(domain)}
+          </button>
+        ))}
       </div>
+      {visibleQuizzes.length ? (
+        <div className="quiz-list">
+          {visibleQuizzes.map((q) => {
+            const path = findPath(q.pathId);
+            const result = state.quizResults[q.id];
+            return (
+              <Card key={q.id} className="quiz-row">
+                <div className="mini-icon" style={{ background: path.color }}>
+                  {pathIcon(path.id)}
+                </div>
+                <div>
+                  <Badge>{t(q.difficulty, "Cơ bản")}</Badge>
+                  <h2>{q.title}</h2>
+                  <p>{q.questions.length} {t("questions", "câu hỏi")} · {path.title}</p>
+                </div>
+                {result ? (
+                  <div className="quiz-status">
+                    <b>{result.score}/{result.total}</b>
+                    <small>{t("Latest score", "Điểm gần nhất")}</small>
+                  </div>
+                ) : (
+                  <div className="quiz-status">
+                    <b>—</b>
+                    <small>{t("Not attempted", "Chưa làm")}</small>
+                  </div>
+                )}
+                <Button to={`/quizzes/${q.id}`}>
+                  {result ? t("Try again", "Làm lại") : t("Start quiz", "Bắt đầu")} →
+                </Button>
+              </Card>
+            );
+          })}
+        </div>
+      ) : (
+        <Card className="quiz-catalog-empty">
+          <Empty title={t("No quizzes in this topic", "Chưa có bài kiểm tra trong chủ đề này")}>
+            {t("Choose another topic filter to see available quizzes.", "Hãy chọn bộ lọc chủ đề khác để xem bài kiểm tra hiện có.")}
+          </Empty>
+        </Card>
+      )}
     </>
   );
 }

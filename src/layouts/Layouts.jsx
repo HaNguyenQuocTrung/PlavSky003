@@ -267,7 +267,7 @@ export function AppLayout() {
     <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
       <aside className="sidebar">
         <div className="sidebar-header">
-          <Logo variant={collapsed ? "icon" : "full"} />
+          <Logo variant={collapsed ? "icon" : "full"} to="/dashboard" />
           <button
             className="sidebar-toggle"
             onClick={() => setCollapsed(!collapsed)}
@@ -308,7 +308,7 @@ export function AppLayout() {
       <div className="app-content">
         <header className="topbar">
           <div className="mobile-brand">
-            <Logo variant="compact" />
+            <Logo variant="compact" to="/dashboard" />
           </div>
           <span className="demo-chip">● {t("demoWorkspace")}</span>
           <div className="topbar-tools" ref={topbarToolsRef}>
