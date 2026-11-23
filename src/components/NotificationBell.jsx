@@ -62,7 +62,7 @@ export function NotificationBell({ userEmail, role }) {
     if (!item.readAt) await notificationRepository.markAsRead(item.id, userEmail);
     await refresh();
     setOpen(false);
-    navigate(item.route || "/dashboard", { state: { notificationTargetId: item.targetId || item.focusId || item.entityId || null, notificationAction: item.action || null, notificationNonce: Date.now() } });
+    navigate(item.route || "/dashboard", { state: { notificationTargetId: item.targetId || item.focusId || item.entityId || null, notificationEntityId: item.entityId || null, notificationFocusId: item.focusId || null, notificationAction: item.action || null, notificationNonce: Date.now() } });
   };
   return <div className="notification-bell" ref={rootRef}>
     <button className="notification-bell-trigger" type="button" aria-label={`${text.title}${unread ? `, ${unread} ${text.unread}` : ""}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => { resumeNotificationAudio(); setOpen((value) => !value); }}>

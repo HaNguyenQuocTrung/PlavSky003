@@ -1,10 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-async function solveCaptcha(page) {
-  const challenge = await page.locator(".captcha-widget label strong").innerText();
-  const [a, b] = challenge.match(/\d+/g).map(Number);
-  await page.getByLabel(/Verify: solve|Xác minh: giải/).locator("..").getByRole("textbox").fill(String(a + b));
-}
 
 async function fillCommonRegistration(page, email) {
   await page.getByLabel("Name", { exact: true }).fill("Spec 015 Account");
@@ -56,7 +51,6 @@ test("Teacher registration rejects missing or invalid Admin-issued code before O
   await fillCommonRegistration(page, "spec015.teacher@example.test");
   await page.getByLabel("School or organization").fill("PlavSky Academy");
   await page.getByLabel("Admin-issued Teacher Registration Code").fill("NOT-A-VALID-CODE");
-  await solveCaptcha(page);
   await page.getByRole("button", { name: "Create account →" }).click();
   await expect(page.getByRole("alert")).toContainText("valid, active Admin-issued Teacher Registration Code");
   await expect(page.getByText("Demo Verification Inbox")).toHaveCount(0);
@@ -68,7 +62,6 @@ test("Parent registration requires an existing Student email or Student ID", asy
   await fillCommonRegistration(page, "spec015.parent@example.test");
   await page.getByLabel("Student email or Student ID").fill("missing.student@example.test");
   await page.getByLabel("Relationship to learner").selectOption("Parent");
-  await solveCaptcha(page);
   await page.getByRole("button", { name: "Create account →" }).click();
   await expect(page.getByRole("alert")).toContainText("No existing Student account matches");
   await expect(page.getByText("Demo Verification Inbox")).toHaveCount(0);

@@ -55,7 +55,7 @@ test("Student can receive a Mejin service response", async ({ page }) => {
   await page.getByRole("textbox", { name: "Message Mejin" }).fill("Explain JavaScript functions");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Let's reason through the code step by step.")).toBeVisible();
-  expect(requestBody).toMatchObject({ mode: "plavsky_tutor", message: "Explain JavaScript functions", conversationId: null, lessonContext: null });
+  expect(requestBody).toMatchObject({ mode: "plavsky_tutor", message: "Explain JavaScript functions", conversationId: null, lessonContext: { pathId: "html-css", lessonId: "html-foundations", lessonTitle: "The structure of a webpage", topic: "The structure of a webpage" } });
   expect(requestBody.ownerId).toEqual(expect.any(String));
   expect(JSON.stringify(requestBody)).not.toContain("x-mejin-secret");
   await page.reload();
@@ -140,9 +140,11 @@ test("lesson content and assessment remain usable when Mejin is offline", async 
   await expect(page.getByRole("status").filter({ hasText: /Correct answer|Review this step/ })).toBeVisible();
 });
 
-test("standalone and lesson conversations stay isolated", async ({ page }) => {
+test("Mejin conversations stay isolated by active lesson", async ({ page }) => {
+  const requests = [];
   await page.route("**/api/mejin/chat", async (route) => {
     const body = route.request().postDataJSON();
+    requests.push(body);
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -150,21 +152,38 @@ test("standalone and lesson conversations stay isolated", async ({ page }) => {
     });
   });
   await page.goto("/mejin");
-  const standalone = page.getByRole("textbox", { name: "Message Mejin" });
-  await standalone.fill("standalone-only phrase");
+  const firstComposer = page.getByRole("textbox", { name: "Message Mejin" });
+  await firstComposer.fill("first-lesson phrase");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Reply for standalone-only phrase")).toBeVisible();
+  await expect(page.getByText("Reply for first-lesson phrase")).toBeVisible();
+  expect(requests[0].lessonContext).toMatchObject({ pathId: "html-css", lessonId: "html-foundations" });
 
   await page.getByRole("link", { name: "Learning paths" }).click();
+  const webDomain = page.locator(".curriculum-domain-group").filter({ hasText: "Web Development" });
+  await webDomain.locator(":scope > summary").click();
   const codingPath = page.locator(".curriculum-accordion").filter({ hasText: "HTML & CSS Fundamentals" });
-  await codingPath.locator("summary").click();
+  await codingPath.locator(":scope > summary").click();
   await codingPath.getByRole("link", { name: /structure of a webpage/i }).click();
   await expect(page.locator(".lesson-mejin")).toHaveCount(0);
-  await expect(page.getByText("standalone-only phrase")).toHaveCount(0);
+  await page.getByRole("button", { name: /Mark complete/ }).click();
+  await expect(page.getByRole("heading", { name: "CSS selectors and the cascade" })).toBeVisible();
 
   await page.getByRole("link", { name: "Mejin AI Tutor" }).click();
-  await expect(page.getByText("standalone-only phrase", { exact: true })).toBeVisible();
-  await expect(page.getByText("lesson-only phrase")).toHaveCount(0);
+  await expect(page.getByText("first-lesson phrase", { exact: true })).toHaveCount(0);
+  const nextComposer = page.getByRole("textbox", { name: "Message Mejin" });
+  await nextComposer.fill("next-lesson phrase");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("Reply for next-lesson phrase")).toBeVisible();
+  expect(requests[1].lessonContext).toMatchObject({ pathId: "html-css", lessonId: "css-selectors" });
+  expect(requests[1].conversationId).toBeNull();
+
+  await page.reload();
+  const followUp = page.getByRole("textbox", { name: "Message Mejin" });
+  await followUp.fill("next-lesson follow-up");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("Reply for next-lesson follow-up")).toBeVisible();
+  expect(requests[2].conversationId).toBe("conversation-css-selectors");
+  await expect(page.getByText("first-lesson phrase", { exact: true })).toHaveCount(0);
 });
 
 test("logout and account switch clear the previous Mejin conversation pointer", async ({ page }) => {
@@ -197,9 +216,6 @@ test("logout and account switch clear the previous Mejin conversation pointer", 
   });
   await page.getByLabel("Email").fill("second@example.test");
   await page.getByLabel("Password").fill("demo1234");
-  const challenge = await page.locator(".captcha-widget label strong").innerText();
-  const [left, right] = challenge.match(/\d+/g).map(Number);
-  await page.getByLabel(/Verify: solve/).locator("..").getByRole("textbox").fill(String(left + right));
   await page.getByRole("button", { name: /Sign in to demo/ }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("link", { name: /Second Student/ })).toBeVisible();

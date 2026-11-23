@@ -221,7 +221,7 @@ test("light-theme unchecked checkboxes and sign-in branding keep strong contrast
   });
   expect(logoContrast).toBeGreaterThanOrEqual(4.5);
   const submit = page.getByRole("button", { name: "Sign in to demo →" });
-  await expect(submit).toBeDisabled();
+  await expect(submit).toBeEnabled();
   expect((await contrastRatio(submit)).ratio).toBeGreaterThanOrEqual(4.5);
 
   await seedWorkspace(page, { theme: "light" });

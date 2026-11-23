@@ -72,11 +72,19 @@ for (const language of ["EN", "VI"]) {
       localStorage.setItem("plavsky-demo", JSON.stringify({ profile, authenticated: true, accounts: [], progress: {}, xp: 0, history: [], quizResults: {}, preferences: {}, parentStudentConnections: [], classrooms: [], assignments: [], assignmentSubmissions: [], parentGoals: [] }));
     }, language);
     await page.goto("/learning-paths");
+    const webDomainLabel = language === "VI" ? "Phát triển Web" : "Web Development";
+    const generalDomainLabel = language === "VI" ? "Lập trình tổng quát" : "General Programming";
+    const webDomain = page.locator(".curriculum-domain-group").filter({ hasText: webDomainLabel });
+    const generalDomain = page.locator(".curriculum-domain-group").filter({ hasText: generalDomainLabel });
+    await webDomain.locator(".curriculum-domain-summary").click();
+    await expect(webDomain).toHaveJSProperty("open", true);
+    await generalDomain.locator(".curriculum-domain-summary").click();
+    await expect(generalDomain).toHaveJSProperty("open", true);
     for (const title of (language === "VI" ? ["HTML & CSS Fundamentals", "JavaScript Fundamentals", "Programming Logic & Problem Solving", "Python Fundamentals", "Java Fundamentals"] : ["HTML & CSS Fundamentals", "JavaScript Fundamentals", "Programming Logic & Problem Solving", "Python Fundamentals", "Java Fundamentals"])) {
       await expect(page.getByText(title, { exact: true })).toBeVisible();
     }
     const firstTrack = page.locator(".curriculum-accordion").first();
-    await firstTrack.locator("summary").click();
+    await firstTrack.locator(":scope > summary").click();
     await firstTrack.getByRole("link", { name: new RegExp("The structure of a webpage") }).click();
     await expect(page.getByRole("heading", { name: "Which element represents the main content of a page?" })).toBeVisible();
   });

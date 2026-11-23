@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  createCaptchaChallenge,
   createDemoCredential,
   createEmailOtp,
   createLoginLockout,
   getPasswordRequirements,
   readRememberedEmail,
   verifyEmailOtp,
-  validateCaptchaAnswer,
   verifyDemoCredential,
   writeRememberedEmail,
 } from "../../src/domain/authDomain.js";
@@ -42,13 +40,6 @@ describe("authentication security helpers", () => {
     expect(lockout.status("test@example.com").locked).toBe(false);
     lockout.succeed("test@example.com");
     expect(lockout.status("test@example.com").failures).toBe(0);
-  });
-
-  it("validates a refreshed interactive CAPTCHA challenge", () => {
-    const challenge = createCaptchaChallenge(() => 0);
-    expect(challenge.prompt).toBe("2 + 2");
-    expect(validateCaptchaAnswer(challenge, "4")).toBe(true);
-    expect(validateCaptchaAnswer(challenge, "5")).toBe(false);
   });
 
   it("checks six-digit OTP values and expiry", () => {

@@ -14,8 +14,11 @@ function getCodeStatus(code) {
 
 export default function AdminRegistrationCodes() {
   const t = useUiText();
-  const { state, createTeacherRegistrationCode, revokeTeacherRegistrationCode } =
-    useDemo();
+  const {
+    state,
+    createTeacherRegistrationCode,
+    revokeTeacherRegistrationCode,
+  } = useDemo();
   const [expiresOn, setExpiresOn] = useState("");
   const [maxUses, setMaxUses] = useState("1");
   const [error, setError] = useState("");
@@ -45,13 +48,23 @@ export default function AdminRegistrationCodes() {
   const copyCode = async (code) => {
     try {
       if (!navigator.clipboard?.writeText) {
-        setCopied(t("Clipboard unavailable. Select the code to copy it manually.", "Bộ nhớ tạm không khả dụng. Hãy chọn mã để sao chép thủ công."));
+        setCopied(
+          t(
+            "Clipboard unavailable. Select the code to copy it manually.",
+            "Bộ nhớ tạm không khả dụng. Hãy chọn mã để sao chép thủ công.",
+          ),
+        );
         return;
       }
       await navigator.clipboard.writeText(code);
       setCopied(t(`${code} copied.`, `Đã sao chép ${code}.`));
     } catch {
-      setCopied(t("Could not copy. Select the code to copy it manually.", "Không thể sao chép. Hãy chọn mã để sao chép thủ công."));
+      setCopied(
+        t(
+          "Could not copy. Select the code to copy it manually.",
+          "Không thể sao chép. Hãy chọn mã để sao chép thủ công.",
+        ),
+      );
     }
   };
 
@@ -59,17 +72,25 @@ export default function AdminRegistrationCodes() {
     <>
       <div className="page-title">
         <div>
-          <span className="eyebrow">{t("ADMIN WORKSPACE", "KHÔNG GIAN QUẢN TRỊ")}</span>
+          <span className="eyebrow">
+            {t("ADMIN WORKSPACE", "KHÔNG GIAN QUẢN TRỊ")}
+          </span>
           <h1>{t("Teacher Registration Codes", "Mã đăng ký giáo viên")}</h1>
           <p>
-            {t("Create and manage codes required for Teacher demo registration.", "Tạo và quản lý mã cần thiết để đăng ký tài khoản giáo viên bản demo.")}
+            {t(
+              "Create and manage codes required for Teacher demo registration.",
+              "Tạo và quản lý mã cần thiết để đăng ký tài khoản giáo viên bản demo.",
+            )}
           </p>
         </div>
       </div>
       <Card className="registration-code-create">
         <h2>{t("Create a registration code", "Tạo mã đăng ký")}</h2>
         <p className="muted">
-          {t("Codes are stored in this browser only. They are not secure and do not provide production authorization.", "Mã chỉ được lưu trong trình duyệt này. Chúng không an toàn và không cấp quyền cho môi trường thực tế.")}
+          {t(
+            "Codes are stored in this browser only. They are not secure and do not provide production authorization.",
+            "Mã chỉ được lưu trong trình duyệt này. Chúng không an toàn và không cấp quyền cho môi trường thực tế.",
+          )}
         </p>
         <form onSubmit={createCode}>
           <label>
@@ -103,8 +124,16 @@ export default function AdminRegistrationCodes() {
         </div>
         {codes.length === 0 ? (
           <Card>
-            <Empty title={t("No Teacher Registration Codes", "Chưa có mã đăng ký giáo viên") }>
-              {t("Generate a code to allow Teacher demo registration.", "Tạo mã để cho phép đăng ký tài khoản giáo viên bản demo.")}
+            <Empty
+              title={t(
+                "No Teacher Registration Codes",
+                "Chưa có mã đăng ký giáo viên",
+              )}
+            >
+              {t(
+                "Generate a code to allow Teacher demo registration.",
+                "Tạo mã để cho phép đăng ký tài khoản giáo viên bản demo.",
+              )}
             </Empty>
           </Card>
         ) : (
@@ -115,14 +144,25 @@ export default function AdminRegistrationCodes() {
                 <div className="registration-code-header">
                   <code>{code.code}</code>
                   <span className={`classroom-state ${status.toLowerCase()}`}>
-                    {t(status, ({ Active: "Đang hoạt động", Revoked: "Đã thu hồi", Expired: "Đã hết hạn", Exhausted: "Đã hết lượt" })[status])}
+                    {t(
+                      status,
+                      {
+                        Active: "Đang hoạt động",
+                        Revoked: "Đã thu hồi",
+                        Expired: "Đã hết hạn",
+                        Exhausted: "Đã hết lượt",
+                      }[status],
+                    )}
                   </span>
                 </div>
                 <div className="registration-code-meta">
                   <span>
-                    {t("Created", "Đã tạo")} {new Date(code.createdAt).toLocaleDateString()}
+                    {t("Created", "Đã tạo")}{" "}
+                    {new Date(code.createdAt).toLocaleDateString()}
                   </span>
-                  <span>{t("Expires", "Hết hạn")} {code.expiresOn}</span>
+                  <span>
+                    {t("Expires", "Hết hạn")} {code.expiresOn}
+                  </span>
                   <span>
                     {t("Uses", "Đã dùng")} {code.usageCount}/{code.maxUses}
                   </span>
@@ -139,7 +179,13 @@ export default function AdminRegistrationCodes() {
                       variant="ghost"
                       onClick={() => {
                         const result = revokeTeacherRegistrationCode(code.id);
-                        setNotice(result.error || t("Registration code revoked.", "Đã thu hồi mã đăng ký."));
+                        setNotice(
+                          result.error ||
+                            t(
+                              "Registration code revoked.",
+                              "Đã thu hồi mã đăng ký.",
+                            ),
+                        );
                         setError("");
                       }}
                     >
@@ -162,7 +208,11 @@ export default function AdminRegistrationCodes() {
             );
           })
         )}
-        {copied && <p className="registration-code-copy" aria-live="polite">{copied}</p>}
+        {copied && (
+          <p className="registration-code-copy" aria-live="polite">
+            {copied}
+          </p>
+        )}
       </section>
     </>
   );

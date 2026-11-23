@@ -30,11 +30,14 @@ export function SettingsDrawer({ open, onClose }) {
   const composingRef = useRef(false);
   const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" });
   const [passwordMessage, setPasswordMessage] = useState("");
+  const [preferenceMessage, setPreferenceMessage] = useState("");
   const [twoStepEnabled, setTwoStepEnabled] = useState(false);
   const [authenticator, setAuthenticator] = useState(null);
   const [backupCodes, setBackupCodes] = useState([]);
   const [resetConfirm, setResetConfirm] = useState(false);
   const [sessionStartedAt] = useState(() => new Date());
+  const saveLanguage = (language) => { setLanguage(language); setPreferenceMessage(language === "VI" ? "Đã lưu cài đặt." : "Settings saved."); };
+  const saveTheme = (theme) => { setTheme(theme); setPreferenceMessage(preferences.language === "VI" ? "Đã lưu cài đặt." : "Settings saved."); };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -138,16 +141,17 @@ export function SettingsDrawer({ open, onClose }) {
           <section className="settings-section">
             <div className="settings-section-heading"><div><h3>{t("language")}</h3><p>{t("languageDescription")}</p></div></div>
             <div className="settings-choice-row" role="group" aria-label={t("languageGroup")}>
-              <button type="button" aria-pressed={preferences.language === "VI"} className={preferences.language === "VI" ? "is-selected" : ""} onClick={() => setLanguage("VI")}>Tiếng Việt <small>VI</small></button>
-              <button type="button" aria-pressed={preferences.language === "EN"} className={preferences.language === "EN" ? "is-selected" : ""} onClick={() => setLanguage("EN")}>English <small>EN</small></button>
+              <button type="button" aria-pressed={preferences.language === "VI"} className={preferences.language === "VI" ? "is-selected" : ""} onClick={() => saveLanguage("VI")}>Tiếng Việt <small>VI</small></button>
+              <button type="button" aria-pressed={preferences.language === "EN"} className={preferences.language === "EN" ? "is-selected" : ""} onClick={() => saveLanguage("EN")}>English <small>EN</small></button>
             </div>
           </section>
 
           <section className="settings-section">
             <div className="settings-section-heading"><div><h3>{t("appearance")}</h3><p>{t("appearanceDescription")}</p></div></div>
             <div className="settings-choice-row settings-theme-choices" role="group" aria-label={t("appearanceGroup")}>
-              {[ ["dark", t("themeDark")], ["light", t("themeLight")], ["auto", t("themeAuto")] ].map(([value, label]) => <button key={value} type="button" aria-pressed={preferences.theme === value} className={preferences.theme === value ? "is-selected" : ""} onClick={() => setTheme(value)}>{label}</button>)}
+              {[ ["dark", t("themeDark")], ["light", t("themeLight")], ["auto", t("themeAuto")] ].map(([value, label]) => <button key={value} type="button" aria-pressed={preferences.theme === value} className={preferences.theme === value ? "is-selected" : ""} onClick={() => saveTheme(value)}>{label}</button>)}
             </div>
+            {preferenceMessage && <p className="settings-feedback" role="status" aria-live="polite">{preferenceMessage}</p>}
           </section>
 
           <section className="settings-section">

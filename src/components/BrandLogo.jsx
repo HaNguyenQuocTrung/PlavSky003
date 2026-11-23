@@ -42,6 +42,7 @@ export function Logo({
   tone = "auto",
   className = "",
   link = true,
+  to = "/",
 }) {
   const content = (
     <span
@@ -53,7 +54,7 @@ export function Logo({
     </span>
   );
   return link ? (
-    <Link className="plavsky-logo-link" to="/">
+    <Link className="plavsky-logo-link" to={to}>
       {content}
     </Link>
   ) : (

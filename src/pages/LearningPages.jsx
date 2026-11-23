@@ -162,7 +162,7 @@ function TeacherDashboard({ name }) {
         </Card>
         <Card className="teacher-overview-panel">
           <div className="section-head compact"><div><span className="eyebrow">{tr("YOUR TEACHING SPACE", "KHÔNG GIAN GIẢNG DẠY")}</span><h2>{tr("Your classrooms", "Lớp học của bạn")}</h2></div><Link to="/classrooms">{tr("Manage", "Quản lý")} →</Link></div>
-          {classrooms.length ? <div className="teacher-overview-list">{classrooms.slice(0, 5).map((classroom) => <Link className="teacher-overview-row" key={classroom.id} to="/classrooms"><span><b>{classroom.name}</b><small>{classroom.subject} · {classroom.gradeLevel}</small></span><span>{(classroom.members || []).length} {tr("students", "học sinh")}</span></Link>)}</div> : <p className="teacher-empty-note">{tr("Create your first classroom to start inviting students.", "Tạo lớp học đầu tiên để bắt đầu mời học sinh.")}</p>}
+          {classrooms.length ? <div className="teacher-overview-list">{classrooms.slice(0, 5).map((classroom) => <Link className="teacher-overview-row" key={classroom.id} to="/classrooms"><span><b>{classroom.name}</b><small>{classroom.subject} · {classroom.gradeLevel}</small></span><span>{(classroom.members || []).length} {tr("students", "học sinh")}</span></Link>)}</div> : <div className="teacher-empty-classroom"><p className="teacher-empty-note">{tr("Your classroom space is ready. Create a class to invite students and organize learning.", "Không gian lớp học đã sẵn sàng. Hãy tạo lớp để mời học sinh và tổ chức việc học.")}</p><Button to="/classrooms">＋ {tr("Create Classroom", "Tạo lớp học")}</Button></div>}
           <div className="teacher-quick-actions"><h3>{tr("Quick actions", "Thao tác nhanh")}</h3><Link to="/assignments">＋ {tr("Create assignment", "Tạo bài tập")}</Link><Link to="/question-bank">＋ {tr("Manage Question Bank", "Quản lý ngân hàng câu hỏi")}</Link><Link to="/classrooms">＋ {tr("Create classroom", "Tạo lớp học")}</Link></div>
         </Card>
       </div>
@@ -295,6 +295,7 @@ function AdminDashboard({ state }) {
 export function LearningPaths() {
   const { preferences } = useSettings();
   const tr = (en, vi) => preferences.language === "VI" ? (vi || en) : en;
+  const domainVi = { "Web Development": "Phát triển Web", "General Programming": "Lập trình tổng quát", "Game Development": "Phát triển trò chơi", "Mobile Development": "Phát triển ứng dụng di động" };
   const [term, setTerm] = useState("");
   const [level, setLevel] = useState("All");
   const [domain, setDomain] = useState("All");
@@ -321,46 +322,48 @@ export function LearningPaths() {
           <p>{tr("Build programming skills through guided lessons and practical examples.", "Phát triển kỹ năng lập trình qua bài học có hướng dẫn và ví dụ thực tế.")}</p>
         </div>
       </div>
-      <div className="filters">
+      <div className="filters curriculum-filters">
         <input
-          aria-label="Search learning paths"
+          type="search"
+          aria-label={tr("Search learning paths and lessons", "Tìm lộ trình và bài học")}
           placeholder={tr("Search coding paths or lessons", "Tìm lộ trình hoặc bài học lập trình") }
           value={term}
           onChange={(e) => setTerm(e.target.value)}
         />
         <select
-          aria-label="Filter by level"
+          aria-label={tr("Filter by level", "Lọc theo cấp độ")}
           value={level}
           onChange={(e) => setLevel(e.target.value)}
         >
-          <option>All</option>
-          {[...new Set(paths.map((path) => path.level))].map((item) => <option key={item}>{item}</option>)}
+          <option value="All">{tr("All levels", "Tất cả cấp độ")}</option>
+          {[...new Set(paths.map((path) => path.level))].map((item) => <option key={item} value={item}>{tr(item, item === "Beginner" ? "Cơ bản" : item)}</option>)}
         </select>
         <select
-          aria-label="Filter by domain"
+          aria-label={tr("Filter by domain", "Lọc theo lĩnh vực")}
           value={domain}
           onChange={(e) => setDomain(e.target.value)}
         >
-          <option>All</option>
+          <option value="All">{tr("All topics", "Tất cả lĩnh vực")}</option>
           {PATH_DOMAINS.map((label) => (
-            <option key={label}>{label}</option>
+            <option key={label} value={label}>{tr(label, domainVi[label] || label)}</option>
           ))}
         </select>
       </div>
+      <p className="curriculum-result-count" role="status">{tr(`${result.length} learning paths found`, `Tìm thấy ${result.length} lộ trình học`)}</p>
       {grouped.length ? (
         grouped.map((group) => (
-          <section key={group.label} className="path-domain studio-path-domain">
-            <div className="section-head compact"><div><span className="eyebrow">CURRICULUM SECTION</span><h2>{tr(group.label, "Lập trình")}</h2></div></div>
+          <details key={group.label} className="path-domain studio-path-domain curriculum-domain-group" open={query ? true : undefined}>
+            <summary className="curriculum-domain-summary"><span><span className="eyebrow">{tr("CURRICULUM SECTION", "CHỦ ĐỀ HỌC TẬP")}</span><b>{tr(group.label, domainVi[group.label] || group.label)}</b></span><small>{group.items.length} {tr("paths", "lộ trình")}</small></summary>
             {group.items.map((path) => <details className="curriculum-accordion" key={path.id}>
               <summary><span><b>{tr(path.title, path.titleVi)}</b><small>{tr(path.description, path.descriptionVi)}</small></span><span className="curriculum-accordion__progress">{path.lessons.length} {tr("lessons", "bài học")}</span></summary>
               <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className="node-dot">{index + 1}</span><span>{tr(lesson.title, lesson.titleVi)}</span><small>{lesson.time}</small></Link>)}</div>
-              <div className="curriculum-accordion__footer"><Link to={`/learning-paths/${path.id}`}>Open full progression →</Link></div>
+              <div className="curriculum-accordion__footer"><Link to={`/learning-paths/${path.id}`}>{tr("Open full progression", "Mở toàn bộ lộ trình")} →</Link></div>
             </details>)}
-          </section>
+          </details>
         ))
       ) : (
-        <Empty title="No paths found">
-          Try another search term or clear the filters.
+        <Empty title={tr("No paths found", "Không tìm thấy lộ trình")}>
+          {tr("Try another search term or clear the filters.", "Hãy thử từ khóa khác hoặc xóa bộ lọc.")}
         </Empty>
       )}
     </>
@@ -533,7 +536,7 @@ export function Lesson() {
             <div className="lesson-pane-heading"><span className="eyebrow">02 / KNOWLEDGE CHECK</span><span className="studio-mono">01 QUESTION</span></div>
             <div className="lesson-question"><span className="eyebrow">{preferences.language === "VI" ? "KIỂM TRA MỨC ĐỘ HIỂU BÀI" : "CHECK YOUR UNDERSTANDING"}</span><h2>{preferences.language === "VI" ? (lesson.check.questionVi || lesson.check.question) : lesson.check.question}</h2></div>
             <div className="lesson-workspace__options">
-              {(preferences.language === "VI" ? (lesson.check.choicesVi || lesson.check.choices) : lesson.check.choices).slice(0, 4).map((choice, i) => <button type="button" key={choice} className="lesson-workspace__option" aria-pressed={selected === i} disabled={submitted} onClick={() => selectAnswer(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === lesson.check.answer && <b className="option-result">{preferences.language === "VI" ? "ĐÚNG" : "CORRECT"}</b>}</button>)}
+              {(preferences.language === "VI" ? (lesson.check.choicesVi || lesson.check.choices) : lesson.check.choices).slice(0, 4).map((choice, i) => <button type="button" key={choice} className={`lesson-workspace__option ${submitted && i === lesson.check.answer ? "is-correct" : ""}`} aria-pressed={selected === i} disabled={submitted} onClick={() => selectAnswer(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === lesson.check.answer && <b className="option-result">{preferences.language === "VI" ? "ĐÚNG" : "CORRECT"}</b>}</button>)}
             </div>
             {submitted && <div className={`lesson-feedback ${selected === lesson.check.answer ? "is-correct" : "is-incorrect"}`} role="status"><b>{preferences.language === "VI" ? (selected === lesson.check.answer ? "Đáp án chính xác" : "Hãy xem lại bước này") : (selected === lesson.check.answer ? "Correct answer" : "Review this step")}</b><p>{preferences.language === "VI" ? (lesson.check.explanationVi || lesson.check.explanation) : lesson.check.explanation}</p></div>}
             <button type="button" className="lesson-workspace__submit" disabled={selected === null && !submitted} onClick={submitted ? completeAndContinue : submitAnswer}>{submitted ? "CONTINUE [Enter] →" : "SUBMIT [Enter]"}</button>

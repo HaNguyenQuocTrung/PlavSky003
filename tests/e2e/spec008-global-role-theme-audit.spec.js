@@ -51,15 +51,19 @@ for (const [role, route] of roles) {
   }
 }
 
-test("public pages keep the same light brand theme regardless of saved workspace preference", async ({ page }) => {
+test("public pages honor the saved appearance preference", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("plavsky-ui-preferences", JSON.stringify({ schemaVersion: 1, language: "EN", theme: "dark" }));
     localStorage.setItem("plavsky-demo", JSON.stringify({ profile: { id: "public-user", name: "Public Visitor", email: "public@example.test", role: "Student" }, authenticated: false, accounts: [], progress: {}, xp: 0, history: [], quizResults: {}, preferences: { compact: false, reminders: true } }));
   });
-  for (const route of ["/", "/login", "/register", "/forgot-password"]) {
-    await page.goto(route);
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await expect(page.locator("body")).toBeVisible();
+  for (const theme of ["light", "dark"]) {
+    await page.addInitScript((savedTheme) => {
+      localStorage.setItem("plavsky-ui-preferences", JSON.stringify({ schemaVersion: 1, language: "EN", theme: savedTheme }));
+    }, theme);
+    for (const route of ["/", "/login", "/register", "/forgot-password"]) {
+      await page.goto(route);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.locator("body")).toBeVisible();
+    }
   }
 });
 
