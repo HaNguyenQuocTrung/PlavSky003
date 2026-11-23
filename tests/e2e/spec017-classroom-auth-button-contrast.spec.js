@@ -34,7 +34,7 @@ test("Teacher can edit and persist classroom details and status", async ({ page 
   await dialog.getByLabel("Description").fill("Updated classroom description");
   await dialog.getByLabel("Classroom status").selectOption("active");
   await dialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("status")).toContainText("Classroom updated successfully.");
+  await expect(page.locator(".classroom-save-confirmation")).toContainText("Classroom updated successfully.");
   await expect(page.getByRole("heading", { name: "Updated classroom" })).toBeVisible();
   await expect.poll(async () => page.evaluate(() => {
     const records = JSON.parse(localStorage.getItem("plavsky-classrooms") || "[]");
@@ -57,6 +57,7 @@ test("Public navigation contains Sign up and Start learning but no Sign in", asy
 
 test("Password requirements are exclusive to registration", async ({ page }) => {
   await page.goto("/register");
+  await page.getByRole("textbox", { name: "Password", exact: true }).fill("short");
   await expect(page.getByText("Password requirements", { exact: true })).toBeVisible();
   await page.goto("/login");
   await expect(page.getByText("Password requirements", { exact: true })).toHaveCount(0);

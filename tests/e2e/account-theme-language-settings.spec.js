@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// The spec captures explicit screenshots; avoid flaky trace-artifact cleanup on its many UI states.
+test.use({ trace: "off" });
+
 async function useRole(page, role) {
   await page.addInitScript((selectedRole) => {
     const profile = {

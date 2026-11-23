@@ -25,9 +25,9 @@ html[data-theme="dark"] #root {
   --studio-cyan: #22d3ee;
   --accent-primary: var(--studio-cyan);
   --studio-teal: #14b8a6;
-  --studio-emerald: #10b981;
+  --studio-emerald: #34d399;
   --studio-amber: #f59e0b;
-  --studio-coral: #ef4444;
+  --studio-coral: #ff7777;
   --color-paper: var(--studio-canvas);
   --color-paper-deep: var(--studio-panel);
   --color-paper-white: var(--studio-raised);
@@ -176,6 +176,7 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .admin-record-heading, .app-shell .registration-code-header, .app-shell .assignment-card-header, .app-shell .analytics-roster-heading, .app-shell .analytics-student-heading { display: flex; min-width: 0; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .app-shell .admin-record-heading h2, .app-shell .registration-code-header h2 { margin: 0 0 5px; font-size: 15px; }
 .app-shell .admin-record-heading p, .app-shell .registration-code-meta, .app-shell .admin-feedback-meta { margin: 0; overflow-wrap: anywhere; font-size: 11px; }
+.app-shell .admin-record-heading > div > p { color: var(--studio-text-secondary); }
 .app-shell .admin-detail-list, .app-shell .admin-metrics, .app-shell .admin-role-counts, .app-shell .analytics-metrics, .app-shell .analytics-class-metrics, .app-shell .analytics-overview-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
 .app-shell .admin-role-counts { margin-bottom: 16px; }
 .app-shell .admin-role-counts > .card, .app-shell .admin-metrics > .card { display: grid; gap: 7px; padding: 14px; }
@@ -190,6 +191,12 @@ kbd, .keycap { display: inline-flex; min-width: 22px; min-height: 22px; align-it
 .app-shell .admin-detail-list > div, .app-shell .admin-metric, .app-shell .admin-metrics > div, .app-shell .analytics-metric, .app-shell .analytics-class-metrics > div { min-width: 0; padding: 12px; border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-raised); }
 .app-shell .admin-detail-list dt { color: var(--studio-text-muted); font-size: 10px; }
 .app-shell .admin-detail-list dd { margin: 4px 0 0; color: var(--studio-text); font-size: 12px; overflow-wrap: anywhere; }
+.app-shell .admin-account-inspection p { color: var(--studio-text-secondary); }
+.app-shell .assignment-list-heading > label { color: var(--studio-text-secondary); }
+.app-shell .form-success { color: var(--studio-emerald) !important; }
+.app-shell .form-error { color: var(--studio-coral) !important; }
+.app-shell .demo-notice { border: 1px solid var(--studio-border); background: var(--studio-raised); color: var(--studio-text-secondary); }
+.app-shell .demo-notice b { color: var(--studio-text); }
 .app-shell .admin-system-actions, .app-shell .admin-account-control, .app-shell .registration-code-actions, .app-shell .question-bank-actions, .app-shell .question-editor-actions, .app-shell .assignment-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
 .app-shell .admin-record details, .app-shell .question-bank-record details { padding-top: 12px; border-top: 1px solid var(--studio-border); }
 .app-shell .admin-record summary, .app-shell .question-bank-record summary { color: var(--studio-cyan); font-size: 12px; cursor: pointer; }
@@ -279,6 +286,7 @@ html[data-theme="dark"] input[type="checkbox"]:checked { border-color: #38bdf8; 
 .app-shell .goal-status.completed { background: #15372f; color: #6ee7b7; }
 .app-shell .goal-status.overdue { background: #3b2529; color: #fca5a5; }
 .app-shell .goal-meta, .app-shell .goal-desc, .app-shell .goal-modal > p, .app-shell .goal-type-hint { color: var(--studio-text-secondary); }
+.app-shell .goal-type-hint { display: block; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-raised); color: #d1d5db; line-height: 1.55; }
 .app-shell .goal-actions button { color: var(--studio-cyan); }
 .app-shell .goal-actions button.delete-btn { color: #fca5a5; }
 .app-shell .goal-modal-actions { border-color: var(--studio-border); }
@@ -714,6 +722,87 @@ html[data-theme="dark"] .lesson-mejin .mejin-chat .message.user p { background: 
 .mejin-status button:focus-visible { outline: 2px solid var(--studio-cyan); outline-offset: 2px; }
 .mejin-message-source { display: block; margin-top: 6px; color: var(--studio-amber); font-size: 10px; }
 .mejin-keyboard-hint { margin: 0; padding: 0 14px 6px; color: var(--studio-text-muted); font-size: 10px; }
+
+/* Workspace navigation and accessible Quick Search. */
+.app-shell .topbar { justify-content: flex-start; gap: 16px; }
+.workspace-search { position: relative; display: flex; flex: 1 1 340px; align-items: center; gap: 9px; width: min(100%, 440px); min-width: 160px; margin: 0 auto; padding: 0 11px; border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-panel); color: var(--studio-text-secondary); }
+.workspace-search:focus-within, .workspace-search.is-open { border-color: var(--studio-cyan); box-shadow: 0 0 0 2px color-mix(in srgb, var(--studio-cyan) 16%, transparent); }
+.workspace-search-icon { flex: none; color: var(--studio-text-secondary); font-size: 19px; line-height: 1; }
+.workspace-search input { width: 100%; min-width: 0; height: 38px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--studio-text); font: 500 12px var(--font-ui); }
+.workspace-search input::placeholder { color: var(--studio-text-secondary); opacity: 1; }
+.workspace-search input:focus-visible { outline: 0; }
+.workspace-search kbd { flex: none; color: var(--studio-text-secondary); }
+.workspace-search-results { position: absolute; z-index: 80; top: calc(100% + 8px); left: 0; right: 0; display: grid; max-height: min(360px, 60vh); overflow: auto; padding: 5px; border: 1px solid var(--studio-border); border-radius: 7px; background: var(--studio-panel); box-shadow: 0 16px 38px rgb(0 0 0 / 24%); }
+.workspace-search-results button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 38px; padding: 8px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--studio-text); text-align: left; font: 600 12px var(--font-ui); cursor: pointer; }
+.workspace-search-results button > span:last-child { color: var(--studio-text-secondary); }
+.workspace-search-results button:hover, .workspace-search-results button:focus-visible { outline: 0; background: var(--studio-raised); color: var(--studio-cyan); }
+.workspace-search-results p { margin: 0; padding: 12px 10px; color: var(--studio-text-secondary); font-size: 12px; }
+
+/* Floating Mejin popover controls retain readable contrast in Dark Mode. */
+html[data-theme="dark"] .mejin-widget .mejin-compact { border-color: #3a4048; background: #202327; color: #f3f4f6; }
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-chat-head,
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-compose { border-color: #3a4048; background: #272b30; }
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-chat-head b,
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-empty h3 { color: #f3f4f6; }
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-chat-head small,
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-empty p,
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-keyboard-hint { color: #d1d5db; }
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-chat-head a,
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-chat-head button { color: #e5e7eb; }
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-compose textarea { border-color: #4b5563; background: #181a1d; color: #f3f4f6; }
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-compose textarea::placeholder { color: #cbd5e1; opacity: 1; }
+html[data-theme="dark"] .mejin-widget .mejin-compact .mejin-messages { background: #202327; }
+html[data-theme="dark"] .mejin-widget .mejin-compact .message p { background: #303740; color: #f3f4f6; }
+
+html[data-theme="dark"] .app-shell .back-link { color: #d1d5db; }
+html[data-theme="dark"] .app-shell .summary-toggle { color: #67e8f9; }
+html[data-theme="dark"] .app-shell .form-success { color: #6ee7b7 !important; }
+html[data-theme="dark"] .app-shell .form-error { color: #fca5a5 !important; }
+html[data-theme="dark"] .app-shell .practice-review-placeholder { border-color: #3a4048; border-left-color: #64748b; background: #272b30; }
+html[data-theme="dark"] .app-shell .practice-review-placeholder > b { color: #cbd5e1; }
+html[data-theme="dark"] .app-shell .practice-review-placeholder p { color: #d1d5db; }
+
+html[data-theme="light"] .app-shell .back-link { color: #475569; }
+html[data-theme="light"] .app-shell .summary-toggle { color: #075985; }
+html[data-theme="light"] .app-shell .form-success { color: #16634f !important; }
+html[data-theme="light"] .app-shell .form-error { color: #a23c46 !important; }
+html[data-theme="light"] .app-shell .goal-type-hint { border-color: #d6dee8; background: #f1f5f9; color: #334155; }
+html[data-theme="light"] .mejin-widget .mejin-compact { border-color: #d7e0ea !important; background: #fff !important; color: #172033 !important; }
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-chat-head,
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-compose,
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-messages { border-color: #dbe3ec !important; background: #fff !important; color: #172033 !important; }
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-chat-head,
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-compose { border-color: #dbe3ec !important; background: #fff !important; color: #172033 !important; }
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-chat-head b,
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-empty h3 { color: #172033 !important; }
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-chat-head small,
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-empty p,
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-keyboard-hint { color: #475569 !important; }
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-chat-head a,
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-chat-head button { color: #334155 !important; }
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-compose textarea { border-color: #cbd5e1 !important; background: #fff !important; color: #172033 !important; }
+html[data-theme="light"] .mejin-widget .mejin-compact .mejin-compose textarea::placeholder { color: #526174 !important; opacity: 1; }
+html[data-theme="light"] .mejin-widget .mejin-compact .message p { background: #f1f5f9 !important; color: #243247 !important; }
+html[data-theme="light"] .app-shell .topbar .mejin-compact .mejin-empty,
+html[data-theme="light"] .app-shell .topbar .mejin-compact .prompt-chips button { border-color: #dbe3ec !important; background: #f1f5f9 !important; color: #334155 !important; }
+html[data-theme="light"] .app-shell .topbar .mejin-compact .mejin-spark,
+html[data-theme="light"] .app-shell .topbar .mejin-compact .message > span { border-color: #dbe3ec !important; background: #e2e8f0 !important; color: #334155 !important; }
+html[data-theme="light"] .app-shell .practice-review-placeholder { border-color: #dbe3ec; border-left-color: #94a3b8; background: #f8fafc; }
+html[data-theme="light"] .app-shell .practice-review-placeholder > b { color: #475569; }
+html[data-theme="light"] .app-shell .practice-review-placeholder p { color: #475569; }
+
+@media (max-width: 900px) {
+  .app-shell .topbar { gap: 10px; padding-inline: 18px; }
+  .workspace-search { max-width: 320px; }
+}
+@media (max-width: 620px) {
+  .app-shell .topbar { gap: 8px; padding-inline: 12px; }
+  .app-shell .topbar .demo-chip { display: none; }
+  .workspace-search { min-width: 0; flex-basis: 100px; padding-inline: 8px; }
+  .workspace-search input { font-size: 11px; }
+  .workspace-search kbd { display: none; }
+  .workspace-search-results { min-width: min(280px, calc(100vw - 32px)); left: auto; right: -92px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .message.typing i { animation: none; opacity: 1; transform: none; }
 }

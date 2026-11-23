@@ -189,7 +189,7 @@ export function SettingsProvider({ children }) {
   useEffect(() => {
     const applyTheme = () => {
       const prefersDark = globalThis.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? true;
-      const resolved = authenticated ? resolveTheme(preferences.theme, prefersDark) : "light";
+      const resolved = resolveTheme(preferences.theme, prefersDark);
       document.documentElement.dataset.theme = resolved;
       document.documentElement.style.colorScheme = resolved;
     };

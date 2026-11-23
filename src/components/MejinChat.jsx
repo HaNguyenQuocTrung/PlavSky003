@@ -53,7 +53,7 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
             <Link to="/mejin" aria-label={uiText("Open full Mejin page", "Mở trang Mejin đầy đủ")}>
               ↗
             </Link>
-            <button onClick={onClose} aria-label={uiText("Minimize Mejin chat", "Thu nhỏ cuộc trò chuyện Mejin")}>
+            <button type="button" onClick={onClose} aria-label={uiText("Close Mejin chat", "Đóng trò chuyện Mejin")}>
               ×
             </button>
           </div>
@@ -134,6 +134,7 @@ export function MejinWidget({ open: controlledOpen, onOpenChange }) {
     <div className="mejin-widget">
       {open && <MejinChat compact onClose={() => setOpen(false)} />}
       <button
+        type="button"
         className="mejin-fab"
         onClick={() => setOpen(!open)}
         aria-label={open ? uiText("Close Mejin quick chat", "Đóng trò chuyện nhanh Mejin") : uiText("Open Mejin quick chat", "Mở trò chuyện nhanh Mejin")}

@@ -12,7 +12,7 @@ import { useDemo } from "../context/DemoContext";
 import { MejinWidget } from "../components/MejinChat";
 import { GlobalFeedback } from "../components/GlobalFeedback";
 import { SettingsDrawer } from "../components/SettingsDrawer";
-import { useSettings } from "../context/SettingsContext";
+import { useSettings, useUiText } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
 import { WorkspaceErrorBoundary } from "../components/WorkspaceErrorBoundary";
 import { NotificationBell } from "../components/NotificationBell";
@@ -105,6 +105,29 @@ const studentRoutes = [
 const classroomRouteRoles = ["Student", "Teacher"];
 const adminRoutes = ["/admin"];
 const parentRoutes = ["/parent/connections", "/parent/progress", "/parent/assignments", "/parent/goals"];
+const searchLabels = {
+  Overview: ["Overview", "Tổng quan"],
+  Classrooms: ["Classrooms", "Lớp học"],
+  Assignments: ["Assignments", "Bài tập"],
+  "My Goals": ["My Goals", "Mục tiêu của tôi"],
+  "Learning paths": ["Learning paths", "Lộ trình học"],
+  "Mejin AI Tutor": ["Mejin AI Tutor", "Gia sư AI Mejin"],
+  Practice: ["Practice", "Luyện tập"],
+  Quizzes: ["Quizzes", "Bài kiểm tra"],
+  Progress: ["Progress", "Tiến độ"],
+  History: ["History", "Lịch sử"],
+  Accounts: ["Accounts", "Tài khoản"],
+  "Parent–Student Connections": ["Parent–Student Connections", "Kết nối phụ huynh – học sinh"],
+  Questions: ["Questions", "Câu hỏi"],
+  Feedback: ["Feedback", "Phản hồi"],
+  "Registration Codes": ["Registration Codes", "Mã đăng ký"],
+  "Activity History": ["Activity History", "Lịch sử hoạt động"],
+  "Question Bank": ["Question Bank", "Ngân hàng câu hỏi"],
+  Analytics: ["Analytics", "Phân tích"],
+  "Student connections": ["Student connections", "Kết nối học sinh"],
+  "Learning overview": ["Learning overview", "Tổng quan học tập"],
+  "Learning goals": ["Learning goals", "Mục tiêu học tập"],
+};
 
 export function PublicLayout() {
   const { preferences } = useSettings();
@@ -141,14 +164,18 @@ export function AppLayout() {
   const { state, persistenceStatus, logout } = useDemo();
   const { signOut } = useAuth();
   const { t } = useSettings();
+  const uiText = useUiText();
   const location = useLocation();
   const navigate = useNavigate();
   const role = state.profile.role || "Student";
   const topbarToolsRef = useRef(null);
+  const workspaceSearchRef = useRef(null);
   const handledNotificationNonce = useRef(null);
   const [mejinOpen, setMejinOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const focusMode =
     /^\/learning-paths\/[^/]+\/lessons\/[^/]+\/?$/.test(location.pathname) ||
@@ -204,7 +231,38 @@ export function AppLayout() {
       document.removeEventListener("pointerdown", closeOnOutsideClick);
     };
   }, []);
+  useEffect(() => {
+    const handleSearchShortcut = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+      if (event.key === "Escape") setSearchOpen(false);
+    };
+    const closeSearchOutside = (event) => {
+      const target = event.target;
+      if (!(target instanceof Element) || !target.closest(".workspace-search"))
+        setSearchOpen(false);
+    };
+    document.addEventListener("keydown", handleSearchShortcut);
+    document.addEventListener("pointerdown", closeSearchOutside, true);
+    return () => {
+      document.removeEventListener("keydown", handleSearchShortcut);
+      document.removeEventListener("pointerdown", closeSearchOutside, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (searchOpen) workspaceSearchRef.current?.focus();
+  }, [searchOpen]);
   const appNav = role === "Student" ? studentNav : roleNav[role] || [];
+  const searchItems = appNav.map(([to, label]) => {
+    const [english, vietnamese] = searchLabels[label] || [label, label];
+    return { to, label: uiText(english, vietnamese), searchText: `${english} ${vietnamese}`.toLocaleLowerCase() };
+  });
+  const filteredSearchItems = searchItems.filter((item) =>
+    item.searchText.includes(searchQuery.trim().toLocaleLowerCase()),
+  );
+  const roleHome = { Student: "/dashboard", Teacher: "/dashboard", Parent: "/dashboard", Admin: "/dashboard" }[role] || "/dashboard";
   const studentOnlyRoute = studentRoutes.some(
     (route) =>
       location.pathname === route || location.pathname.startsWith(`${route}/`),
@@ -267,7 +325,7 @@ export function AppLayout() {
     <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
       <aside className="sidebar">
         <div className="sidebar-header">
-          <Logo variant={collapsed ? "icon" : "full"} to="/dashboard" />
+          <Logo variant={collapsed ? "icon" : "full"} to={roleHome} />
           <button
             className="sidebar-toggle"
             onClick={() => setCollapsed(!collapsed)}
@@ -308,9 +366,45 @@ export function AppLayout() {
       <div className="app-content">
         <header className="topbar">
           <div className="mobile-brand">
-            <Logo variant="compact" to="/dashboard" />
+            <Logo variant="compact" to={roleHome} />
           </div>
           <span className="demo-chip">● {t("demoWorkspace")}</span>
+          <div className={`workspace-search ${searchOpen ? "is-open" : ""}`} onClick={() => setSearchOpen(true)}>
+            <span aria-hidden="true" className="workspace-search-icon">⌕</span>
+            <input
+              ref={workspaceSearchRef}
+              type="search"
+              value={searchQuery}
+              aria-label={uiText("Search workspace", "Tìm kiếm không gian làm việc")}
+              aria-expanded={searchOpen}
+              aria-controls="workspace-search-results"
+              placeholder={uiText("Quick Search…", "Tìm nhanh…")}
+              onFocus={() => setSearchOpen(true)}
+              onChange={(event) => { setSearchQuery(event.target.value); setSearchOpen(true); }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setSearchOpen(false);
+                  return;
+                }
+                if (event.key === "Enter" && filteredSearchItems[0]) {
+                  navigate(filteredSearchItems[0].to);
+                  setSearchOpen(false);
+                  setSearchQuery("");
+                }
+              }}
+            />
+            <kbd aria-hidden="true">⌘ / Ctrl K</kbd>
+            {searchOpen && (
+              <div className="workspace-search-results" id="workspace-search-results" role="listbox" aria-label={uiText("Available pages", "Các trang khả dụng")}>
+                {filteredSearchItems.length ? filteredSearchItems.map((item) => (
+                  <button key={item.to} type="button" role="option" aria-selected="false" onClick={(event) => { event.stopPropagation(); navigate(item.to); setSearchOpen(false); setSearchQuery(""); }}>
+                    <span>{item.label}</span><span aria-hidden="true">↗</span>
+                  </button>
+                )) : <p>{uiText("No matching pages", "Không tìm thấy trang phù hợp")}</p>}
+              </div>
+            )}
+          </div>
           <div className="topbar-tools" ref={topbarToolsRef}>
             <NotificationBell userEmail={state.profile.email} role={role} />
             {role === "Student" && (
