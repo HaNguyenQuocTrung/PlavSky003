@@ -6,6 +6,8 @@ import { AuthLayout } from "../layouts/Layouts";
 import { useSettings } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
 import { CaptchaWidget } from "../components/CaptchaWidget";
+import GoogleAuthButton from "../components/GoogleAuthButton";
+import { getAuthConfig, loginWithPassword, registerWithPassword, saveAuthSession } from "../services/authApi";
 import { createParentConnectionRequest } from "../context/demo/parentDomain";
 import { createDemoCredential, createEmailOtp, createLoginLockout, getPasswordRequirements, normalizeEmail, readRememberedEmail, verifyDemoCredential, verifyEmailOtp, writeRememberedEmail } from "../domain/authDomain";
 import {
@@ -311,12 +313,15 @@ function AuthForm({ register = false }) {
   const [error, setError] = useState("");
   const [rememberEmail, setRememberEmail] = useState(Boolean(readRememberedEmail()));
   const [captchaProof, setCaptchaProof] = useState(false);
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
   const [googlePickerOpen, setGooglePickerOpen] = useState(false);
   const [pendingRegistration, setPendingRegistration] = useState(null);
   const [otp, setOtp] = useState("");
   const [otpRecord, setOtpRecord] = useState(null);
   const [clock, setClock] = useState(Date.now());
   const [googleError, setGoogleError] = useState("");
+  const [authApiConfig, setAuthApiConfig] = useState(null);
+  const [authApiAvailable, setAuthApiAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lockout] = useState(() => createLoginLockout());
   const [lockStatus, setLockStatus] = useState(() => lockout.status(readRememberedEmail()));
@@ -331,6 +336,11 @@ function AuthForm({ register = false }) {
   const updateCaptcha = useCallback((proof) => setCaptchaProof(proof), []);
   const captchaPassed = Boolean(captchaProof);
 
+  useEffect(() => {
+    let active = true;
+    getAuthConfig().then((config) => { if (active) { setAuthApiConfig(config); setAuthApiAvailable(true); } }).catch(() => { if (active) setAuthApiAvailable(false); });
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 250);
     return () => window.clearInterval(timer);
@@ -453,7 +463,7 @@ function AuthForm({ register = false }) {
 
   const handleGoogle = async () => {
     setGoogleError("");
-    if (!configured) return setGooglePickerOpen(true);
+    if (!configured && !authApiAvailable) return setGooglePickerOpen(true);
     setBusy(true);
     try {
       const { error: oauthError } = await signInWithGoogle();
@@ -462,13 +472,18 @@ function AuthForm({ register = false }) {
     finally { setBusy(false); }
   };
 
+  const handleDemoLogin = () => {
+    setGoogleError("");
+    setGooglePickerOpen(true);
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     setError("");
     if (pendingRegistration) return;
     if (!captchaPassed) return setError(t("Complete the CAPTCHA challenge to continue.", "Hãy hoàn thành CAPTCHA để tiếp tục."));
-    if (typeof captchaProof === "string") {
-      if (!configured) return setError(t("External CAPTCHA needs a configured Supabase verification function.", "CAPTCHA bên ngoài cần hàm xác minh Supabase được cấu hình."));
+    if (typeof captchaProof === "string" && !authApiAvailable) {
+      if (!configured) return setError(t("CAPTCHA verification service is unavailable. Please try again.", "Dịch vụ xác minh CAPTCHA hiện không khả dụng. Vui lòng thử lại."));
       let captchaResult;
       let captchaError;
       try { ({ data: captchaResult, error: captchaError } = await verifyCaptcha(captchaProof)); }
@@ -524,6 +539,25 @@ function AuthForm({ register = false }) {
     if (register && data.role === "Parent" && !selectedStudent)
       return setError(t("No existing Student account matches that email or Student ID.", "Không tìm thấy tài khoản Student hiện có khớp với email hoặc mã Student ID này."));
     if (!register) {
+      if (authApiAvailable) {
+        if (typeof captchaProof !== "string") return setError(t("Complete the Cloudflare Turnstile verification to continue.", "Hãy hoàn tất xác minh Cloudflare Turnstile để tiếp tục."));
+        setBusy(true);
+        try {
+          const result = await loginWithPassword({ email, password: data.password, captchaToken: captchaProof });
+          const accountRole = ({ ADMIN: "Admin", TEACHER: "Teacher", STUDENT: "Student", PARENT: "Parent" })[result.user?.role];
+          if (!accountRole) throw new Error(t("This account has no valid role assigned.", "Tài khoản chưa được gán vai trò hợp lệ."));
+          if (accountRole !== data.role) throw new Error(t(`This account is registered as ${accountRole}, not ${data.role}.`, `Tài khoản này thuộc vai trò ${accountRole}, không phải ${data.role}.`));
+          saveAuthSession(result);
+          lockout.succeed(email); setLockStatus(lockout.status(email));
+          setState((current) => ({ ...current, profile: { id: result.user.id, name: result.user.full_name || email.split("@")[0], email, role: accountRole, studentId: result.user.student_code || undefined, avatarUrl: result.user.avatar_url || undefined }, authenticated: true }));
+          nav("/dashboard", { replace: true });
+        } catch (reason) {
+          lockout.fail(email); setLockStatus(lockout.status(email));
+          setCaptchaProof(false); setCaptchaResetSignal((value) => value + 1);
+          setError(reason.message || t("Invalid email or password", "Email hoặc mật khẩu không hợp lệ"));
+        } finally { setBusy(false); }
+        return;
+      }
       if (configured) {
         setBusy(true);
         signInWithPassword({ email, password: data.password }).then(async ({ data: result, error: authError }) => {
@@ -603,6 +637,19 @@ function AuthForm({ register = false }) {
       return;
     }
 
+    if (register && authApiAvailable && data.role === "Student") {
+      if (typeof captchaProof !== "string") return setError(t("Complete the Cloudflare Turnstile verification to continue.", "Hãy hoàn tất xác minh Cloudflare Turnstile để tiếp tục."));
+      setBusy(true);
+      try {
+        const result = await registerWithPassword({ email, full_name: data.name.trim(), password: data.password, captchaToken: captchaProof });
+        saveAuthSession(result);
+        const profile = { id: result.user.id, name: result.user.full_name, email, role: "Student", studentId: result.user.student_code || undefined, enrollmentYear: data.enrollmentYear, learningFocus: data.learningFocus };
+        setState((current) => ({ ...current, profile, authenticated: true }));
+        nav("/dashboard", { replace: true });
+      } catch (reason) { setError(reason.message || t("Registration could not be completed.", "Không thể hoàn tất đăng ký.")); }
+      finally { setBusy(false); }
+      return;
+    }
     if (accounts.some((account) => account.email === email)) return setError(t("An account already uses this email.", "Email này đã được đăng ký."));
 
     if (data.role === "Teacher") {
@@ -828,17 +875,20 @@ function AuthForm({ register = false }) {
             {t("This demo stores profile details in this browser. Roles are informational and do not provide secure access control.", "Bản demo lưu thông tin hồ sơ trong trình duyệt này. Vai trò chỉ mang tính thông tin và không cung cấp cơ chế kiểm soát truy cập an toàn.")}
           </p>
         )}
-        <CaptchaWidget language={language} onChange={updateCaptcha} />
+        <CaptchaWidget language={language} onChange={updateCaptcha} resetSignal={captchaResetSignal} />
         {!register && lockStatus.locked && <p className="form-error" role="alert">{t(`Login locked. Try again in ${Math.ceil(lockStatus.remainingMs / 1000)} seconds.`, `Đăng nhập bị khóa. Hãy thử lại sau ${Math.ceil(lockStatus.remainingMs / 1000)} giây.`)}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <Button type="submit" className="full" disabled={busy || !captchaPassed || (!register && lockStatus.locked)}>{busy ? t("Please wait…", "Vui lòng chờ…") : register ? t("Create account", "Tạo tài khoản") : configured ? t("Sign in", "Đăng nhập") : t("Sign in to demo", "Đăng nhập bản demo")} →</Button>
         <div className="auth-google">
           <div className="auth-divider">{t("or", "hoặc")}</div>
-          <button type="button" className="google-button" onClick={handleGoogle} disabled={busy}>
-            <span aria-hidden="true">G</span>
-            {t("Continue with Google", "Tiếp tục với Google")}
-          </button>
-          {!configured && <small>{t("Demo Google account picker", "Bộ chọn tài khoản Google mô phỏng")}</small>}
+          <div className="auth-option-grid">
+            <button type="button" className="google-button demo-login-button" onClick={handleDemoLogin} disabled={busy}>
+              {t("Login demo account", "Đăng nhập tài khoản demo")}
+            </button>
+            <div className="auth-google-option">
+              {authApiConfig?.googleClientId ? <GoogleAuthButton register={register} onAuthenticated={(result) => { saveAuthSession(result); const role = ({ ADMIN: "Admin", TEACHER: "Teacher", STUDENT: "Student", PARENT: "Parent" })[result.user?.role] || "Student"; setState((current) => ({ ...current, profile: { id: result.user.id, name: result.user.full_name || result.user.email, email: normalizeEmail(result.user.email), role, studentId: result.user.student_code || undefined, avatarUrl: result.user.avatar_url || undefined }, authenticated: true })); nav("/dashboard", { replace: true }); }} onError={setGoogleError} /> : <button type="button" className="google-button" onClick={handleGoogle} disabled={busy}><span aria-hidden="true">G</span>{t("Sign in with Google", "Đăng nhập bằng Google")}</button>}
+            </div>
+          </div>
           {googleError && <p className="form-error" role="alert">{googleError}</p>}
         </div>
         <p className="form-foot">
@@ -854,7 +904,7 @@ function AuthForm({ register = false }) {
         )}
       </form>
       )}
-      {googlePickerOpen && <div className="google-picker-backdrop" role="presentation" onClick={() => setGooglePickerOpen(false)}><section className="google-picker" role="dialog" aria-modal="true" aria-labelledby="google-picker-title" onClick={(event) => event.stopPropagation()}><button type="button" className="google-picker-close" aria-label={t("Close", "Đóng")} onClick={() => setGooglePickerOpen(false)}>×</button><h3 id="google-picker-title">{t("Choose a Google account", "Chọn tài khoản Google")}</h3><p>{t("Select a sample account to continue in demo mode.", "Chọn tài khoản mẫu để tiếp tục trong chế độ demo.")}</p>{["Student", "Teacher", "Parent"].map((role) => <button type="button" className="google-account-option" key={role} onClick={() => chooseGoogleAccount(role)}><span className="google-account-avatar">{role[0]}</span><span><strong>{`Demo ${role}`}</strong><small>{`demo.${role.toLowerCase()}@gmail.com`}</small></span><span>›</span></button>)}</section></div>}
+      {googlePickerOpen && <div className="google-picker-backdrop" role="presentation" onClick={() => setGooglePickerOpen(false)}><section className="google-picker" role="dialog" aria-modal="true" aria-labelledby="google-picker-title" onClick={(event) => event.stopPropagation()}><button type="button" className="google-picker-close" aria-label={t("Close", "Đóng")} onClick={() => setGooglePickerOpen(false)}>×</button><h3 id="google-picker-title">{t("Choose a demo account", "Chọn tài khoản demo")}</h3><p>{t("Select a sample account to continue in demo mode.", "Chọn tài khoản mẫu để tiếp tục trong chế độ demo.")}</p>{["Student", "Teacher", "Parent"].map((role) => <button type="button" className="google-account-option" key={role} onClick={() => chooseGoogleAccount(role)}><span className="google-account-avatar">{role[0]}</span><span><strong>{`Demo ${role}`}</strong><small>{`demo.${role.toLowerCase()}@gmail.com`}</small></span><span>›</span></button>)}</section></div>}
     </AuthLayout>
   );
 }

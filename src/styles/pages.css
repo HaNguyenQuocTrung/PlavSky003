@@ -404,6 +404,36 @@
   margin-top: 16px;
   text-align: center;
 }
+.auth-option-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 12px;
+}
+.auth-google-option,
+.auth-google-option .google-button-wrap,
+.auth-google-option .google-button-slot {
+  width: 100%;
+  min-width: 0;
+}
+.auth-google-option .google-button-slot > div,
+.auth-google-option .google-button-slot iframe {
+  max-width: 100%;
+}
+.auth-google-option .google-button-wrap {
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.auth-option-grid .google-button {
+  min-height: 44px;
+  height: 100%;
+  padding: 9px 10px;
+  font-size: 12px;
+  white-space: normal;
+}
+.demo-login-button { cursor: pointer; }
 .auth-divider {
   display: flex;
   align-items: center;
