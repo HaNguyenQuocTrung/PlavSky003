@@ -41,7 +41,19 @@ function StudentSwitcher({ data }) {
   return <label className="parent-student-switcher">{data.tr("Active student", "Học sinh đang xem")}<select aria-label={data.tr("Active student", "Học sinh đang xem")} value={data.activeEmail} onChange={(event) => data.setSelectedEmail(event.target.value)}>{data.students.map((student) => <option key={student.email} value={student.email}>{student.name}</option>)}</select></label>;
 }
 function NoStudent({ data }) {
-  return <Card><Empty title={data.tr("No approved student connection", "Chưa có kết nối học sinh được duyệt")}>{data.tr("Connect with a student to see their learning information here.", "Hãy kết nối với học sinh để xem thông tin học tập tại đây.")}</Empty></Card>;
+  return <Card className="parent-onboarding">
+    <div className="parent-onboarding-copy">
+      <span className="eyebrow">{data.tr("GET STARTED", "BẮT ĐẦU")}</span>
+      <h2>{data.tr("Connect a student to follow their learning", "Kết nối học sinh để theo dõi quá trình học tập")}</h2>
+      <p>{data.tr("You can follow progress after the student approves your request.", "Bạn có thể theo dõi tiến độ sau khi học sinh phê duyệt yêu cầu kết nối.")}</p>
+    </div>
+    <ol className="parent-onboarding-steps">
+      <li><span>1</span><div><b>{data.tr("Ask for their Student ID", "Xin mã học sinh")}</b><small>{data.tr("The learner can find it in their Student workspace.", "Học sinh có thể tìm mã trong không gian học tập.")}</small></div></li>
+      <li><span>2</span><div><b>{data.tr("Send a connection request", "Gửi yêu cầu kết nối")}</b><small>{data.tr("Enter the ID on the Student connections page.", "Nhập mã tại trang Kết nối học sinh.")}</small></div></li>
+      <li><span>3</span><div><b>{data.tr("Wait for student approval", "Chờ học sinh phê duyệt")}</b><small>{data.tr("Their learning information appears after approval.", "Thông tin học tập sẽ hiển thị sau khi được duyệt.")}</small></div></li>
+    </ol>
+    <Button to="/parent/connections">{data.tr("Connect Student", "Kết nối học sinh")} →</Button>
+  </Card>;
 }
 function statusFor(assignment) {
   if (assignment.submissionStatus === "graded") return "Graded";

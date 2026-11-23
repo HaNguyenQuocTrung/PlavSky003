@@ -549,6 +549,12 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
   .app-shell .mejin-page .mejin-chat { height: auto; min-height: 0; flex: 1 1 auto; }
   .app-shell .mejin-page .mejin-messages { min-height: 0; padding: 12px; }
   .app-shell .mejin-page .mejin-chat .message { max-width: min(72ch, 96%); }
+  .app-shell .mejin-page .mejin-composer { position: sticky; z-index: 2; bottom: 0; margin-top: auto; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--studio-border); background: var(--studio-panel); }
+  .app-shell .mejin-page .prompt-chips { flex-wrap: nowrap; gap: 7px; padding: 8px 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  .app-shell .mejin-page .prompt-chips button { min-height: 36px; flex: 0 0 auto; white-space: nowrap; }
+  .app-shell .mejin-page .mejin-compose { gap: 8px; padding: 8px 10px; border-top: 0; }
+  .app-shell .mejin-page .mejin-compose textarea { min-height: 48px; padding: 12px; font-size: 16px; }
+  .app-shell .mejin-page .mejin-compose button { min-width: 68px; min-height: 48px; padding-inline: 14px; font-size: 12px; }
   .app-shell .dashboard-heading-actions { align-items: flex-start; justify-content: flex-start; }
   .app-shell .student-id-display { flex-wrap: wrap; }
   .app-shell .profile-grid { grid-template-columns: minmax(0, 1fr); }
@@ -613,9 +619,10 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .progression-node__action { color: var(--studio-text-muted); font: 700 9px var(--font-mono); letter-spacing: .04em; }
 .progression-node.is-complete { border-color: rgb(16 185 129 / 30%); }
 .progression-node.is-complete .progression-node__marker, .node-dot.is-complete { border-color: var(--studio-emerald); background: rgb(16 185 129 / 13%); color: #6ee7b7; }
-.progression-node.is-current { border-color: var(--studio-cyan); background: rgb(34 211 238 / 7%); }
+.progression-node.is-current { position: relative; border: 1px solid var(--studio-cyan); border-left-width: 4px; border-radius: 6px; background: color-mix(in srgb, var(--studio-cyan) 10%, var(--studio-panel)); box-shadow: 0 8px 22px rgb(8 145 178 / 10%); }
 .progression-node.is-current .progression-node__marker { border-color: var(--studio-cyan); color: var(--studio-cyan); }
 .progression-node.is-current .progression-node__action { color: var(--studio-cyan); }
+.progression-node.is-current .progression-node__copy b { color: var(--studio-text); font-weight: 750; }
 .progression-node.is-upcoming .progression-node__copy b { color: var(--studio-text-secondary); font-weight: 500; }
 .progression-footer { display: grid; grid-template-columns: auto minmax(80px, 1fr) auto; align-items: center; gap: 12px; margin-top: 12px; color: var(--studio-text-muted); font-size: 10px; }
 .studio-progress { height: 6px; overflow: hidden; border-radius: 4px; background: #15171a; }
@@ -636,6 +643,14 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .curriculum-accordion__body a small { color: var(--studio-text-muted); font: 10px var(--font-mono); }
 .node-dot { display: grid; width: 22px; height: 22px; place-items: center; border: 1px solid var(--studio-highlight); border-radius: 50%; color: var(--studio-text-muted); font: 10px var(--font-mono); }
 .curriculum-accordion__footer { padding: 10px 16px; border-top: 1px solid var(--studio-border); font-size: 11px; }
+.curriculum-result-count { margin: 12px 0; color: var(--studio-text-muted); font-size: 11px; }
+.curriculum-domain-group { margin-bottom: 18px; padding: 0 14px 12px; border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-panel); }
+.curriculum-domain-summary { display: flex; min-height: 62px; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; list-style: none; }
+.curriculum-domain-summary::-webkit-details-marker { display: none; }
+.curriculum-domain-summary > span { display: grid; gap: 4px; }
+.curriculum-domain-summary b { color: var(--studio-text); font-size: 15px; }
+.curriculum-domain-summary > small { color: var(--studio-text-muted); font-size: 10px; }
+.curriculum-domain-group > .curriculum-accordion { margin-bottom: 7px; }
 .studio-ledger-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 60px; padding: 9px 4px; border-bottom: 1px solid var(--studio-border); }
 .studio-ledger-row > div { display: grid; gap: 3px; }
 .studio-ledger-row b { font-size: 12px; }
@@ -776,6 +791,15 @@ html[data-theme="dark"] .lesson-mejin .mejin-chat .message.user p { background: 
 .parent-connect-card h2, .parent-progress-details h2 { margin: 0 0 8px; font-size: 16px; }
 .parent-connect-card p { color: var(--studio-text-secondary); font-size: 12px; }
 .parent-connect-card form { margin-top: 14px; }
+.parent-onboarding { display: grid; max-width: 900px; gap: 18px; padding: 22px; }
+.parent-onboarding-copy h2 { margin: 6px 0; color: var(--studio-text); font-size: 18px; }
+.parent-onboarding-copy p { margin: 0; color: var(--studio-text-secondary); font-size: 12px; }
+.parent-onboarding-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.parent-onboarding-steps li { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 13px; border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-raised); }
+.parent-onboarding-steps li > span { display: grid; width: 26px; height: 26px; flex: 0 0 26px; place-items: center; border: 1px solid var(--studio-cyan); border-radius: 50%; color: var(--studio-cyan); font: 600 11px var(--font-mono); }
+.parent-onboarding-steps li > div { display: grid; gap: 5px; }
+.parent-onboarding-steps b { color: var(--studio-text); font-size: 11px; }
+.parent-onboarding-steps small { color: var(--studio-text-muted); font-size: 10px; line-height: 1.5; }
 .app-shell .admin-recent-activity { display: block; }
 .app-shell .admin-recent-activity > .section-head.compact { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .parent-connections-list { display: grid; gap: 12px; margin-top: 24px; }
@@ -817,7 +841,7 @@ body:has(.public-header) .about-grid .about-feature-card { border-color: #dce8f1
 body:has(.public-header) .about-feature-card h2 { color: #0f172a; }
 body:has(.public-header) .about-feature-card p { color: #526174; }
 @media (max-width: 900px) { .about-grid { grid-template-columns: 1fr; } .about-grid .card p { min-height: 0; } }
-@media (max-width: 760px) { .parent-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .parent-overview-columns, .parent-progress-details { grid-template-columns: minmax(0,1fr); } .parent-page-heading { align-items: stretch; flex-direction: column; } .parent-student-switcher { width: 100%; } }
+@media (max-width: 760px) { .parent-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .parent-overview-columns, .parent-progress-details { grid-template-columns: minmax(0,1fr); } .parent-page-heading { align-items: stretch; flex-direction: column; } .parent-student-switcher { width: 100%; } .parent-onboarding-steps { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 430px) { .parent-mastery-grid { grid-template-columns: minmax(0,1fr); } .parent-assignment-heading { flex-direction: column; } .parent-kpi-card { padding: 13px; } .parent-kpi-card > strong { font-size: 23px; } }
 
 /* Final button contrast contract for Graphite Studio Dark Mode. */
@@ -840,12 +864,12 @@ html[data-theme="dark"] input[type="date"], html[data-theme="dark"] input[type="
 
 /* Teacher overview: compact, actionable teaching workspace. */
 .teacher-overview-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 8px 0 20px; }
-.teacher-kpi-card { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; row-gap: 3px; padding: 18px; box-shadow: none; }
+.teacher-kpi-card { display: grid; min-height: 92px; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; row-gap: 3px; padding: 18px; box-shadow: none; }
 .teacher-kpi-card > span { grid-row: span 2; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--studio-border); border-radius: 8px; color: var(--studio-cyan); font-size: 18px; }
 .teacher-kpi-card small { color: var(--studio-text-muted); font-size: 10px; font-weight: 700; }
 .teacher-kpi-card strong { color: var(--studio-text); font: 600 25px/1.1 var(--font-mono); }
-.teacher-overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.teacher-overview-panel { min-width: 0; padding: 20px; box-shadow: none; }
+.teacher-overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
+.teacher-overview-panel { display: flex; min-width: 0; flex-direction: column; padding: 20px; box-shadow: none; }
 .teacher-overview-panel .section-head { align-items: center; margin-bottom: 14px; }
 .teacher-overview-panel .section-head h2 { margin: 5px 0 0; font-size: 17px; }
 .teacher-overview-panel .section-head > a, .teacher-panel-link { color: var(--studio-cyan); font-size: 11px; font-weight: 700; }
@@ -858,6 +882,8 @@ html[data-theme="dark"] input[type="date"], html[data-theme="dark"] input[type="
 .teacher-overview-row small { margin-top: 3px; color: var(--studio-text-muted); font-size: 10px; }
 .teacher-overview-row > span:last-child { flex: 0 0 auto; color: var(--studio-cyan); font-size: 10px; font-weight: 700; }
 .teacher-empty-note { margin: 18px 0; color: var(--studio-text-muted); font-size: 12px; }
+.teacher-empty-classroom { display: grid; justify-items: start; gap: 10px; margin: 8px 0 18px; }
+.teacher-overview-panel .teacher-panel-link { margin-top: auto; padding-top: 14px; }
 .teacher-quick-actions { display: grid; gap: 8px; margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--studio-border); }
 .teacher-quick-actions h3 { margin: 0 0 2px; color: var(--studio-text-muted); font: 700 10px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; }
 .teacher-quick-actions a { color: var(--studio-cyan); font-size: 11px; font-weight: 700; }

@@ -5,12 +5,27 @@ import { Button } from "../components/UI";
 import { Navigate } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
 import { canAccessMejin } from "../services/mejinPolicy";
-import { useUiText } from "../context/SettingsContext";
+import { useSettings, useUiText } from "../context/SettingsContext";
+import { paths } from "../data/learningData";
 export default function MejinPage() {
   const { state } = useDemo();
-  const { messages, clearConversation } = useMejin();
   const [confirm, setConfirm] = useState(false);
   const t = useUiText();
+  const { preferences } = useSettings();
+  const currentPath = state.profile.role === "Student"
+    ? paths.find((path) => (state.progress[path.id] || []).length < path.lessons.length)
+    : null;
+  const currentLesson = currentPath?.lessons.find((lesson) => !(state.progress[currentPath.id] || []).includes(lesson.id));
+  const lessonTitle = currentLesson
+    ? (preferences.language === "VI" ? currentLesson.titleVi || currentLesson.title : currentLesson.title)
+    : "";
+  const lessonContext = currentPath && currentLesson ? {
+    pathId: currentPath.id,
+    lessonId: currentLesson.id,
+    lessonTitle,
+    topic: lessonTitle,
+  } : {};
+  const { messages, clearConversation } = useMejin(lessonContext);
   if (!canAccessMejin(state.profile.role))
     return <Navigate to="/dashboard" replace />;
   return (
@@ -31,7 +46,7 @@ export default function MejinPage() {
         ))}
       </header>
       <div className="mejin-workspace">
-        <MejinChat context={{}} />
+        <MejinChat context={lessonContext} />
       </div>
     </section>
   );

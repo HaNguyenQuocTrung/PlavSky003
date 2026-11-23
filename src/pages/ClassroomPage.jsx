@@ -185,6 +185,10 @@ function TeacherClassrooms({ state, context }) {
                 ? t("Classes you create will be listed here.", "Các lớp bạn tạo sẽ được liệt kê tại đây.")
                 : t("Create a class to begin managing your classroom.", "Tạo lớp học để bắt đầu quản lý lớp.")}
             </Empty>
+            {!showArchived && <Button type="button" onClick={() => {
+              document.getElementById("owned")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              document.querySelector("#owned input")?.focus({ preventScroll: true });
+            }}>{t("Create Classroom", "Tạo lớp học")}</Button>}
           </Card>
         ) : (
           classrooms.map((classroom) => {

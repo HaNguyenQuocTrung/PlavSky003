@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMejin } from "../context/MejinContext";
 import { useUiText } from "../context/SettingsContext";
-const prompts = [
+const defaultPrompts = [
   ["Give me a coding example.", "Cho tôi một ví dụ lập trình."],
   ["Help me understand this error.", "Giúp tôi hiểu lỗi này."],
   ["Explain this concept simply.", "Giải thích khái niệm này một cách đơn giản."],
@@ -13,6 +13,13 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
   const uiText = useUiText();
   const [draft, setDraft] = useState("");
   const messagesContainer = useRef(null);
+  const topic = context.topic || context.lessonTitle;
+  const prompts = topic ? [
+    [`Explain ${topic} step by step.`, `Giải thích ${topic} từng bước.`],
+    [`Show me a small coding example for ${topic}.`, `Cho tôi ví dụ lập trình ngắn về ${topic}.`],
+    [`Give me a practice task about ${topic}.`, `Cho tôi bài thực hành về ${topic}.`],
+    [`Check my understanding of ${topic}.`, `Kiểm tra mức độ hiểu ${topic} của tôi.`],
+  ] : defaultPrompts;
   useEffect(() => {
     const container = messagesContainer.current;
     if (container) container.scrollTop = container.scrollHeight;
@@ -82,12 +89,13 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
       </div>
       {error && <div className="mejin-status" role="status"><span>{error}</span>{failedMessage && <button type="button" disabled={typing} onClick={() => { if (retryLastMessage()) setDraft(""); }}>{uiText("Retry", "Thử lại")}</button>}</div>}
       <div className="mejin-composer">
-        {!compact ? (
+        {!compact && messages.length === 0 ? (
           <div className="prompt-chips">
             {prompts.map(([promptEn, promptVi]) => {
               const prompt = uiText(promptEn, promptVi);
               return (
               <button
+                type="button"
                 key={prompt}
                 onClick={() => {
                   if (sendMessage(prompt, context)) setDraft("");
