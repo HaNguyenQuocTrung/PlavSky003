@@ -78,6 +78,29 @@ describe("local repository adapters", () => {
     expect(reloaded.progress).toEqual({ "html-css": ["html-foundations"] });
     expect(reloaded.quizResults["html-css-quiz"].score).toBe(2);
   });
+
+  it("persists and reloads every demo quiz attempt while keeping the latest result per quiz", async () => {
+    const storage = memoryStorage();
+    globalThis.localStorage = storage;
+    const legacy = {
+      profile: { id: "student-attempts", name: "Student", email: "attempts@example.test", role: "Student" },
+      authenticated: true,
+      accounts: [],
+      progress: {},
+      quizResults: { "html-css-quiz": { score: 2, total: 3, date: "2026-12-02T12:00:00.000Z", answers: { q00: 0 } } },
+      quizAttempts: [
+        { id: "attempt-old", quizId: "html-css-quiz", answers: { q00: 1 }, grade: { earned: 1, possible: 3 }, createdAt: "2026-12-01T12:00:00.000Z" },
+        { id: "attempt-new", quizId: "html-css-quiz", answers: { q00: 0 }, grade: { earned: 2, possible: 3 }, createdAt: "2026-12-02T12:00:00.000Z" },
+      ],
+    };
+    const hydrated = await hydrateWorkspaceRepositories(legacy);
+    expect(hydrated.quizAttempts.map((attempt) => attempt.id)).toEqual(["attempt-new", "attempt-old"]);
+    expect(hydrated.quizResults["html-css-quiz"]).toMatchObject({ score: 2, total: 3, answers: { q00: 0 } });
+    await persistWorkspaceRepositories(hydrated);
+    const reloaded = await hydrateWorkspaceRepositories({ ...legacy, quizAttempts: [], quizResults: {} });
+    expect(reloaded.quizAttempts.map((attempt) => attempt.id)).toEqual(["attempt-new", "attempt-old"]);
+    expect(reloaded.quizResults["html-css-quiz"].score).toBe(2);
+  });
 });
 
 describe("notification repository", () => {

@@ -99,6 +99,7 @@ function GoalForm({ initial, onSave, onClose }) {
   const t = useUiText();
   const [form, setForm] = useState(initial);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -110,7 +111,7 @@ function GoalForm({ initial, onSave, onClose }) {
 
   const set = (key, val) => setForm((f) => ({ ...f, [key]: val }));
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (!form.title.trim()) return setError(t("Please enter a goal title.", "Vui lòng nhập tên mục tiêu."));
     if (form.type === "path" && !form.targetPathId)
@@ -127,7 +128,10 @@ function GoalForm({ initial, onSave, onClose }) {
         t("Deadline cannot be in the past. Please choose today or a future date.", "Hạn chót không thể ở quá khứ. Vui lòng chọn hôm nay hoặc một ngày trong tương lai."),
       );
     setError("");
-    onSave(form);
+    setSaving(true);
+    const result = await onSave(form);
+    setSaving(false);
+    if (result?.error) setError(result.error);
   };
 
   const maxCount = form.type === "lessons" ? TOTAL_LESSONS : TOTAL_QUIZZES;
@@ -277,10 +281,10 @@ function GoalForm({ initial, onSave, onClose }) {
 
           </div>
           <div className="goal-modal-actions editor-modal-footer">
-            <Button variant="secondary" type="button" onClick={onClose}>
+            <Button variant="secondary" type="button" onClick={onClose} disabled={saving}>
               {t("Cancel", "Hủy")}
             </Button>
-            <Button type="submit">
+            <Button type="submit" disabled={saving}>
               {initial.id ? t("Save changes", "Lưu thay đổi") : t("Create goal", "Tạo mục tiêu")}
             </Button>
           </div>
@@ -357,7 +361,7 @@ function GoalCard({ goal, progress, status, onEdit, onDelete }) {
 
 export default function GoalsPage() {
   const t = useUiText();
-  const { goals, addGoal, updateGoal, deleteGoal } = useGoals();
+  const { goals, addGoal, updateGoal, deleteGoal, persistenceStatus, persistenceError } = useGoals();
   const { state: demoState } = useDemo();
   const [showForm, setShowForm] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);
@@ -391,13 +395,10 @@ export default function GoalsPage() {
     setEditingGoal(null);
   };
 
-  const handleSave = (form) => {
-    if (editingGoal) {
-      updateGoal(editingGoal.id, form);
-    } else {
-      addGoal(form);
-    }
-    closeForm();
+  const handleSave = async (form) => {
+    const result = editingGoal ? await updateGoal(editingGoal.id, form) : await addGoal(form);
+    if (result?.success) closeForm();
+    return result;
   };
 
   return (
@@ -409,11 +410,14 @@ export default function GoalsPage() {
           <h1>{t("Track your learning goals.", "Theo dõi mục tiêu học tập.")}</h1>
           <p>{t("Set a target, stay focused, and watch your progress build.", "Đặt mục tiêu, duy trì tập trung và theo dõi tiến độ của bạn.")}</p>
         </div>
-        <Button onClick={openCreate}>+ {t("New goal", "Mục tiêu mới")}</Button>
+        <Button onClick={openCreate} disabled={persistenceStatus !== "ready"}>+ {t("New goal", "Mục tiêu mới")}</Button>
       </div>
 
+      {persistenceStatus === "initializing" && <Empty title={t("Loading your goals", "Đang tải mục tiêu")}>{t("Please wait while your goals load.", "Vui lòng chờ trong khi mục tiêu được tải.")}</Empty>}
+      {persistenceError && <p className="form-error" role="alert">{persistenceError.message || t("Goals could not be loaded or saved. Please try again.", "Không thể tải hoặc lưu mục tiêu. Vui lòng thử lại.")}</p>}
+
       {/* Summary row */}
-      {goals.length > 0 && (
+      {persistenceStatus === "ready" && goals.length > 0 && (
         <div className="goals-summary">
           <Card>
             <b>{totalGoals}</b>
@@ -437,11 +441,11 @@ export default function GoalsPage() {
       )}
 
       {/* Goals grid or empty state */}
-      {goals.length === 0 ? (
+      {persistenceStatus === "ready" && goals.length === 0 ? (
         <Empty title={t("No goals yet", "Chưa có mục tiêu") }>
           {t("Create your first learning goal to start tracking your progress.", "Tạo mục tiêu học tập đầu tiên để bắt đầu theo dõi tiến độ.")}
         </Empty>
-      ) : (
+      ) : persistenceStatus === "ready" ? (
         <div className="goals-grid">
           {enriched.map(({ goal, progress, status }) => (
             <GoalCard
@@ -454,7 +458,7 @@ export default function GoalsPage() {
             />
           ))}
         </div>
-      )}
+      ) : null}
 
       {/* Project Goals notice — internal only, not a learner feature */}
       <div className="demo-notice" style={{ marginTop: 32 }}>

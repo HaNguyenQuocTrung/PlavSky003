@@ -39,6 +39,7 @@ const blank = {
   xp: 0,
   history: codingHistorySeed,
   quizResults: {},
+  quizAttempts: [],
   preferences: { compact: false, reminders: true },
   parentStudentConnections: [],
   classrooms: [],
@@ -58,6 +59,7 @@ const awsEmptyState = {
   progress: {},
   xp: 0,
   quizResults: {},
+  quizAttempts: [],
   accounts: [],
 };
 
@@ -113,6 +115,7 @@ export function DemoProvider({ children }) {
       const initial = {
         ...awsEmptyState,
         profile: { id: authoritativeProfile.cognitoSub, name: authoritativeProfile.displayName, email: authoritativeProfile.email, role: authoritativeProfile.role, studentId: authoritativeProfile.studentId, ...authoritativeProfile },
+        xp: authoritativeProfile.xp || 0,
         authenticated: true,
         accounts: [],
       };
@@ -447,7 +450,9 @@ export function DemoProvider({ children }) {
     if (IS_AWS_MODE) {
       try {
         const result = await workspaceMutations.completeLesson(lessonId);
-        setState((current) => ({ ...current, progress: { ...current.progress, [pathId]: [...new Set([...(current.progress[pathId] || []), lessonId])] }, xp: current.xp + (result.xpAwarded || 0) }));
+        const alreadyCompleted = (state.progress[pathId] || []).includes(lessonId);
+        const activity = { id: result.activityId || `lesson-${lessonId}-${result.completedAt || Date.now()}`, label: "Lesson completed", detail: paths.find((item) => item.id === pathId)?.lessons.find((item) => item.id === lessonId)?.title || lessonId, topic: paths.find((item) => item.id === pathId)?.title || "", date: result.completedAt || new Date().toISOString() };
+        setState((current) => ({ ...current, progress: { ...current.progress, [pathId]: [...new Set([...(current.progress[pathId] || []), lessonId])] }, history: alreadyCompleted || result.alreadyCompleted ? current.history : [activity, ...current.history], xp: current.xp + (result.xpAwarded || 0) }));
         return { success: true, ...result };
       } catch (error) { return { error: error.message }; }
     }
@@ -469,7 +474,7 @@ export function DemoProvider({ children }) {
       return {
         ...s,
         progress: { ...s.progress, [pathId]: [...done, lessonId] },
-        xp: s.xp + 25,
+        xp: s.xp + 10,
         history: [activity, ...s.history],
       };
     });
@@ -477,6 +482,7 @@ export function DemoProvider({ children }) {
       const parents = state.parentStudentConnections.filter((item) => item.studentEmail === state.profile.email?.trim().toLowerCase() && item.status === "approved").map((item) => item.parentEmail);
       notifyAccounts(parents, "completed", { en: "Learning goal completed", vi: "Đã hoàn thành mục tiêu học tập" }, { en: `${state.profile.name} completed the ${path.title} learning path.`, vi: `${state.profile.name} đã hoàn thành lộ trình ${path.title}.` }, "/parent/progress", pathId);
     }
+    return { success: true };
   };
   const resetPath = (pathId) => {
     const activity = {
@@ -501,7 +507,9 @@ export function DemoProvider({ children }) {
         const result = await workspaceMutations.submitQuiz(quizId, answers);
         const earned = result.grade?.earned ?? score;
         const possible = result.grade?.possible ?? total;
-        setState((current) => ({ ...current, quizResults: { ...current.quizResults, [quizId]: { score: earned, total: possible, date: result.createdAt || new Date().toISOString(), answers } }, xp: current.xp + Math.round((earned / Math.max(possible, 1)) * 40) }));
+        const attempt = { ...result, answers, quizId, grade: result.grade || { earned, possible } };
+        const activity = { id: result.id || `quiz-${quizId}-${Date.now()}`, label: "Quiz completed", detail: `Scored ${earned}/${possible}`, topic: result.quizTitle || paths.find((path) => `${path.id}-quiz` === quizId)?.title || "", score: earned, total: possible, date: result.createdAt || new Date().toISOString() };
+        setState((current) => ({ ...current, quizResults: { ...current.quizResults, [quizId]: { score: earned, total: possible, date: attempt.createdAt, answers, attemptId: result.id } }, quizAttempts: [attempt, ...(current.quizAttempts || [])], history: [activity, ...current.history], xp: current.xp + (result.xpAwarded ?? Math.round((earned / Math.max(possible, 1)) * 40)) }));
         return { success: true, result };
       } catch (error) { return { error: error.message }; }
     }
@@ -513,25 +521,20 @@ export function DemoProvider({ children }) {
       topic: paths.find((path) => `${path.id}-quiz` === quizId)?.title,
       date: new Date().toISOString(),
     };
+    const attempt = { id: `quiz-${Date.now()}`, quizId, answers, grade: { earned: score, possible: total }, createdAt: date, status: "graded" };
     setState((s) => {
-      if (s.quizResults[quizId])
-        return {
-          ...s,
-          quizResults: {
-            ...s.quizResults,
-            [quizId]: { score, total, date, answers },
-          },
-        };
       return {
         ...s,
         quizResults: {
           ...s.quizResults,
           [quizId]: { score, total, date, answers },
         },
-        xp: s.xp + Math.round((score / total) * 40),
+        quizAttempts: [attempt, ...(s.quizAttempts || [])],
+        xp: s.xp + Math.round((score / Math.max(total, 1)) * 40),
         history: [historyActivity, ...s.history],
       };
     });
+    return { success: true, result: attempt };
   };
   const deleteActivities = (activities) => {
     const selectedActivities = new Set(activities);

@@ -13,10 +13,12 @@ import { migrateLegacyGoals } from "../utils/migrations";
 import { paths } from "../data/learningData";
 import { notificationRepository } from "../repositories/notificationRepository";
 import { IS_AWS_MODE } from "../config/appMode";
+import { createGoalsRepository, toGoalUpdatePayload } from "../repositories/goalsRepository";
 import { apiClient } from "../services/apiClient";
 
 const GoalsContext = createContext();
 const blank = [];
+const awsGoalsRepository = createGoalsRepository(apiClient);
 
 export function GoalsProvider({ children }) {
   const { state: demoState } = useDemo();
@@ -58,13 +60,15 @@ export function GoalsProvider({ children }) {
       if (accountKey === "signed-out" || !["Student", "Parent"].includes(demoState.profile.role)) {
         persistenceStatusRef.current = "ready"; setGoalsValue([]); setLoadedStorageKey(storageKey); setPersistenceStatus("ready"); return;
       }
-      apiClient.get("/api/v1/goals").then(({ data }) => {
-        const loaded = Array.isArray(data) ? data : [];
+      let active = true;
+      awsGoalsRepository.list().then((loaded) => {
+        if (!active) return;
         persistenceStatusRef.current = "ready"; setGoalsValue(loaded); setLoadedStorageKey(storageKey); setPersistenceStatus("ready");
       }).catch((error) => {
+        if (!active) return;
         persistenceStatusRef.current = "blocked"; setPersistenceError({ code: error.code || "GOALS_LOAD_FAILED", message: error.message }); setPersistenceStatus("blocked");
       });
-      return;
+      return () => { active = false; };
     }
     if (accountKey !== "signed-out") migrateLegacyGoals(globalThis.localStorage, accountKey);
     const result = readGoals(storageKey);
@@ -139,7 +143,7 @@ export function GoalsProvider({ children }) {
     previousGoalStatuses.current = currentStatuses;
   }, [goals, persistenceStatus, loadedStorageKey, storageKey, accountKey, demoState.progress, demoState.quizResults, demoState.profile.email, demoState.profile.name, demoState.parentStudentConnections]);
 
-  const addGoal = (goal) => {
+  const addGoal = async (goal) => {
     const newGoal = {
       id: Date.now().toString(),
       createdAt: new Date().toISOString(),
@@ -147,28 +151,52 @@ export function GoalsProvider({ children }) {
       ...goal,
     };
     if (IS_AWS_MODE) {
-      apiClient.post("/api/v1/goals", { title: newGoal.title, description: newGoal.description || "", deadline: newGoal.deadline, targetValue: newGoal.targetValue ?? newGoal.targetCount ?? 1, currentValue: newGoal.currentValue ?? 0, unit: newGoal.unit || "" })
-        .then(({ data }) => setGoals((g) => [{ ...newGoal, ...data, type: newGoal.type, targetPathId: newGoal.targetPathId, targetCount: newGoal.targetCount }, ...g]))
-        .catch((error) => { setPersistenceError({ code: error.code || "GOAL_CREATE_FAILED", message: error.message }); });
-      return;
+      try {
+        const data = await awsGoalsRepository.create({ title: newGoal.title, description: newGoal.description || "", ...(newGoal.deadline ? { deadline: newGoal.deadline } : {}), targetValue: newGoal.targetCount ?? 1, currentValue: newGoal.currentValue ?? 0, unit: newGoal.unit || "", type: newGoal.type, targetPathId: newGoal.targetPathId, targetCount: newGoal.targetCount });
+        setGoals((g) => [{ ...newGoal, ...data, type: data.type || newGoal.type, targetPathId: data.targetPathId ?? newGoal.targetPathId, targetCount: data.targetCount ?? newGoal.targetCount, deadline: data.deadline || newGoal.deadline || "" }, ...g]);
+        setPersistenceError(null);
+        return { success: true, goal: data };
+      } catch (error) {
+        setPersistenceError({ code: error.code || "GOAL_CREATE_FAILED", message: error.message });
+        return { error: error.message };
+      }
     }
     setGoals((g) => [newGoal, ...g]);
+    return { success: true, goal: newGoal };
   };
 
-  const updateGoal = (id, updates) => {
+  const updateGoal = async (id, updates) => {
     if (IS_AWS_MODE) {
-      const { type, targetPathId, targetCount, ...apiUpdates } = updates;
-      apiClient.patch(`/api/v1/goals/${encodeURIComponent(id)}`, apiUpdates).then(({ data }) => setGoals((g) => g.map((item) => item.id === id ? { ...item, ...data, ...updates } : item))).catch((error) => setPersistenceError({ code: error.code || "GOAL_UPDATE_FAILED", message: error.message }));
-      return;
+      try {
+        const data = await awsGoalsRepository.update(id, toGoalUpdatePayload(updates));
+        setGoals((g) => g.map((item) => item.id === id ? { ...item, ...data, ...updates, deadline: data.deadline ?? updates.deadline ?? item.deadline } : item));
+        setPersistenceError(null);
+        return { success: true, goal: data };
+      } catch (error) {
+        setPersistenceError({ code: error.code || "GOAL_UPDATE_FAILED", message: error.message });
+        return { error: error.message };
+      }
     }
-    return setGoals((g) =>
+    setGoals((g) =>
       g.map((item) => (item.id === id ? { ...item, ...updates } : item)),
     );
+    return { success: true };
   };
 
-  const deleteGoal = (id) => {
-    if (IS_AWS_MODE) { apiClient.delete(`/api/v1/goals/${encodeURIComponent(id)}`).then(() => setGoals((g) => g.filter((item) => item.id !== id))).catch((error) => setPersistenceError({ code: error.code || "GOAL_DELETE_FAILED", message: error.message })); return; }
-    return setGoals((g) => g.filter((item) => item.id !== id));
+  const deleteGoal = async (id) => {
+    if (IS_AWS_MODE) {
+      try {
+        await awsGoalsRepository.remove(id);
+        setGoals((g) => g.filter((item) => item.id !== id));
+        setPersistenceError(null);
+        return { success: true };
+      } catch (error) {
+        setPersistenceError({ code: error.code || "GOAL_DELETE_FAILED", message: error.message });
+        return { error: error.message };
+      }
+    }
+    setGoals((g) => g.filter((item) => item.id !== id));
+    return { success: true };
   };
 
   const clearGoals = useCallback(() => {

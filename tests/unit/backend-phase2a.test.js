@@ -291,4 +291,23 @@ describe("Phase 2A — curriculum and idempotent progress", () => {
     expect(bodyOf(second).data).toMatchObject({ xpAwarded: 0, alreadyCompleted: true });
     expect(send).toHaveBeenCalledTimes(3);
   });
+
+  it("returns paginated progress and activity history only for the authenticated Student", async () => {
+    const nextKey = { PK: `STUDENT#${claims.sub}`, SK: "PROGRESS#lesson-2" };
+    const send = vi.fn()
+      .mockResolvedValueOnce({ Items: [{ lessonId: "html-foundations", pathId: "html-css", completed: true }], LastEvaluatedKey: nextKey })
+      .mockResolvedValueOnce({ Items: [{ activityId: "event-1", type: "LESSON_COMPLETED", lessonId: "html-foundations", createdAt: "2026-12-02T00:00:00.000Z" }] });
+    const context = { claims, account: { role: "Student", cognitoSub: claims.sub }, documentClient: { send } };
+    const progress = await handleLearningRoute({ ...context, method: "GET", path: "/api/v1/learning/progress", query: { limit: "1" } });
+    expect(progress.statusCode).toBe(200);
+    expect(bodyOf(progress).data).toHaveLength(1);
+    expect(bodyOf(progress).meta.nextCursor).toBeTruthy();
+    expect(send.mock.calls[0][0].input.IndexName).toBe("UserRecordsIndex");
+    const history = await handleLearningRoute({ ...context, method: "GET", path: "/api/v1/learning/history" });
+    expect(bodyOf(history).data[0]).toMatchObject({ activityId: "event-1", type: "LESSON_COMPLETED" });
+    expect(send.mock.calls[1][0].input.ExpressionAttributeValues[":prefix"]).toBe("ACTIVITY#");
+
+    const denied = await handleLearningRoute({ method: "GET", path: "/api/v1/learning/history", claims, account: { role: "Parent", cognitoSub: "parent-1" }, documentClient: { send: vi.fn() } });
+    expect(denied.statusCode).toBe(403);
+  });
 });

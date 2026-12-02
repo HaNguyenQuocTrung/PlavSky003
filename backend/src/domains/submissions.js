@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { requireRole } from "../lib/auth.js";
 import { successResponse } from "../lib/response.js";
-import { ValidationError, redactAnswerKeys } from "../lib/validation.js";
+import { ValidationError } from "../lib/validation.js";
 import { clean, fail, isConflict, recordsTable, ownerGuard, timestamp } from "./shared.js";
 import { quizzes as curriculumQuizzes } from "../data/learningData.js";
+import { queryPage } from "../lib/dynamo.js";
 
 const assignmentKey = (id) => ({ PK: `ASSIGNMENT#${id}`, SK: "META" });
 const norm = (value) => typeof value === "string" ? value.trim().toLowerCase() : JSON.stringify(value);
@@ -110,18 +111,34 @@ export async function handleSubmissionsRoute({ method, path, claims, account, do
       // The trusted curriculum bundle is deployed with the Lambda. Never accept a client-supplied answer key or question snapshot.
       const quiz = curriculumQuizzes.find((item) => item.id === value.quizId);
       if (!quiz) return fail("NOT_FOUND", "Published quiz not found.", 404);
+      const allowedQuestionIds = new Set(quiz.questions.map((question) => question.id));
+      if (Object.keys(value.answers).some((questionId) => !allowedQuestionIds.has(questionId))) throw new ValidationError("Attempt contains a question that is not part of this quiz.", "answers");
+      if (Object.keys(value.answers).length !== quiz.questions.length) throw new ValidationError("Every quiz question must be answered before submission.", "answers");
+      const invalidAnswer = Object.entries(value.answers).some(([questionId, answer]) => {
+        const question = quiz.questions.find((item) => item.id === questionId);
+        return !Number.isInteger(answer) || answer < 0 || answer >= question.choices.length;
+      });
+      if (invalidAnswer) throw new ValidationError("Each quiz answer must be a valid option index.", "answers");
       const questions = quiz.questions.map((question) => ({ questionId: question.id, type: "multiple-choice", answer: question.answer, explanation: question.explanation, points: 1 }));
       const graded = autoGrade(questions, value.answers); const now = timestamp(); const attemptId = randomUUID();
-      const attempt = { PK: `STUDENT#${claims.sub}`, SK: `QUIZATTEMPT#${now}#${attemptId}`, entityType: "QUIZ_ATTEMPT", id: attemptId, quizId: value.quizId, quizTitle: quiz.title, answers: value.answers, grade: { earned: graded.earned, possible: graded.possible }, results: graded.results, status: "graded", createdAt: now };
-      await documentClient.send(new TransactWriteCommand({ TransactItems: [{ Put: { TableName: recordsTable(), Item: attempt, ConditionExpression: "attribute_not_exists(PK)" } }] }));
-      return successResponse({ ...attempt, answers: undefined, results: undefined }, { statusCode: 201 });
+      const xpAwarded = Math.round((graded.earned / Math.max(graded.possible, 1)) * 40);
+      const attempt = { PK: `STUDENT#${claims.sub}`, SK: `QUIZATTEMPT#${now}#${attemptId}`, userPK: `USER#${claims.sub}`, userSK: `QUIZATTEMPT#${now}#${attemptId}`, entityType: "QUIZ_ATTEMPT", id: attemptId, quizId: value.quizId, quizTitle: quiz.title, answers: value.answers, grade: { earned: graded.earned, possible: graded.possible }, results: graded.results, status: "graded", createdAt: now, xpAwarded };
+      const activity = { PK: `STUDENT#${claims.sub}`, SK: `QUIZ_ACTIVITY#${now}#${attemptId}`, userPK: `USER#${claims.sub}`, userSK: `ACTIVITY#${now}#${attemptId}`, entityType: "ACTIVITY", activityId: attemptId, type: "QUIZ_COMPLETED", quizId: value.quizId, quizTitle: quiz.title, score: graded.earned, total: graded.possible, xp: xpAwarded, createdAt: now };
+      await documentClient.send(new TransactWriteCommand({ TransactItems: [
+        { Put: { TableName: recordsTable(), Item: attempt, ConditionExpression: "attribute_not_exists(PK)" } },
+        { Update: { TableName: process.env.ACCOUNTS_TABLE ?? "PlavSkyAccounts", Key: { PK: `ACCOUNT#${claims.sub}`, SK: "PROFILE" }, UpdateExpression: "ADD xp :xp", ConditionExpression: "attribute_exists(PK)", ExpressionAttributeValues: { ":xp": xpAwarded } } },
+        { Put: { TableName: recordsTable(), Item: activity, ConditionExpression: "attribute_not_exists(PK)" } },
+      ] }));
+      // A Student may see their submitted answers and score, never the server-side key or grading breakdown.
+      const { PK, SK, userPK, userSK, entityType, results: _privateResults, ...studentAttempt } = attempt;
+      return successResponse(studentAttempt, { statusCode: 201 });
     }
     if (path === "/api/v1/quizzes/attempts" && method === "GET") {
       requireRole(account, ["Student", "Admin"]);
       const studentSub = account.role === "Admin" && typeof query.studentSub === "string" ? query.studentSub : claims.sub;
       if (studentSub !== claims.sub && account.role !== "Admin") return fail("FORBIDDEN", "You can only view your own quiz attempts.", 403);
-      const result = await documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `STUDENT#${studentSub}`, ":prefix": "QUIZATTEMPT#" }, ScanIndexForward: false }));
-      return successResponse((result.Items ?? []).map(({ answers, ...item }) => item));
+      const page = await queryPage(documentClient, { TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "QUIZATTEMPT#" }, ScanIndexForward: false }, { limit: query.limit, cursor: query.cursor });
+      return successResponse(page.items.map(({ PK, SK, userPK, userSK, entityType, results: _privateResults, ...item }) => item), { meta: { nextCursor: page.nextCursor ?? null } });
     }
     return null;
   } catch (error) {

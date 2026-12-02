@@ -13,6 +13,7 @@ import { useDemo, pathPercent } from "../context/DemoContext";
 import { useAuth } from "../context/AuthContext";
 import { gradeQuizAttempt } from "../services/gradingService";
 import { useUiText } from "../context/SettingsContext";
+import { IS_AWS_MODE } from "../config/appMode";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -354,11 +355,13 @@ export function Quizzes() {
 export function QuizAttempt() {
   const { quizId } = useParams();
   const quiz = quizzes.find((q) => q.id === quizId);
-  const { saveQuiz } = useDemo();
+  const { saveQuiz, persistenceStatus, persistenceError } = useDemo();
   const nav = useNavigate();
   const [index, setIndex] = useState(0),
     [answers, setAnswers] = useState({}),
     [showSummary, setShowSummary] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const quizRef = useRef(quiz);
   quizRef.current = quiz;
   const indexRef = useRef(index);
@@ -366,13 +369,16 @@ export function QuizAttempt() {
   const answersRef = useRef(answers);
   answersRef.current = answers;
   const submit = async () => {
-    if (!quiz) return;
+    if (!quiz || saving) return;
     if (Object.keys(answersRef.current).length < quiz.questions.length) return;
     const result = gradeQuizAttempt(quiz.questions, answersRef.current);
+    setSaving(true);
     const saved = await saveQuiz(quiz.id, result.score, result.total, answersRef.current);
-    if (saved?.error) return;
+    setSaving(false);
+    if (saved?.error) { setSubmitError(saved.error); return; }
+    setSubmitError("");
     nav(`/quizzes/${quiz.id}/result`, {
-      state: { answers: answersRef.current, score: result.score },
+      state: { answers: answersRef.current, score: saved?.result?.grade?.earned ?? result.score, attempt: saved?.result },
     });
   };
   useEffect(() => {
@@ -408,6 +414,8 @@ export function QuizAttempt() {
     return (
       <Empty title="Quiz not found">Choose a quiz from the catalogue.</Empty>
     );
+  if (persistenceStatus === "initializing") return <Empty title="Loading quiz workspace">Your quiz history is being loaded.</Empty>;
+  if (persistenceStatus === "blocked") return <Empty title="Quiz workspace unavailable">{persistenceError?.message || "Your quiz workspace could not be loaded."}</Empty>;
   const q = quiz.questions[index];
   const path = findPath(quiz.pathId);
   const contextLesson =
@@ -521,10 +529,11 @@ export function QuizAttempt() {
               ← Previous
             </Button>
           </div>
+          {submitError && <p className="form-error" role="alert">{submitError}</p>}
           <button
             type="button"
             className="lesson-workspace__submit"
-            disabled={
+            disabled={saving ||
               answers[q.id] === undefined ||
               (index === quiz.questions.length - 1 &&
                 Object.keys(answers).length < quiz.questions.length)
@@ -535,7 +544,7 @@ export function QuizAttempt() {
                 : submit
             }
           >
-            {index < quiz.questions.length - 1
+            {saving ? "SAVING ATTEMPT…" : index < quiz.questions.length - 1
               ? "NEXT QUESTION [Enter] →"
               : "SUBMIT QUIZ [Enter]"}
           </button>
@@ -553,9 +562,17 @@ export function QuizResult() {
   const quiz = quizzes.find((q) => q.id === quizId);
   const nav = useNavigate();
   const location = useLocation();
-  const { state } = useDemo();
-  const result = state.quizResults[quizId];
+  const { state, persistenceStatus, persistenceError } = useDemo();
+  const savedAttempt = location.state?.attempt;
+  const result = savedAttempt ? {
+    score: savedAttempt.grade?.earned ?? savedAttempt.score ?? location.state?.score ?? 0,
+    total: savedAttempt.grade?.possible ?? savedAttempt.total ?? quiz?.questions.length ?? 0,
+    date: savedAttempt.createdAt || savedAttempt.date,
+    answers: savedAttempt.answers || location.state?.answers || {},
+  } : state.quizResults[quizId];
   const answers = location.state?.answers || result?.answers || {};
+  if (persistenceStatus === "initializing") return <Empty title="Loading quiz result">Your saved quiz attempts are being loaded.</Empty>;
+  if (persistenceStatus === "blocked") return <Empty title="Quiz result unavailable">{persistenceError?.message || "Your quiz history could not be loaded."}</Empty>;
   if (!quiz || !result)
     return (
       <Empty title="No quiz result yet">
@@ -611,7 +628,7 @@ export function QuizResult() {
   );
 }
 export function Progress() {
-  const { state } = useDemo();
+  const { state, persistenceStatus, persistenceError } = useDemo();
   const lessons = Object.values(state.progress).reduce(
     (n, a) => n + a.length,
     0,
@@ -621,6 +638,8 @@ export function Progress() {
   const availableTracks = paths.filter(
     (path) => pathPercent(state, path) === 0,
   );
+  if (persistenceStatus === "initializing") return <Empty title="Loading your progress">Your learning records are being loaded.</Empty>;
+  if (persistenceStatus === "blocked") return <Empty title="Progress unavailable">{persistenceError?.message || "Your learning progress could not be loaded. Please try again."}</Empty>;
   return (
     <>
       <div className="page-title">
@@ -741,6 +760,10 @@ export function Progress() {
             Completed assignment results will appear here.
           </p>
         )}
+      </section>
+      <section className="available-tracks" aria-labelledby="quiz-attempt-history-heading">
+        <div className="section-head compact"><div><span className="eyebrow">ASSESSMENT HISTORY</span><h2 id="quiz-attempt-history-heading">Quiz attempt history</h2></div></div>
+        {(state.quizAttempts || []).length ? <div className="track-list">{state.quizAttempts.slice(0, 10).map((attempt) => <Card key={attempt.id} className="track-row"><span><b>{attempt.quizTitle || quizzes.find((quiz) => quiz.id === attempt.quizId)?.title || "Quiz"}</b><small>{new Date(attempt.createdAt || attempt.date).toLocaleString()}</small></span><strong>{attempt.grade?.earned ?? attempt.score ?? 0}/{attempt.grade?.possible ?? attempt.total ?? 0}</strong></Card>)}</div> : <p className="progress-empty">Your quiz attempts will appear here after you submit a quiz.</p>}
       </section>
       <section className="available-tracks">
         <div className="section-head compact">
@@ -881,6 +904,8 @@ export function History() {
             "Vui lòng chờ trong khi dữ liệu được tải.",
           )}
         </Empty>
+      ) : persistenceStatus === "blocked" ? (
+        <Empty title={t("History is unavailable", "Lịch sử hiện không khả dụng")}>{t("Your learning history could not be loaded. Please check your connection and try again.", "Không thể tải lịch sử học tập. Vui lòng kiểm tra kết nối và thử lại.")}</Empty>
       ) : state.history.length ? (
         <>
           <div className="history-filters">
@@ -948,7 +973,7 @@ export function History() {
               </button>
             )}
           </div>
-          <div className="history-toolbar">
+          {!IS_AWS_MODE && <div className="history-toolbar">
             <Button
               variant="secondary"
               onClick={toggleFilteredSelection}
@@ -988,8 +1013,8 @@ export function History() {
             >
               {t("Clear history", "Xóa lịch sử")}
             </Button>
-          </div>
-          {confirmDelete && (
+          </div>}
+          {!IS_AWS_MODE && confirmDelete && (
             <div
               className="history-delete-confirm"
               role="alertdialog"
@@ -1035,13 +1060,13 @@ export function History() {
                     className="history-entry"
                     key={`${activity.id}-${index}`}
                   >
-                    <input
+                    {!IS_AWS_MODE && <input
                       className="history-entry-checkbox"
                       type="checkbox"
                       checked={selectedActivities.has(activity)}
                       onChange={() => toggleSelection(activity)}
                       aria-label={`Select ${activity.label} record`}
-                    />
+                    />}
                     <span className="ledger-state">✓</span>
                     <div>
                       <b>{activity.label}</b>

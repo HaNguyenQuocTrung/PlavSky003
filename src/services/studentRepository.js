@@ -6,6 +6,7 @@ const STUDENT_DEFAULTS = {
   xp: 0,
   history: [],
   quizResults: {},
+  quizAttempts: [],
   preferences: { compact: false, reminders: true },
 };
 
@@ -137,6 +138,14 @@ function validateStudentData(value, defaults) {
     }
   }
 
+  const quizAttempts = withDefault(value, defaults, "quizAttempts");
+  if (quizAttempts !== undefined && (!Array.isArray(quizAttempts) || quizAttempts.some((attempt) =>
+    !isRecord(attempt) || typeof attempt.quizId !== "string" || typeof attempt.createdAt !== "string" ||
+    !isRecord(attempt.answers) || !isRecord(attempt.grade) ||
+    typeof attempt.grade.earned !== "number" || !Number.isFinite(attempt.grade.earned) ||
+    typeof attempt.grade.possible !== "number" || !Number.isFinite(attempt.grade.possible)
+  ))) return null;
+
   const sourcePreferences = withDefault(value, defaults, "preferences");
   if (
     sourcePreferences !== undefined &&
@@ -172,6 +181,7 @@ function validateStudentData(value, defaults) {
     ...(xp === undefined ? {} : { xp }),
     ...(history === undefined ? {} : { history }),
     ...(quizResults === undefined ? {} : { quizResults }),
+    ...(quizAttempts === undefined ? {} : { quizAttempts }),
     ...(sourcePreferences === undefined ? {} : { preferences }),
   };
 }

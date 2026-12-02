@@ -43,13 +43,25 @@ export async function handleLearningRoute({ method, path, claims, account, docum
     }
 
     if (path === "/api/v1/learning/progress" && method === "GET") {
+      requireRole(account, ["Student", "Admin"]);
       const studentSub = typeof query.studentSub === "string" ? query.studentSub : claims.sub;
       if (studentSub !== claims.sub && account.role !== "Admin") return fail("FORBIDDEN", "You can only view your own progress.", 403);
       const page = await queryPage(documentClient, {
         TableName: TABLE(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :user AND begins_with(userSK, :prefix)",
         ExpressionAttributeValues: { ":user": `USER#${studentSub}`, ":prefix": "PROGRESS#" },
       }, { limit: query.limit, cursor: query.cursor });
-      return successResponse(page.items, { meta: { nextCursor: page.nextCursor ?? null } });
+      return successResponse(page.items.map(({ PK, SK, userPK, userSK, entityType, ...record }) => record), { meta: { nextCursor: page.nextCursor ?? null } });
+    }
+
+    if (path === "/api/v1/learning/history" && method === "GET") {
+      requireRole(account, ["Student", "Admin"]);
+      const studentSub = typeof query.studentSub === "string" ? query.studentSub : claims.sub;
+      if (studentSub !== claims.sub && account.role !== "Admin") return fail("FORBIDDEN", "You can only view your own learning history.", 403);
+      const page = await queryPage(documentClient, {
+        TableName: TABLE(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :user AND begins_with(userSK, :prefix)",
+        ExpressionAttributeValues: { ":user": `USER#${studentSub}`, ":prefix": "ACTIVITY#" }, ScanIndexForward: false,
+      }, { limit: query.limit, cursor: query.cursor });
+      return successResponse(page.items.map(({ PK, SK, userPK, userSK, entityType, ...record }) => record), { meta: { nextCursor: page.nextCursor ?? null } });
     }
 
     if (path.startsWith("/api/v1/learning/progress/") && method === "PUT") {

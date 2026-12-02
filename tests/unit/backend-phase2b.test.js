@@ -8,6 +8,7 @@ import { handleNotificationsRoute } from "../../backend/src/domains/notification
 import { handleFeedbackRoute } from "../../backend/src/domains/feedback.js";
 import { handleMejinRoute } from "../../backend/src/domains/mejin.js";
 import { recordAdminAudit } from "../../backend/src/domains/audit.js";
+import { handleLearningRoute } from "../../backend/src/domains/learning.js";
 
 const claims = { sub: "student-1", email: "student@example.test" };
 const student = { role: "Student", cognitoSub: claims.sub, displayName: "Student" };
@@ -74,6 +75,56 @@ describe("Phase 2B / Phase 4 — serverless business domains", () => {
     const deleted = await handleGoalsRoute({ method: "DELETE", path: "/api/v1/goals/g1", claims: { sub: parent.cognitoSub }, account: parent, documentClient: { send: deleteSend } });
     expect(deleted.statusCode).toBe(200);
     expect(deleteSend.mock.calls[2][0].input.ConditionExpression).toContain("attribute_exists(PK)");
+  });
+
+  it("persists every quiz attempt and returns only the Student's own answers and score", async () => {
+    const send = vi.fn().mockResolvedValueOnce({});
+    const created = await handleSubmissionsRoute({ method: "POST", path: "/api/v1/quizzes/attempts", claims, account: student, documentClient: { send }, body: { quizId: "html-css-quiz", answers: { q00: 0, q01: 0, q02: 0 } } });
+    expect(created.statusCode).toBe(201);
+    const responseData = body(created).data;
+    expect(responseData).toMatchObject({ quizId: "html-css-quiz", answers: { q00: 0, q01: 0, q02: 0 }, grade: { earned: 1, possible: 3 }, xpAwarded: 13 });
+    expect(responseData).not.toHaveProperty("results");
+    expect(JSON.stringify(responseData)).not.toMatch(/explanation|correctAnswer|answerKey/i);
+    const writes = send.mock.calls[0][0].input.TransactItems;
+    expect(writes).toHaveLength(3);
+    expect(writes[0].Put.Item).toMatchObject({ entityType: "QUIZ_ATTEMPT", userPK: `USER#${claims.sub}`, answers: { q00: 0, q01: 0, q02: 0 } });
+    expect(writes[0].Put.Item.results[0]).toMatchObject({ questionId: "q00", correct: true });
+    expect(writes[1].Update.UpdateExpression).toContain("ADD xp :xp");
+    expect(writes[2].Put.Item).toMatchObject({ entityType: "ACTIVITY", type: "QUIZ_COMPLETED", userSK: expect.stringMatching(/^ACTIVITY#/) });
+
+    const listSend = vi.fn().mockResolvedValueOnce({ Items: [{ id: "attempt-1", quizId: "html-css-quiz", answers: { q00: 0, q01: 0, q02: 0 }, results: [{ questionId: "q00", correct: true }], grade: { earned: 1, possible: 3 }, createdAt: "2026-12-02T00:00:00.000Z" }], LastEvaluatedKey: { PK: "STUDENT#student-1", SK: "QUIZATTEMPT#next" } });
+    const listed = await handleSubmissionsRoute({ method: "GET", path: "/api/v1/quizzes/attempts", claims, account: student, documentClient: { send: listSend }, query: { limit: "1" } });
+    expect(listed.statusCode).toBe(200);
+    expect(body(listed).data[0]).toMatchObject({ answers: { q00: 0, q01: 0, q02: 0 }, grade: { earned: 1, possible: 3 } });
+    expect(body(listed).data[0]).not.toHaveProperty("results");
+    expect(body(listed).meta.nextCursor).toBeTruthy();
+    expect(listSend.mock.calls[0][0].input.IndexName).toBe("UserRecordsIndex");
+
+    const incompleteSend = vi.fn();
+    const incomplete = await handleSubmissionsRoute({ method: "POST", path: "/api/v1/quizzes/attempts", claims, account: student, documentClient: { send: incompleteSend }, body: { quizId: "html-css-quiz", answers: { q00: 0 } } });
+    expect(incomplete.statusCode).toBe(400);
+    expect(incompleteSend).not.toHaveBeenCalled();
+  });
+
+  it("supports Student goal CRUD metadata without requiring an optional deadline", async () => {
+    const createdSend = vi.fn().mockResolvedValueOnce({});
+    const created = await handleGoalsRoute({ method: "POST", path: "/api/v1/goals", claims, account: student, documentClient: { send: createdSend }, body: { title: "Finish HTML path", description: "One path", type: "path", targetPathId: "html-css", targetCount: 4, targetValue: 4 } });
+    expect(created.statusCode).toBe(201);
+    expect(body(created).data).toMatchObject({ title: "Finish HTML path", type: "path", targetPathId: "html-css", targetCount: 4, currentValue: 0 });
+    expect(body(created).data).not.toHaveProperty("deadline");
+
+    const getSend = vi.fn().mockResolvedValueOnce({ Items: [body(created).data] });
+    const listed = await handleGoalsRoute({ method: "GET", path: "/api/v1/goals", claims, account: student, documentClient: { send: getSend } });
+    expect(body(listed).data).toHaveLength(1);
+    expect(getSend.mock.calls[0][0].input.ExpressionAttributeValues[":prefix"]).toBe("GOAL#");
+
+    const patchSend = vi.fn().mockResolvedValueOnce({ Item: body(created).data }).mockResolvedValueOnce({ Attributes: { ...body(created).data, type: "lessons", targetCount: 6, title: "Finish six lessons" } });
+    const updated = await handleGoalsRoute({ method: "PATCH", path: `/api/v1/goals/${body(created).data.id}`, claims, account: student, documentClient: { send: patchSend }, body: { type: "lessons", targetCount: 6, title: "Finish six lessons" } });
+    expect(body(updated).data).toMatchObject({ type: "lessons", targetCount: 6, title: "Finish six lessons" });
+
+    const deleteSend = vi.fn().mockResolvedValueOnce({ Item: body(created).data }).mockResolvedValueOnce({});
+    const deleted = await handleGoalsRoute({ method: "DELETE", path: `/api/v1/goals/${body(created).data.id}`, claims, account: student, documentClient: { send: deleteSend } });
+    expect(body(deleted).data).toMatchObject({ deleted: true });
   });
 
   it("scopes notifications to the authenticated user and persists authenticated feedback", async () => {

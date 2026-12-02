@@ -4,7 +4,7 @@ import { requireRole } from "../lib/auth.js";
 import { successResponse } from "../lib/response.js";
 import { ValidationError } from "../lib/validation.js";
 import { fail, isConflict, recordsTable, timestamp, validateGoal } from "./shared.js";
-import { isApprovedParent } from "./parent.js";
+import { queryAllPages } from "../lib/dynamo.js";
 
 async function accessibleStudents(client, claims, account) {
   if (account.role === "Student") return [claims.sub];
@@ -26,18 +26,18 @@ export async function handleGoalsRoute({ method, path, claims, account, document
     if (method === "GET" && path === "/api/v1/goals") {
       const goals = [];
       for (const studentSub of await accessibleStudents(documentClient, claims, account)) {
-        const result = await documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `STUDENT#${studentSub}`, ":prefix": "GOAL#" } }));
-        goals.push(...(result.Items ?? []));
+        const result = await queryAllPages(documentClient, { TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `STUDENT#${studentSub}`, ":prefix": "GOAL#" } });
+        goals.push(...result.items);
       }
       return successResponse(goals);
     }
     if (method === "POST" && path === "/api/v1/goals") {
       const value = body ?? {}; const studentSub = account.role === "Student" ? claims.sub : value.studentSub;
       if (typeof studentSub !== "string" || !(await accessibleStudents(documentClient, claims, account)).includes(studentSub)) return fail("FORBIDDEN", "You can only create goals for yourself or an approved linked Student.", 403);
-      const allowed = ["title", "description", "deadline", "targetValue", "currentValue", "unit", "studentSub"];
+      const allowed = ["title", "description", "deadline", "targetValue", "currentValue", "unit", "studentSub", "type", "targetPathId", "targetCount"];
       const unknown = Object.keys(value).find((k) => !allowed.includes(k)); if (unknown) throw new ValidationError(`Unsupported goal field: ${unknown}.`);
       validateGoal(value);
-      const id = randomUUID(); const now = timestamp(); const item = { PK: `STUDENT#${studentSub}`, SK: `GOAL#${id}`, entityType: "LEARNING_GOAL", id, studentSub, ownerSub: studentSub, createdBy: claims.sub, title: value.title.trim(), description: typeof value.description === "string" ? value.description.slice(0, 1000) : "", deadline: value.deadline, targetValue: value.targetValue, currentValue: value.currentValue ?? 0, unit: value.unit ?? "", status: "active", createdAt: now, updatedAt: now };
+      const id = randomUUID(); const now = timestamp(); const item = { PK: `STUDENT#${studentSub}`, SK: `GOAL#${id}`, entityType: "LEARNING_GOAL", id, studentSub, ownerSub: studentSub, createdBy: claims.sub, title: value.title.trim(), description: typeof value.description === "string" ? value.description.slice(0, 1000) : "", ...(value.deadline ? { deadline: value.deadline } : {}), targetValue: value.targetValue, currentValue: value.currentValue ?? 0, unit: value.unit ?? "", type: value.type ?? "lessons", ...(value.targetPathId ? { targetPathId: value.targetPathId } : {}), ...(value.targetCount !== undefined ? { targetCount: value.targetCount } : {}), status: "active", createdAt: now, updatedAt: now };
       await documentClient.send(new PutCommand({ TableName: recordsTable(), Item: item, ConditionExpression: "attribute_not_exists(PK)" }));
       return successResponse(item, { statusCode: 201 });
     }
@@ -45,7 +45,7 @@ export async function handleGoalsRoute({ method, path, claims, account, document
     const goal = await findGoal(documentClient, claims, account, decodeURIComponent(id));
     if (!goal) return fail("NOT_FOUND", "Goal not found or inaccessible.", 404);
     if (method === "PATCH") {
-      const value = body ?? {}; const allowed = ["title", "description", "deadline", "targetValue", "currentValue", "unit", "status"];
+      const value = body ?? {}; const allowed = ["title", "description", "deadline", "targetValue", "currentValue", "unit", "status", "type", "targetPathId", "targetCount"];
       const unknown = Object.keys(value).find((k) => !allowed.includes(k)); if (unknown) throw new ValidationError(`Unsupported goal field: ${unknown}.`);
       validateGoal(value, { partial: true });
       if (value.status !== undefined && !["active", "completed", "archived"].includes(value.status)) throw new ValidationError("status must be active, completed, or archived.", "status");

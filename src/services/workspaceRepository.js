@@ -7,6 +7,7 @@ import { progressRepository } from "../repositories/progressRepository";
 import { quizRepository } from "../repositories/quizRepository";
 import { IS_AWS_MODE } from "../config/appMode";
 import { apiClient } from "./apiClient";
+import { paths } from "../data/learningData";
 
 const repositories = {
   assignments: assignmentRepository,
@@ -14,6 +15,21 @@ const repositories = {
   parentStudentConnections: connectionRepository,
   feedback: feedbackRepository,
 };
+
+export async function fetchAllPages(resourcePath, client = apiClient) {
+  const records = [];
+  let cursor = null;
+  const seen = new Set();
+  do {
+    const query = cursor ? `?limit=100&cursor=${encodeURIComponent(cursor)}` : "?limit=100";
+    const response = await client.get(`${resourcePath}${query}`);
+    if (Array.isArray(response.data)) records.push(...response.data);
+    cursor = response.meta?.nextCursor || null;
+    if (cursor && seen.has(cursor)) throw new Error(`Pagination cursor repeated while loading ${resourcePath}.`);
+    if (cursor) seen.add(cursor);
+  } while (cursor);
+  return records;
+}
 
 function accountLearningRecords(state) {
   const accounts = getStoredAccounts(state);
@@ -27,8 +43,17 @@ function accountLearningRecords(state) {
     const userId = account.profile.id || account.email;
     for (const [pathId, lessonIds] of Object.entries(account.progress || {}))
       progress.push({ id: `${userId}:${pathId}`, userId, pathId, lessonIds, status: "active" });
-    for (const [quizId, result] of Object.entries(account.quizResults || {}))
-      quizzes.push({ id: `${userId}:${quizId}`, userId, quizId, ...result, result, status: "completed" });
+    const attempts = Array.isArray(account.quizAttempts) && account.quizAttempts.length
+      ? account.quizAttempts
+      : Object.entries(account.quizResults || {}).map(([quizId, result]) => ({ id: `${userId}:${quizId}`, quizId, ...result, grade: { earned: result.score, possible: result.total }, createdAt: result.date }));
+    for (const attempt of attempts) {
+      const quizId = attempt.quizId;
+      if (!quizId) continue;
+      const score = attempt.grade?.earned ?? attempt.score ?? 0;
+      const total = attempt.grade?.possible ?? attempt.total ?? 0;
+      const date = attempt.createdAt || attempt.date;
+      quizzes.push({ ...attempt, attemptId: attempt.id || `${quizId}:${date}`, id: `${userId}:${attempt.id || `${quizId}:${date}`}`, userId, quizId, score, total, date, result: { score, total, date, answers: attempt.answers || {} }, status: "completed" });
+    }
   }
   return { progress, quizzes, accounts };
 }
@@ -37,15 +62,58 @@ function learningStateForUser(records, userId, field, keyField, valueField) {
   return Object.fromEntries(records.filter((record) => record.userId === userId).map((record) => [record[keyField], record[valueField]]));
 }
 
+function quizHistoryForUser(records, userId) {
+  return records.filter((record) => record.userId === userId && record.quizId)
+    .sort((a, b) => new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0))
+    .map(({ results: _privateResults, result, attemptId, ...attempt }) => ({ ...attempt, id: attemptId || attempt.id, answers: attempt.answers || result?.answers || {}, grade: attempt.grade || { earned: attempt.score ?? result?.score ?? 0, possible: attempt.total ?? result?.total ?? 0 }, createdAt: attempt.createdAt || attempt.date }));
+}
+
+function latestQuizResultsForUser(records, userId) {
+  const ordered = records.filter((record) => record.userId === userId && record.quizId)
+    .sort((a, b) => new Date(a.createdAt || a.date || 0) - new Date(b.createdAt || b.date || 0));
+  return Object.fromEntries(ordered.map((record) => [record.quizId, record.result || { score: record.score ?? 0, total: record.total ?? 0, date: record.createdAt || record.date, answers: record.answers || {} }]));
+}
+
+export function normalizeStudentLearningData({ progress = [], quizAttempts: sourceAttempts = [], activityHistory = [] } = {}) {
+  const progressByPath = {};
+  for (const record of progress) {
+    if (!record.pathId || !record.lessonId) continue;
+    progressByPath[record.pathId] ||= [];
+    if (!progressByPath[record.pathId].includes(record.lessonId)) progressByPath[record.pathId].push(record.lessonId);
+  }
+  const orderedAttempts = [...sourceAttempts].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+  const quizResults = Object.fromEntries(orderedAttempts.filter((record) => record.quizId).map((record) => [record.quizId, {
+    score: record.grade?.earned ?? record.score ?? 0,
+    total: record.grade?.possible ?? record.total ?? 0,
+    date: record.createdAt || record.date,
+    answers: record.answers || {},
+    attemptId: record.id,
+  }]));
+  const quizAttempts = orderedAttempts.reverse().map(({ results: _privateResults, ...attempt }) => attempt);
+  const lessonTitles = new Map(paths.flatMap((path) => path.lessons.map((lesson) => [lesson.id, lesson.title])));
+  const history = activityHistory.map((item) => ({
+    id: item.activityId || item.id || item.userSK,
+    label: item.type === "QUIZ_COMPLETED" ? "Quiz completed" : item.type === "LESSON_COMPLETED" ? "Lesson completed" : item.label || "Learning activity",
+    detail: item.quizTitle || item.lessonTitle || item.detail || lessonTitles.get(item.lessonId) || (item.score !== undefined ? `Scored ${item.score}/${item.total}` : item.lessonId || ""),
+    topic: item.quizTitle || item.pathId || "",
+    score: item.score,
+    total: item.total,
+    date: item.createdAt || item.date,
+    type: item.type,
+  })).filter((item) => item.date);
+  return { progress: progressByPath, quizResults, quizAttempts, history };
+}
+
 export async function hydrateWorkspaceRepositories(legacyState) {
   if (IS_AWS_MODE) {
     const role = legacyState.profile?.role;
-    const [assignments, classroomMemberships, parentStudentConnections, progress, quizzes, registrationCodes, parentChildren] = await Promise.all([
+    const [assignments, classroomMemberships, parentStudentConnections, progress, quizzes, activityHistory, registrationCodes, parentChildren] = await Promise.all([
       role === "Parent" ? Promise.resolve([]) : apiClient.get("/api/v1/assignments").then((r) => r.data || []),
       apiClient.get("/api/v1/classrooms").then((r) => r.data || []),
       role === "Teacher" ? Promise.resolve([]) : apiClient.get("/api/v1/parent/connections").then((r) => r.data || []),
-      apiClient.get("/api/v1/learning/progress").then((r) => r.data || []),
-      ["Student", "Admin"].includes(role) ? apiClient.get("/api/v1/quizzes/attempts").then((r) => r.data || []) : Promise.resolve([]),
+      ["Student", "Admin"].includes(role) ? fetchAllPages("/api/v1/learning/progress") : Promise.resolve([]),
+      ["Student", "Admin"].includes(role) ? fetchAllPages("/api/v1/quizzes/attempts") : Promise.resolve([]),
+      role === "Student" ? fetchAllPages("/api/v1/learning/history") : Promise.resolve([]),
       role === "Admin" ? apiClient.get("/api/v1/registration-codes").then((r) => r.data?.codes || []) : Promise.resolve([]),
       role === "Parent" ? apiClient.get("/api/v1/parent/children").then((r) => r.data || []) : Promise.resolve([]),
     ]);
@@ -55,13 +123,7 @@ export async function hydrateWorkspaceRepositories(legacyState) {
       const response = await apiClient.get(`/api/v1/classrooms/${encodeURIComponent(classroomId)}`);
       return response.data;
     }));
-    const progressByPath = {};
-    for (const record of progress) {
-      if (!record.pathId || !record.lessonId) continue;
-      progressByPath[record.pathId] ||= [];
-      if (!progressByPath[record.pathId].includes(record.lessonId)) progressByPath[record.pathId].push(record.lessonId);
-    }
-    const quizResults = Object.fromEntries(quizzes.filter((record) => record.quizId).map((record) => [record.quizId, record.result || record]));
+    const learning = normalizeStudentLearningData({ progress, quizAttempts: quizzes, activityHistory });
     const connections = parentStudentConnections.map((item) => ({
       ...item,
       parentEmail: item.parentEmail || (role === "Parent" ? legacyState.profile.email : item.parentSub),
@@ -115,8 +177,7 @@ export async function hydrateWorkspaceRepositories(legacyState) {
       assignmentSubmissions,
       parentChildren,
       parentOverviews,
-      progress: progressByPath,
-      quizResults,
+      ...learning,
       teacherRegistrationCodes: registrationCodes.map((item) => ({ ...item, id: item.codeHash || item.id, code: item.codeHash || item.id, expiresOn: item.expiresAt?.slice(0, 10), usageCount: item.usedCount || 0 })),
       accounts: [],
     };
@@ -140,13 +201,15 @@ export async function hydrateWorkspaceRepositories(legacyState) {
   ]);
   const currentUserId = legacyState.profile?.id || legacyState.profile?.email;
   const progress = learningStateForUser(sources.progress, currentUserId, "progress", "pathId", "lessonIds");
-  const quizResults = learningStateForUser(sources.quizzes, currentUserId, "quizResults", "quizId", "result");
+  const quizResults = latestQuizResultsForUser(sources.quizzes, currentUserId);
+  const quizAttempts = quizHistoryForUser(sources.quizzes, currentUserId);
   const accounts = learning.accounts.map((account) => {
     const userId = account.profile.id || account.email;
     return {
       ...account,
       progress: learningStateForUser(sources.progress, userId, "progress", "pathId", "lessonIds"),
-      quizResults: learningStateForUser(sources.quizzes, userId, "quizResults", "quizId", "result"),
+      quizResults: latestQuizResultsForUser(sources.quizzes, userId),
+      quizAttempts: quizHistoryForUser(sources.quizzes, userId),
     };
   });
   return {
@@ -154,6 +217,7 @@ export async function hydrateWorkspaceRepositories(legacyState) {
     ...Object.fromEntries(names.map((name) => [name, sources[name]])),
     progress,
     quizResults,
+    quizAttempts,
     accounts,
   };
 }
@@ -162,7 +226,7 @@ export async function persistWorkspaceRepositories(state) {
   if (IS_AWS_MODE) return state;
   const learning = accountLearningRecords(state);
   const progress = learning.progress;
-  const quizzes = learning.quizzes.map((record) => ({ ...record, result: { score: record.score, total: record.total, date: record.date, answers: record.answers } }));
+  const quizzes = learning.quizzes;
   await Promise.all([
     ...Object.entries(repositories).map(([name, repository]) => repository.replaceAll(Array.isArray(state[name]) ? state[name] : [])),
     progressRepository.replaceAll(progress),

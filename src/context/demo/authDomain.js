@@ -58,6 +58,7 @@ export function snapshotAccount(state) {
     xp: state.xp,
     history: state.history,
     quizResults: state.quizResults,
+    quizAttempts: state.quizAttempts || [],
     preferences: state.preferences,
   };
 }
@@ -169,6 +170,7 @@ export function createAuthActions({ state, setState, persistenceStatus }) {
       xp: 0,
       history: [],
       quizResults: {},
+      quizAttempts: [],
       preferences: { compact: false, reminders: true },
       authenticated: true,
     };
@@ -189,6 +191,7 @@ export function createAuthActions({ state, setState, persistenceStatus }) {
         xp: 0,
         history: [],
         quizResults: {},
+        quizAttempts: [],
         preferences: adminState.preferences,
         authenticated: true,
         accounts: saveAccountSnapshot(currentAccounts, account),
@@ -270,6 +273,7 @@ export function createAuthActions({ state, setState, persistenceStatus }) {
       xp: 0,
       history: [],
       quizResults: {},
+      quizAttempts: [],
       preferences: { compact: false, reminders: true },
     };
     const account = snapshotAccount(teacherState);
@@ -301,6 +305,7 @@ export function createAuthActions({ state, setState, persistenceStatus }) {
         xp: 0,
         history: [],
         quizResults: {},
+        quizAttempts: [],
         preferences: teacherState.preferences,
         authenticated: true,
         accounts: saveAccountSnapshot(accounts, account),
