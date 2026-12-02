@@ -74,6 +74,8 @@ describe("AWS Parent onboarding and specialized workspace mutations", () => {
     const put = vi.spyOn(apiClient, "put").mockResolvedValue({ data: { ok: true } });
     await workspaceMutations.submitQuiz("quiz-1", { q1: "A" });
     await workspaceMutations.completeLesson("lesson/1");
+    await workspaceMutations.checkLesson("lesson/1", 2);
+    await workspaceMutations.checkPracticeQuestion("p1", 1);
     await workspaceMutations.requestParentConnection("PPSE123456");
     await workspaceMutations.respondToParentConnection("request/2", "approved");
     await workspaceMutations.respondToParentConnection("request/1", "rejected");
@@ -82,12 +84,14 @@ describe("AWS Parent onboarding and specialized workspace mutations", () => {
     await workspaceMutations.redeemRegistrationCode(" abcdefghijkl ");
     expect(post).toHaveBeenNthCalledWith(1, "/api/v1/quizzes/attempts", { quizId: "quiz-1", answers: { q1: "A" } });
     expect(put).toHaveBeenCalledWith("/api/v1/learning/progress/lesson%2F1", { completed: true });
-    expect(post).toHaveBeenNthCalledWith(2, "/api/v1/parent/connections/request", { studentId: "PPSE123456" });
-    expect(post).toHaveBeenNthCalledWith(3, "/api/v1/parent/connections/request%2F2/approve", {});
-    expect(post).toHaveBeenNthCalledWith(4, "/api/v1/parent/connections/request%2F1/reject", {});
-    expect(post).toHaveBeenNthCalledWith(5, "/api/v1/registration-codes", { role: "Teacher", expiresAt: "2027-01-01T23:59:59.000Z", maxUses: 2, label: undefined });
-    expect(post).toHaveBeenNthCalledWith(6, `/api/v1/registration-codes/${"a".repeat(64)}/revoke`, {});
-    expect(post).toHaveBeenNthCalledWith(7, "/api/v1/registration-codes/redeem", { code: "ABCDEFGHIJKL" });
+    expect(post).toHaveBeenCalledWith("/api/v1/learning/lessons/lesson%2F1/check", { selected: 2 });
+    expect(post).toHaveBeenCalledWith("/api/v1/learning/practice-questions/p1/check", { selected: 1 });
+    expect(post).toHaveBeenNthCalledWith(4, "/api/v1/parent/connections/request", { studentId: "PPSE123456" });
+    expect(post).toHaveBeenNthCalledWith(5, "/api/v1/parent/connections/request%2F2/approve", {});
+    expect(post).toHaveBeenNthCalledWith(6, "/api/v1/parent/connections/request%2F1/reject", {});
+    expect(post).toHaveBeenNthCalledWith(7, "/api/v1/registration-codes", { role: "Teacher", expiresAt: "2027-01-01T23:59:59.000Z", maxUses: 2, label: undefined });
+    expect(post).toHaveBeenNthCalledWith(8, `/api/v1/registration-codes/${"a".repeat(64)}/revoke`, {});
+    expect(post).toHaveBeenNthCalledWith(9, "/api/v1/registration-codes/redeem", { code: "ABCDEFGHIJKL" });
     await expect(workspaceMutations.respondToParentConnection("request/1", "pending")).rejects.toThrow("must be approved or rejected");
   });
 
@@ -104,5 +108,14 @@ describe("AWS Parent onboarding and specialized workspace mutations", () => {
     expect(client.get).toHaveBeenCalledWith("/api/v1/notifications");
     expect(client.patch).toHaveBeenCalledWith("/api/v1/notifications/n%2F1/read", {});
     expect(client.post).toHaveBeenCalledWith("/api/v1/notifications/read-all", {});
+  });
+
+  it("routes code exercise checks and completion submissions to the learning API", async () => {
+    const post = vi.spyOn(apiClient, "post").mockResolvedValue({ data: [{ id: "function", passed: true }] });
+    const submission = { exerciseId: "javascript:js-functions", language: "javascript", code: "function greet(name) { return 'Hello ' + name; }", html: "", css: "" };
+    await workspaceMutations.checkCodeExercise(submission);
+    await workspaceMutations.completePractice(submission);
+    expect(post).toHaveBeenNthCalledWith(1, "/api/v1/learning/practice-exercises/check", submission);
+    expect(post).toHaveBeenNthCalledWith(2, "/api/v1/learning/practice-completions", submission);
   });
 });

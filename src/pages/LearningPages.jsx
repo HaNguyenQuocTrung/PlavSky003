@@ -18,6 +18,9 @@ import { StudentIdDisplay } from "../components/StudentIdDisplay";
 import { AdminOverview } from "./AdminManagement";
 import { useSettings, useUiText } from "../context/SettingsContext";
 import { IS_AWS_MODE } from "../config/appMode";
+import { CodeExerciseWorkspace } from "../components/CodeExerciseWorkspace";
+import { checkDemoAnswer } from "../services/demoAssessment";
+import { workspaceMutations } from "../repositories/workspaceMutations";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -451,12 +454,14 @@ export function Lesson() {
   const { id, lessonId } = useParams();
   const path = findPath(id);
   const lesson = findLesson(id, lessonId);
-  const { state, completeLesson, persistenceStatus, persistenceError } = useDemo();
+  const { state, completeLesson, completePractice, persistenceStatus, persistenceError } = useDemo();
   const nav = useNavigate();
   const [answers, setAnswers] = useState({});
   const [showSummary, setShowSummary] = useState(true);
   const [completionError, setCompletionError] = useState("");
   const [completing, setCompleting] = useState(false);
+  const [checkResult, setCheckResult] = useState(null);
+  const [checking, setChecking] = useState(false);
   const selected = answers[lessonId]?.selected ?? null;
   const submitted = answers[lessonId]?.submitted ?? false;
   const selectAnswer = (i) =>
@@ -467,12 +472,21 @@ export function Lesson() {
         [lessonId]: { ...a[lessonId], selected: i, submitted: false },
       };
     });
-  const submitAnswer = () => {
-    if (selected !== null)
-      setAnswers((a) => ({
-        ...a,
-        [lessonId]: { ...a[lessonId], submitted: true },
-      }));
+  const submitAnswer = async () => {
+    if (selected === null || checking || submitted) return;
+    setChecking(true);
+    setCompletionError("");
+    try {
+      const result = IS_AWS_MODE
+        ? await workspaceMutations.checkLesson(lessonId, selected)
+        : await checkDemoAnswer("lessonChecks", lessonId, selected);
+      setCheckResult(result);
+      setAnswers((a) => ({ ...a, [lessonId]: { ...a[lessonId], submitted: true } }));
+    } catch (error) {
+      setCompletionError(error.message || "Could not check this answer.");
+    } finally {
+      setChecking(false);
+    }
   };
   const submittedRef = useRef(submitted);
   submittedRef.current = submitted;
@@ -509,7 +523,7 @@ export function Lesson() {
       if (e.key === "Enter") {
         e.preventDefault();
         if (submittedRef.current) completeAndContinue();
-        else if (selectedRef.current !== null) setAnswers((a) => ({ ...a, [currentId]: { ...a[currentId], submitted: true } }));
+        else if (selectedRef.current !== null) submitAnswer();
       }
     };
     window.addEventListener("keydown", handler);
@@ -541,21 +555,22 @@ export function Lesson() {
         <div className="lesson-workspace">
           <section className="lesson-workspace__theory" aria-label="Lesson theory and guidance">
             <div className="lesson-pane-heading"><span className="eyebrow">01 / THEORY & GUIDANCE</span><button type="button" className="summary-toggle" aria-expanded={showSummary} onClick={() => setShowSummary((value) => !value)}>TL;DR {showSummary ? "−" : "+"}</button></div>
-            {showSummary && <div className="lesson-summary"><b>TL;DR · KEY IDEA</b><p>{preferences.language === "VI" ? (lesson.summaryVi || lesson.check.explanationVi) : (lesson.summary || lesson.check.explanation)}</p></div>}
+            {showSummary && <div className="lesson-summary"><b>TL;DR · KEY IDEA</b><p>{preferences.language === "VI" ? (lesson.summaryVi || lesson.contentVi || lesson.content) : (lesson.summary || lesson.content)}</p></div>}
             <div className="lesson-theory-copy"><h2>Understand the concept</h2><p>{preferences.language === "VI" ? (lesson.contentVi || lesson.content) : lesson.content}</p></div>
             {lesson.example && <div className="lesson-example"><span className="eyebrow">WORKED EXAMPLE</span><div className="lesson-example__problem">{lesson.example.problem}</div><ol>{lesson.example.steps.map((step, stepIndex) => <li key={stepIndex}>{step}</li>)}</ol><strong>{lesson.example.result}</strong></div>}
             {lesson.code && <div className="lesson-example"><span className="eyebrow">WORKED EXAMPLE</span><pre><code>{lesson.code}</code></pre></div>}
-            <div className="lesson-formula-callout"><span className="eyebrow">FORMULA / REMEMBER</span><p>{preferences.language === "VI" ? (lesson.formulaVi || lesson.check.explanationVi) : (lesson.formula || lesson.check.explanation)}</p></div>
+          <CodeExerciseWorkspace exerciseId={`${id}:${lesson.id}`} prompt={`${lesson.title}: ${lesson.content}`} initialCode={lesson.code} language={id === "html-css" ? (lesson.id.includes("css") || lesson.id.includes("layout") || lesson.id.includes("responsive") ? "css" : "html") : id === "python" ? "python" : id === "javascript" ? "javascript" : "logic"} context={{ pathId: id, lessonId: lesson.id, lessonTitle: lesson.title, topic: lesson.title }} onComplete={(value) => completePractice(value)} />
+            <div className="lesson-formula-callout"><span className="eyebrow">FORMULA / REMEMBER</span><p>{preferences.language === "VI" ? (lesson.formulaVi || lesson.contentVi || lesson.content) : (lesson.formula || lesson.content)}</p></div>
           </section>
           <section className="lesson-workspace__practice" aria-label="Interactive practice">
             <div className="lesson-pane-heading"><span className="eyebrow">02 / KNOWLEDGE CHECK</span><span className="studio-mono">01 QUESTION</span></div>
             <div className="lesson-question"><span className="eyebrow">{preferences.language === "VI" ? "KIỂM TRA MỨC ĐỘ HIỂU BÀI" : "CHECK YOUR UNDERSTANDING"}</span><h2>{preferences.language === "VI" ? (lesson.check.questionVi || lesson.check.question) : lesson.check.question}</h2></div>
             <div className="lesson-workspace__options">
-              {(preferences.language === "VI" ? (lesson.check.choicesVi || lesson.check.choices) : lesson.check.choices).slice(0, 4).map((choice, i) => <button type="button" key={choice} className={`lesson-workspace__option ${submitted && i === lesson.check.answer ? "is-correct" : ""}`} aria-pressed={selected === i} disabled={submitted} onClick={() => selectAnswer(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === lesson.check.answer && <b className="option-result">{preferences.language === "VI" ? "ĐÚNG" : "CORRECT"}</b>}</button>)}
+              {(preferences.language === "VI" ? (lesson.check.choicesVi || lesson.check.choices) : lesson.check.choices).slice(0, 4).map((choice, i) => <button type="button" key={choice} className={`lesson-workspace__option ${submitted && i === checkResult?.correctAnswer ? "is-correct" : ""}`} aria-pressed={selected === i} disabled={submitted || checking} onClick={() => selectAnswer(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === checkResult?.correctAnswer && <b className="option-result">{preferences.language === "VI" ? "ĐÚNG" : "CORRECT"}</b>}</button>)}
             </div>
-            {submitted && <div className={`lesson-feedback ${selected === lesson.check.answer ? "is-correct" : "is-incorrect"}`} role="status"><b>{preferences.language === "VI" ? (selected === lesson.check.answer ? "Đáp án chính xác" : "Hãy xem lại bước này") : (selected === lesson.check.answer ? "Correct answer" : "Review this step")}</b><p>{preferences.language === "VI" ? (lesson.check.explanationVi || lesson.check.explanation) : lesson.check.explanation}</p></div>}
+            {submitted && <div className={`lesson-feedback ${checkResult?.correct ? "is-correct" : "is-incorrect"}`} role="status"><b>{preferences.language === "VI" ? (checkResult?.correct ? "Đáp án chính xác" : "Hãy xem lại bước này") : (checkResult?.correct ? "Correct answer" : "Review this step")}</b><p>{preferences.language === "VI" ? (checkResult?.explanationVi || checkResult?.explanation) : checkResult?.explanation}</p></div>}
             {completionError && <p className="form-error" role="alert">{completionError}</p>}
-            <button type="button" className="lesson-workspace__submit" disabled={completing || (selected === null && !submitted)} onClick={submitted ? completeAndContinue : submitAnswer}>{completing ? "SAVING…" : submitted ? "CONTINUE [Enter] →" : "SUBMIT [Enter]"}</button>
+            <button type="button" className="lesson-workspace__submit" disabled={completing || checking || (selected === null && !submitted)} onClick={submitted ? completeAndContinue : submitAnswer}>{checking ? "CHECKING…" : completing ? "SAVING…" : submitted ? "CONTINUE [Enter] →" : "SUBMIT [Enter]"}</button>
             <p className="lesson-shortcut-hint">Press <kbd>1</kbd>–<kbd>4</kbd> to choose · <kbd>Enter</kbd> to submit or continue</p>
           </section>
         </div>

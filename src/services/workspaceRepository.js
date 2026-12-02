@@ -95,8 +95,9 @@ export function normalizeStudentLearningData({ progress = [], quizAttempts: sour
   const lessonTitles = new Map(paths.flatMap((path) => path.lessons.map((lesson) => [lesson.id, lesson.title])));
   const history = activityHistory.map((item) => ({
     id: item.activityId || item.id || item.userSK,
-    label: item.type === "QUIZ_COMPLETED" ? "Quiz completed" : item.type === "LESSON_COMPLETED" ? "Lesson completed" : item.label || "Learning activity",
-    detail: item.quizTitle || item.lessonTitle || item.detail || lessonTitles.get(item.lessonId) || (item.score !== undefined ? `Scored ${item.score}/${item.total}` : item.lessonId || ""),
+    label: item.type === "QUIZ_COMPLETED" ? "Quiz completed" : item.type === "LESSON_COMPLETED" ? "Lesson completed" : item.type === "PRACTICE_COMPLETED" ? "Code practice completed" : item.label || "Learning activity",
+    detail: item.quizTitle || item.lessonTitle || item.detail || item.exerciseId || lessonTitles.get(item.lessonId) || (item.score !== undefined ? `Scored ${item.score}/${item.total}` : item.lessonId || ""),
+    exerciseId: item.exerciseId,
     topic: item.quizTitle || item.pathId || "",
     score: item.score,
     total: item.total,

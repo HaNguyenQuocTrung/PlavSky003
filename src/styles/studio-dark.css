@@ -994,3 +994,43 @@ html[data-theme="dark"] .workspace-search-group h3,
 html[data-theme="dark"] .workspace-search-result-copy small { color: #d1d5db; }
 html[data-theme="light"] .workspace-search-results button > span:last-child { color: #4b5563; }
 html[data-theme="dark"] .workspace-search-results button > span:last-child { color: #d1d5db; }
+
+/* Accessible coding exercise workspace (4.5:1+ text contrast in both themes). */
+.code-exercise { display: grid; gap: 14px; margin: 20px 0; padding: 18px; border: 1px solid var(--studio-border); border-radius: 8px; background: var(--bg-surface); color: var(--studio-text); }
+.code-exercise__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.code-exercise__header h3 { margin: 5px 0; color: var(--studio-text); font-size: 16px; }
+.code-exercise__header p { margin: 0; color: #475569; font-size: 12px; line-height: 1.6; }
+.code-exercise label { display: grid; gap: 6px; color: #334155; font-size: 12px; font-weight: 700; }
+.code-exercise select, .code-exercise textarea { width: 100%; min-width: 0; border: 1px solid #64748b; border-radius: 5px; background: #fff; color: #111827; font: 12px/1.6 var(--font-mono); }
+.code-exercise select { min-width: 132px; padding: 8px; }
+.code-exercise textarea { min-height: 180px; padding: 12px; resize: vertical; }
+.code-exercise__editor { display: grid; }
+.code-exercise__split { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.code-exercise__preview { display: grid; grid-column: 1/-1; gap: 8px; color: #334155; font-size: 12px; }
+.code-exercise__preview iframe { width: 100%; min-height: 180px; border: 1px solid #64748b; border-radius: 5px; background: #fff; }
+.code-exercise__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.code-exercise__actions button, .code-exercise__results > button { min-height: 38px; padding: 8px 13px; border: 1px solid #075985; border-radius: 5px; background: #075985; color: #fff; font-size: 12px; font-weight: 700; }
+.code-exercise__actions button.secondary { border-color: #475569; background: #334155; color: #fff; }
+.code-exercise__results { display: grid; gap: 8px; }
+.code-exercise__hint { margin: 0; padding: 10px 12px; border-left: 3px solid #075985; background: #e0f2fe; color: #0c4a6e; font-size: 12px; line-height: 1.6; }
+.code-exercise__results h4 { margin: 0; color: var(--studio-text); font-size: 13px; }
+.code-exercise__test { display: flex; justify-content: space-between; gap: 12px; padding: 9px 10px; border: 1px solid var(--studio-border); border-radius: 5px; font-size: 11px; }
+.code-exercise__test span { color: #334155; text-align: right; }
+.code-exercise__test.is-passed b { color: #166534; }
+.code-exercise__test.is-failed b { color: #991b1b; }
+.code-exercise__badge { margin: 0; color: #334155; font-size: 12px; font-weight: 700; }
+.code-exercise__mejin { min-width: 0; }
+html[data-theme="dark"] .code-exercise { background: #202327; }
+html[data-theme="dark"] .code-exercise__header p, html[data-theme="dark"] .code-exercise label, html[data-theme="dark"] .code-exercise__preview { color: #e2e8f0; }
+html[data-theme="dark"] .code-exercise__test span { color: #e2e8f0; }
+html[data-theme="dark"] .code-exercise__test.is-passed b { color: #86efac; }
+html[data-theme="dark"] .code-exercise__test.is-failed b { color: #fca5a5; }
+html[data-theme="dark"] .code-exercise__badge { color: #e2e8f0; }
+html[data-theme="dark"] .code-exercise__hint { border-left-color: #38bdf8; background: #082f49; color: #e0f2fe; }
+html[data-theme="dark"] .code-exercise select, html[data-theme="dark"] .code-exercise textarea { border-color: #64748b; background: #111827; color: #f9fafb; }
+html[data-theme="dark"] .code-exercise__preview iframe { border-color: #64748b; }
+html[data-theme="light"] .code-exercise { background: #ffffff; color: #111827; }
+html[data-theme="light"] .code-exercise__header h3, html[data-theme="light"] .code-exercise__results h4 { color: #111827; }
+html[data-theme="light"] .code-exercise .eyebrow { color: #334155; }
+html[data-theme="light"] .code-exercise__test { border-color: #64748b; }
+@media (max-width: 640px) { .code-exercise__header { flex-direction: column; } .code-exercise__split { grid-template-columns: 1fr; } .code-exercise__preview { grid-column: auto; } }

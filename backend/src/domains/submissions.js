@@ -6,6 +6,7 @@ import { ValidationError } from "../lib/validation.js";
 import { accountsTable, clean, fail, isConflict, recordsTable, ownerGuard, timestamp } from "./shared.js";
 import { quizzes as curriculumQuizzes } from "../data/learningData.js";
 import { queryPage } from "../lib/dynamo.js";
+import { quizQuestions as trustedQuizKeys } from "../data/curriculumAnswerKeys.js";
 
 const assignmentKey = (id) => ({ PK: `ASSIGNMENT#${id}`, SK: "META" });
 const norm = (value) => typeof value === "string" ? value.trim().toLowerCase() : JSON.stringify(value);
@@ -210,7 +211,7 @@ export async function handleSubmissionsRoute({ method, path, claims, account, do
         return !Number.isInteger(answer) || answer < 0 || answer >= question.choices.length;
       });
       if (invalidAnswer) throw new ValidationError("Each quiz answer must be a valid option index.", "answers");
-      const questions = quiz.questions.map((question) => ({ questionId: question.id, type: "multiple-choice", answer: question.answer, explanation: question.explanation, points: 1 }));
+      const questions = quiz.questions.map((question) => ({ questionId: question.id, type: "multiple-choice", answer: trustedQuizKeys[question.id]?.answer, explanation: trustedQuizKeys[question.id]?.explanation || "", points: 1 }));
       const graded = autoGrade(questions, value.answers); const now = timestamp(); const attemptId = randomUUID();
       const xpAwarded = Math.round((graded.earned / Math.max(graded.possible, 1)) * 40);
       const attempt = { PK: `STUDENT#${claims.sub}`, SK: `QUIZATTEMPT#${now}#${attemptId}`, userPK: `USER#${claims.sub}`, userSK: `QUIZATTEMPT#${now}#${attemptId}`, entityType: "QUIZ_ATTEMPT", id: attemptId, quizId: value.quizId, quizTitle: quiz.title, answers: value.answers, grade: { earned: graded.earned, possible: graded.possible }, results: graded.results, status: "graded", createdAt: now, xpAwarded };

@@ -164,3 +164,45 @@
 - Parent assignment discovery follows the Student's `CLASSROOM#` memberships and the `ClassroomRecordsIndex` assignment records; assignment submissions are fetched per assignment and Student.
 - Parent goal text is represented in the shared goal record's description, with percentage progress represented by `currentValue/targetValue` (target 100).
 - Admin audit retrieval is actor-partitioned (`ADMIN#<adminSub>`); it returns the current Admin's immutable audit events.
+
+## 2026-12-02 — Interactive Code Practice, Lesson Exercises & Mejin Debug Help
+
+### Implementation
+- Added `src/services/codeExercise.js` with HTML, CSS, JavaScript, Python, and pseudocode starter templates; reusable structured requirement checks; and a bounded Mejin debugging-prompt builder.
+- Added `src/components/CodeExerciseWorkspace.jsx` and embedded it in the existing Lesson and Practice route components (`LearningPages.jsx` and `ActivityPages.jsx`). HTML/CSS exercises use a sandboxed `iframe` live preview; JavaScript/Python/logic exercises show individual pass/fail requirement results. Language-specific progressive hints are available beside the Mejin quick action.
+- The evaluator intentionally performs static structural assertions rather than executing learner-supplied JavaScript or Python in the application context. This avoids running arbitrary submitted code; a future isolated execution service can replace or extend the evaluator without changing the workspace contract.
+- “Ask Mejin about my code” sends the exercise prompt, language, current editor contents, and failed test output through `MejinContext.sendMessage`. The tutoring instruction asks for one focused hint and explicitly prohibits returning a complete solution. The payload is bounded to Mejin's 4,000-character message limit.
+- Added `POST /api/v1/learning/practice-completions`, an idempotent Student-only DynamoDB transaction that writes a practice activity event and awards 10 XP. Demo mode records the same completion in the existing local workspace, updates XP, calculates a consecutive-day practice streak, and awards the Practice Starter / Practice Streak badges. AWS activity history is normalized so completed exercises remain discoverable after reload.
+- Added accessible light/dark workspace styling and English/Vietnamese labels and test feedback. The HTML preview is sandboxed and strips embedded script blocks.
+
+### Files changed
+- Frontend: `src/services/codeExercise.js`, `src/components/CodeExerciseWorkspace.jsx`, `src/pages/LearningPages.jsx`, `src/pages/ActivityPages.jsx`, `src/context/DemoContext.jsx`, `src/repositories/workspaceMutations.js`, `src/services/workspaceRepository.js`, `src/styles/studio-dark.css`.
+- Backend: `backend/src/domains/learning.js`.
+- Tests: `tests/unit/code-exercise.test.js`.
+
+### Validation and boundaries
+- `npm run build`: passed.
+- `npm test`: 18 test files, 122 tests passed; no failures.
+- `git diff --check`: passed.
+- No full Playwright E2E suite was run. `VITE_APP_DATA_MODE=demo` remains the default; no live AWS smoke test or deployment was performed.
+- AWS practice completion persistence is idempotent for each exercise identifier. The current AWS API awards XP and stores the completion/badge event; the consecutive-day streak is derived client-side from persisted activity history. The evaluator's assertions are client-side and are not a server-side code-security boundary.
+
+## 2026-12-02 — Frontend Answer-Key Bundle Isolation & Server-Side Assessment
+
+### Security boundary
+- Removed `answer` and `explanation` properties from the shared Student curriculum in `src/data/learningData.js`; public lesson checks, practice questions, and quiz question projections now contain prompts/options only.
+- Moved demo-only lesson/practice/quiz keys into `src/data/demoAnswerKeys.js`. `src/services/demoAssessment.js` accesses this module through a guarded dynamic import. `vite.config.js` defines a compile-time demo-mode constant so Vite completely removes the dynamic import and key module from AWS production output. `VITE_APP_DATA_MODE=demo` remains the default.
+- Moved the demo structural code-exercise evaluator into `src/services/demoCodeEvaluator.js`, also loaded only through a demo-guarded dynamic import. Safe editor templates, hints, and Mejin prompt construction remain in the shared service.
+- Added server-owned assessment keys in `backend/src/data/curriculumAnswerKeys.js`; backend quiz grading now combines the public question/choice definitions with these trusted keys. Student quiz responses continue to omit internal grading results and answer keys.
+
+### AWS assessment flows
+- Added authenticated Student endpoints `POST /api/v1/learning/lessons/:lessonId/check` and `POST /api/v1/learning/practice-questions/:questionId/check` for lesson/practice answer checking.
+- Added `POST /api/v1/learning/practice-exercises/check` for server-side structural checks of HTML, CSS, JavaScript, Python, and logic exercises. Submitted source is size-bounded and is never executed as arbitrary JavaScript/Python.
+- Strengthened `POST /api/v1/learning/practice-completions`: it now validates the published exercise identifier and reruns server-side checks before recording completion/XP. Client-supplied `testsPassed` is not trusted.
+- Quiz submissions continue to use `POST /api/v1/quizzes/attempts`; the backend grades against server-only keys. Demo lesson/practice/quiz grading remains local and preserves the previous answer feedback/results.
+
+### Tests and verification
+- Added frontend curriculum-isolation and lazy-loading tests, backend lesson/practice/code-exercise endpoint tests, and AWS mutation adapter contract tests.
+- Added `npm run test:aws-bundle` and chained it into `npm test`; the script builds with `VITE_APP_DATA_MODE=aws` and fails if the demo answer-key/evaluator module or known private key payloads appear in JavaScript assets.
+- Latest validation: `npm test` passed **128 tests across 19 files**, including an isolated AWS-mode production build scan that confirmed neither `demoAnswerKeys` nor `demoCodeEvaluator` nor their private grading payloads were emitted. `npm run build` passed in default demo mode and emitted the two lazy demo-only chunks. `git diff --check` passed.
+- No Playwright E2E suite, live AWS smoke test, SAM deployment, commit, or push was performed.

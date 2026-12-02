@@ -38,6 +38,9 @@ const blank = {
   progress: {},
   xp: 0,
   history: codingHistorySeed,
+  practiceCompletions: [],
+  practiceStreak: 0,
+  badges: [],
   quizResults: {},
   quizAttempts: [],
   preferences: { compact: false, reminders: true },
@@ -76,6 +79,23 @@ import { useAuth } from "./AuthContext";
 import { workspaceMutations } from "../repositories/workspaceMutations";
 
 export { createAccountId, getStoredAccounts, saveAccountSnapshot, snapshotAccount };
+
+function getPracticeStreak(history = []) {
+  const days = [...new Set(history.filter((item) => item.type === "PRACTICE_COMPLETED").map((item) => new Date(item.date).toDateString()).filter((value) => value !== "Invalid Date"))]
+    .map((value) => new Date(value).getTime()).sort((a, b) => b - a);
+  if (!days.length) return 0;
+  const today = new Date();
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const gap = Math.floor((todayStart - days[0]) / 86400000);
+  if (gap > 1) return 0;
+  let streak = 1;
+  for (let index = 1; index < days.length; index += 1) {
+    const difference = Math.round((days[index - 1] - days[index]) / 86400000);
+    if (difference !== 1) break;
+    streak += 1;
+  }
+  return streak;
+}
 
 export function DemoProvider({ children }) {
   const { session, profile: authoritativeProfile, authLoading } = useAuth();
@@ -681,6 +701,30 @@ export function DemoProvider({ children }) {
     }
     return { success: true };
   };
+  const completePractice = async ({ exerciseId, language = "javascript", code = "", html = "", css = "" } = {}) => {
+    const id = String(exerciseId || "").trim().slice(0, 160);
+    if (!id) return { error: "A valid exercise is required." };
+    if (IS_AWS_MODE) {
+      try {
+        const result = await workspaceMutations.completePractice({ exerciseId: id, language, code, html, css });
+        setState((current) => ({
+          ...current,
+          xp: current.xp + (result.xpAwarded || 0),
+          practiceCompletions: [...new Set([...(current.practiceCompletions || []), id])],
+          history: result.alreadyCompleted ? current.history : [{ id: result.activityId || `practice-${id}`, exerciseId: id, type: "PRACTICE_COMPLETED", label: "Code practice completed", detail: `${language.toUpperCase()} · ${id}`, date: result.completedAt || new Date().toISOString() }, ...current.history].slice(0, 30),
+          practiceStreak: getPracticeStreak(result.alreadyCompleted ? current.history : [{ type: "PRACTICE_COMPLETED", date: result.completedAt || new Date().toISOString() }, ...current.history]),
+          badges: [...new Set([...(current.badges || []), "practice-starter", ...(getPracticeStreak(result.alreadyCompleted ? current.history : [{ type: "PRACTICE_COMPLETED", date: result.completedAt || new Date().toISOString() }, ...current.history]) >= 3 ? ["practice-streak"] : [])])],
+        }));
+        return { success: true, ...result };
+      } catch (error) { return { error: error.message }; }
+    }
+    if ((state.practiceCompletions || []).includes(id)) return { success: true, alreadyCompleted: true, xpAwarded: 0 };
+    const now = new Date();
+    const activity = { id: Date.now(), exerciseId: id, type: "PRACTICE_COMPLETED", label: "Code practice completed", detail: `${language.toUpperCase()} · ${id}`, date: now.toISOString() };
+    const streak = getPracticeStreak([activity, ...state.history]);
+    setState((current) => ({ ...current, xp: current.xp + 10, practiceCompletions: [...new Set([...(current.practiceCompletions || []), id])], practiceStreak: streak, badges: [...new Set([...(current.badges || []), "practice-starter", ...(streak >= 3 ? ["practice-streak"] : [])])], history: [activity, ...current.history].slice(0, 30) }));
+    return { success: true, xpAwarded: 10, streak };
+  };
   const resetPath = (pathId) => {
     const activity = {
       id: Date.now(),
@@ -776,6 +820,7 @@ export function DemoProvider({ children }) {
       addActivity,
       updateCurrentProfile,
       completeLesson,
+      completePractice,
       resetPath,
       saveQuiz,
       deleteActivities,

@@ -11,6 +11,43 @@ const profile = { PK: "ACCOUNT#cognito-student-1", SK: "PROFILE", cognitoSub: cl
 const bodyOf = (response) => JSON.parse(response.body);
 
 describe("Phase 1 — account provisioning and registration governance", () => {
+  it("checks published lesson and practice answers server-side without requiring client keys", async () => {
+    const account = { ...profile, role: "Student" };
+    const lesson = await handleLearningRoute({ method: "POST", path: "/api/v1/learning/lessons/html-foundations/check", claims, account, documentClient: { send: vi.fn() }, body: { selected: 0 } });
+    expect(bodyOf(lesson).data).toMatchObject({ correct: true, correctAnswer: 0 });
+    const practice = await handleLearningRoute({ method: "POST", path: "/api/v1/learning/practice-questions/p1/check", claims, account, documentClient: { send: vi.fn() }, body: { selected: 1 } });
+    expect(bodyOf(practice).data).toMatchObject({ correct: false, correctAnswer: 0 });
+    const invalid = await handleLearningRoute({ method: "POST", path: "/api/v1/learning/lessons/html-foundations/check", claims, account, documentClient: { send: vi.fn() }, body: { selected: 9 } });
+    expect(invalid.statusCode).toBe(400);
+  });
+
+  it("persists an idempotent practice completion and awards XP atomically", async () => {
+    const send = vi.fn().mockResolvedValue({});
+    const response = await handleLearningRoute({
+      method: "POST", path: "/api/v1/learning/practice-completions", claims,
+      account: { ...profile, role: "Student" }, documentClient: { send },
+      body: { exerciseId: "practice:foundations", language: "javascript", code: 'function greet(name) { return "Hello " + name; }' },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(bodyOf(response).data).toMatchObject({ exerciseId: "practice:foundations", xpAwarded: 10, badge: "practice-starter" });
+    const transaction = send.mock.calls[0][0];
+    expect(transaction.constructor.name).toBe("TransactWriteCommand");
+    expect(transaction.input.TransactItems).toHaveLength(2);
+    expect(transaction.input.TransactItems[0].Put.Item.type).toBe("PRACTICE_COMPLETED");
+    expect(transaction.input.TransactItems[0].Put.ConditionExpression).toContain("attribute_not_exists(PK)");
+    expect(transaction.input.TransactItems[1].Update.UpdateExpression).toContain("ADD xp :xp");
+  });
+
+  it("grades coding practice in the API and refuses completion until every check passes", async () => {
+    const account = { ...profile, role: "Student" };
+    const failed = await handleLearningRoute({ method: "POST", path: "/api/v1/learning/practice-exercises/check", claims, account, documentClient: { send: vi.fn() }, body: { exerciseId: "practice:foundations", language: "javascript", code: "function greet() { return 1; }" } });
+    expect(bodyOf(failed).data.map((item) => item.passed)).toEqual([true, false, false]);
+    const rejected = await handleLearningRoute({ method: "POST", path: "/api/v1/learning/practice-completions", claims, account, documentClient: { send: vi.fn() }, body: { exerciseId: "practice:foundations", language: "javascript", code: "function greet() { return 1; }" } });
+    expect(rejected.statusCode).toBe(409);
+    const passed = await handleLearningRoute({ method: "POST", path: "/api/v1/learning/practice-exercises/check", claims, account, documentClient: { send: vi.fn() }, body: { exerciseId: "practice:foundations", language: "javascript", code: 'function greet(name) { return "Hello " + name; }' } });
+    expect(bodyOf(passed).data.every((item) => item.passed)).toBe(true);
+  });
+
   it("allows an eligible Student to activate Parent with an authoritative role update", async () => {
     const parentProfile = { ...profile, role: "Parent", roleStatusSK: "Parent#active#2026-12-02T00:00:00.000Z#cognito-student-1" };
     const send = vi.fn()

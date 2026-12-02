@@ -11,9 +11,11 @@ import {
 } from "../data/learningData";
 import { useDemo, pathPercent } from "../context/DemoContext";
 import { useAuth } from "../context/AuthContext";
-import { gradeQuizAttempt } from "../services/gradingService";
+import { gradeDemoQuizAttempt, checkDemoAnswer, loadDemoAnswerKeys } from "../services/demoAssessment";
 import { useUiText } from "../context/SettingsContext";
 import { IS_AWS_MODE } from "../config/appMode";
+import { workspaceMutations } from "../repositories/workspaceMutations";
+import { CodeExerciseWorkspace } from "../components/CodeExerciseWorkspace";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -39,8 +41,11 @@ export function Practice() {
   const [index, setIndex] = useState(0),
     [selected, setSelected] = useState(null),
     [submitted, setSubmitted] = useState(false),
-    [done, setDone] = useState(false);
-  const { addActivity } = useDemo();
+    [done, setDone] = useState(false),
+    [checkResult, setCheckResult] = useState(null),
+    [checking, setChecking] = useState(false),
+    [checkError, setCheckError] = useState("");
+  const { addActivity, completePractice } = useDemo();
   const uiText = useUiText();
   const recorded = useRef(false);
   useEffect(() => {
@@ -68,6 +73,8 @@ export function Practice() {
       setIndex(indexRef.current + 1);
       setSelected(null);
       setSubmitted(false);
+      setCheckResult(null);
+      setCheckError("");
     }
   };
   const questionRef = useRef(q);
@@ -109,6 +116,8 @@ export function Practice() {
             setDone(false);
             setSelected(null);
             setSubmitted(false);
+            setCheckResult(null);
+            setCheckError("");
             recorded.current = false;
           }}
         >
@@ -147,7 +156,7 @@ export function Practice() {
             {submitted ? (
               <>
                 <b>KEY POINT</b>
-                <p>{q.explanation}</p>
+                <p>{checkResult?.explanation || "Review the concept, then try the next question."}</p>
               </>
             ) : (
               <>
@@ -188,14 +197,14 @@ export function Practice() {
               <button
                 type="button"
                 key={choice}
-                className={`lesson-workspace__option ${submitted && i === q.answer ? "is-correct" : ""}`}
+                className={`lesson-workspace__option ${submitted && i === checkResult?.correctAnswer ? "is-correct" : ""}`}
                 aria-pressed={selected === i}
                 disabled={submitted}
                 onClick={() => setSelected(i)}
               >
                 <kbd>{i + 1}</kbd>
                 <span>{choice}</span>
-                {submitted && i === q.answer && (
+                {submitted && i === checkResult?.correctAnswer && (
                   <b className="option-result">CORRECT</b>
                 )}
               </button>
@@ -203,18 +212,27 @@ export function Practice() {
           </div>
           {submitted && (
             <div
-              className={`lesson-feedback ${selected === q.answer ? "is-correct" : "is-incorrect"}`}
+              className={`lesson-feedback ${checkResult?.correct ? "is-correct" : "is-incorrect"}`}
               role="status"
             >
-              <b>{selected === q.answer ? "Correct" : "Review this concept"}</b>
-              <p>{q.explanation}</p>
+              <b>{checkResult?.correct ? "Correct" : "Review this concept"}</b>
+              <p>{checkResult?.explanation}</p>
             </div>
           )}
+          {checkError && <p className="form-error" role="alert">{checkError}</p>}
           <button
             type="button"
             className="lesson-workspace__submit"
-            disabled={!submitted && selected === null}
-            onClick={submitted ? next : () => setSubmitted(true)}
+            disabled={checking || (!submitted && selected === null)}
+            onClick={submitted ? next : async () => {
+              if (selected === null || checking) return;
+              setChecking(true); setCheckError("");
+              try {
+                const result = IS_AWS_MODE ? await workspaceMutations.checkPracticeQuestion(q.id, selected) : await checkDemoAnswer("practiceQuestions", q.id, selected);
+                setCheckResult(result); setSubmitted(true);
+              } catch (error) { setCheckError(error.message || "Could not check this answer."); }
+              finally { setChecking(false); }
+            }}
           >
             {submitted
               ? index === practiceQuestions.length - 1
@@ -232,6 +250,7 @@ export function Practice() {
           </p>
         </section>
       </div>
+      <CodeExerciseWorkspace exerciseId="practice:foundations" prompt={uiText("Write a greet function that accepts a name and returns a friendly Hello greeting.", "Viết hàm greet nhận tên và trả về lời chào Hello thân thiện.")} onComplete={(value) => completePractice(value)} context={{ topic: uiText("Functions and return values", "Hàm và giá trị trả về") }} />
     </div>
   );
 }
@@ -371,14 +390,14 @@ export function QuizAttempt() {
   const submit = async () => {
     if (!quiz || saving) return;
     if (Object.keys(answersRef.current).length < quiz.questions.length) return;
-    const result = gradeQuizAttempt(quiz.questions, answersRef.current);
+    const result = IS_AWS_MODE ? null : await gradeDemoQuizAttempt(quiz, answersRef.current);
     setSaving(true);
-    const saved = await saveQuiz(quiz.id, result.score, result.total, answersRef.current);
+    const saved = await saveQuiz(quiz.id, result?.score ?? 0, result?.total ?? quiz.questions.length, answersRef.current);
     setSaving(false);
     if (saved?.error) { setSubmitError(saved.error); return; }
     setSubmitError("");
     nav(`/quizzes/${quiz.id}/result`, {
-      state: { answers: answersRef.current, score: saved?.result?.grade?.earned ?? result.score, attempt: saved?.result },
+      state: { answers: answersRef.current, score: saved?.result?.grade?.earned ?? result?.score ?? 0, attempt: saved?.result },
     });
   };
   useEffect(() => {
@@ -465,7 +484,7 @@ export function QuizAttempt() {
                 <div className="lesson-summary">
                   <b>KEY IDEA</b>
                   <p>
-                    {contextLesson.summary || contextLesson.check.explanation}
+                    {contextLesson.summary || contextLesson.content}
                   </p>
                 </div>
               )}
@@ -486,7 +505,7 @@ export function QuizAttempt() {
               <div className="lesson-formula-callout">
                 <span className="eyebrow">FORMULA / REMEMBER</span>
                 <p>
-                  {contextLesson.formula || contextLesson.check.explanation}
+                  {contextLesson.formula || contextLesson.content}
                 </p>
               </div>
             </>
@@ -563,6 +582,10 @@ export function QuizResult() {
   const nav = useNavigate();
   const location = useLocation();
   const { state, persistenceStatus, persistenceError } = useDemo();
+  const [demoKeys, setDemoKeys] = useState(null);
+  useEffect(() => {
+    if (!IS_AWS_MODE) loadDemoAnswerKeys().then(setDemoKeys).catch(() => setDemoKeys(null));
+  }, []);
   const savedAttempt = location.state?.attempt;
   const result = savedAttempt ? {
     score: savedAttempt.grade?.earned ?? savedAttempt.score ?? location.state?.score ?? 0,
@@ -596,11 +619,11 @@ export function QuizResult() {
           All quizzes
         </Button>
       </div>
-      <h2>Answer review</h2>
-      <div className="review-list">
+      {!IS_AWS_MODE && demoKeys && <><h2>Answer review</h2><div className="review-list">
         {quiz.questions.map((q, i) => {
           const answer = answers[q.id];
-          const correct = answer === q.answer;
+          const key = demoKeys.quizQuestions[q.id];
+          const correct = answer === key?.answer;
           return (
             <Card
               key={q.id}
@@ -617,13 +640,13 @@ export function QuizResult() {
                     : `Your answer: ${q.choices[answer]}`}
                 </p>
                 <small>
-                  <b>Correct answer: {q.choices[q.answer]}</b> · {q.explanation}
+                  <b>Correct answer: {q.choices[key?.answer]}</b> · {key?.explanation}
                 </small>
               </div>
             </Card>
           );
         })}
-      </div>
+      </div></>}
     </div>
   );
 }

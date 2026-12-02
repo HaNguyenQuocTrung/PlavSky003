@@ -3,6 +3,8 @@ import { paths, findPath } from "../data/learningData.js";
 import { requireRole } from "../lib/auth.js";
 import { successResponse, errorResponse } from "../lib/response.js";
 import { queryPage } from "../lib/dynamo.js";
+import { lessonChecks, practiceQuestions } from "../data/curriculumAnswerKeys.js";
+import { evaluatePublishedCodeExercise } from "../lib/codeExercise.js";
 
 const TABLE = () => process.env.RECORDS_TABLE ?? "PlavSkyRecords";
 const ACCOUNTS = () => process.env.ACCOUNTS_TABLE ?? "PlavSkyAccounts";
@@ -19,6 +21,12 @@ export const publicLesson = (lesson, role) => role === "Teacher" || role === "Ad
 export const getLessonById = (lessonId) => paths
   .flatMap((learningPath) => learningPath.lessons.map((lesson) => ({ ...lesson, pathId: learningPath.id, pathTitle: learningPath.title })))
   .find((lesson) => lesson.id === lessonId);
+const isPublishedExercise = (exerciseId) => {
+  if (exerciseId === "practice:foundations") return true;
+  const [pathId, lessonId, ...extra] = String(exerciseId || "").split(":");
+  const lesson = getLessonById(lessonId);
+  return !extra.length && Boolean(lesson && lesson.pathId === pathId);
+};
 
 export async function handleLearningRoute({ method, path, claims, account, documentClient, body, query = {} }) {
   if (!path?.startsWith("/api/v1/learning")) return null;
@@ -42,6 +50,37 @@ export async function handleLearningRoute({ method, path, claims, account, docum
       return successResponse(publicLesson(lesson, account.role));
     }
 
+    const lessonCheckMatch = path.match(/^\/api\/v1\/learning\/lessons\/([^/]+)\/check$/);
+    if (lessonCheckMatch && method === "POST") {
+      requireRole(account, ["Student"]);
+      const lessonId = decodeURIComponent(lessonCheckMatch[1]);
+      const key = lessonChecks[lessonId];
+      if (!key) return fail("NOT_FOUND", "Published lesson check not found.", 404);
+      if (!Number.isInteger(body.selected) || body.selected < 0 || body.selected > 3) return fail("VALIDATION_ERROR", "selected must be a valid option index.");
+      return successResponse({ correct: body.selected === key.answer, correctAnswer: key.answer, explanation: key.explanation, explanationVi: key.explanationVi || "" });
+    }
+    const practiceCheckMatch = path.match(/^\/api\/v1\/learning\/practice-questions\/([^/]+)\/check$/);
+    if (practiceCheckMatch && method === "POST") {
+      requireRole(account, ["Student"]);
+      const questionId = decodeURIComponent(practiceCheckMatch[1]);
+      const key = practiceQuestions[questionId];
+      if (!key) return fail("NOT_FOUND", "Published practice question not found.", 404);
+      if (!Number.isInteger(body.selected) || body.selected < 0 || body.selected > 3) return fail("VALIDATION_ERROR", "selected must be a valid option index.");
+      return successResponse({ correct: body.selected === key.answer, correctAnswer: key.answer, explanation: key.explanation });
+    }
+
+    if (path === "/api/v1/learning/practice-exercises/check" && method === "POST") {
+      requireRole(account, ["Student"]);
+      const exerciseId = typeof body.exerciseId === "string" ? body.exerciseId.trim() : "";
+      const language = typeof body.language === "string" ? body.language : "";
+      const code = typeof body.code === "string" ? body.code : "";
+      const html = typeof body.html === "string" ? body.html : "";
+      const css = typeof body.css === "string" ? body.css : "";
+      if (!isPublishedExercise(exerciseId)) return fail("NOT_FOUND", "Published practice exercise not found.", 404);
+      if (code.length > 20000 || html.length > 20000 || css.length > 20000) return fail("VALIDATION_ERROR", "Exercise source exceeds the allowed size.");
+      return successResponse(evaluatePublishedCodeExercise({ language, code, html, css }));
+    }
+
     if (path === "/api/v1/learning/progress" && method === "GET") {
       requireRole(account, ["Student", "Admin"]);
       const studentSub = typeof query.studentSub === "string" ? query.studentSub : claims.sub;
@@ -62,6 +101,32 @@ export async function handleLearningRoute({ method, path, claims, account, docum
         ExpressionAttributeValues: { ":user": `USER#${studentSub}`, ":prefix": "ACTIVITY#" }, ScanIndexForward: false,
       }, { limit: query.limit, cursor: query.cursor });
       return successResponse(page.items.map(({ PK, SK, userPK, userSK, entityType, ...record }) => record), { meta: { nextCursor: page.nextCursor ?? null } });
+    }
+
+    if (path === "/api/v1/learning/practice-completions" && method === "POST") {
+      requireRole(account, ["Student"]);
+      const exerciseId = typeof body.exerciseId === "string" ? body.exerciseId.trim() : "";
+      const language = typeof body.language === "string" ? body.language : "";
+      const code = typeof body.code === "string" ? body.code : "";
+      const html = typeof body.html === "string" ? body.html : "";
+      const css = typeof body.css === "string" ? body.css : "";
+      if (!isPublishedExercise(exerciseId)) return fail("VALIDATION_ERROR", "exerciseId must identify a published exercise.");
+      if (code.length > 20000 || html.length > 20000 || css.length > 20000) return fail("VALIDATION_ERROR", "Exercise source exceeds the allowed size.");
+      const results = evaluatePublishedCodeExercise({ language, code, html, css });
+      if (!results.length || results.some((result) => !result.passed)) return fail("EXERCISE_NOT_PASSED", "Complete every exercise requirement before recording completion.", 409);
+      const now = new Date().toISOString();
+      const activityId = `PRACTICE_COMPLETED#${exerciseId}`;
+      const activity = { PK: `STUDENT#${claims.sub}`, SK: `PROGRESS#EVENT#${activityId}`, userPK: `USER#${claims.sub}`, userSK: `ACTIVITY#${now}#${activityId}`, entityType: "ACTIVITY", type: "PRACTICE_COMPLETED", activityId, exerciseId, xp: 10, createdAt: now };
+      try {
+        await documentClient.send(new TransactWriteCommand({ TransactItems: [
+          { Put: { TableName: TABLE(), Item: activity, ConditionExpression: "attribute_not_exists(PK)" } },
+          { Update: { TableName: ACCOUNTS(), Key: { PK: `ACCOUNT#${claims.sub}`, SK: "PROFILE" }, UpdateExpression: "ADD xp :xp", ConditionExpression: "attribute_exists(PK)", ExpressionAttributeValues: { ":xp": 10 } } },
+        ] }));
+        return successResponse({ exerciseId, activityId, xpAwarded: 10, completedAt: now, badge: "practice-starter" }, { statusCode: 201 });
+      } catch (error) {
+        if (!isDuplicate(error)) throw error;
+        return successResponse({ exerciseId, activityId, xpAwarded: 0, alreadyCompleted: true, badge: "practice-starter" });
+      }
     }
 
     if (path.startsWith("/api/v1/learning/progress/") && method === "PUT") {

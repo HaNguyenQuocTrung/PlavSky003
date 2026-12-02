@@ -61,6 +61,10 @@ export const workspaceMutations = {
   getTeacherAnalytics: () => data(apiClient.get("/api/v1/analytics/overview")),
   getClassroomAnalytics: (classroomId) => data(apiClient.get(`/api/v1/analytics/classrooms/${pathId(classroomId)}`)),
   completeLesson: (lessonId) => data(apiClient.put(`/api/v1/learning/progress/${pathId(lessonId)}`, { completed: true })),
+  checkLesson: (lessonId, selected) => data(apiClient.post(`/api/v1/learning/lessons/${pathId(lessonId)}/check`, { selected })),
+  checkPracticeQuestion: (questionId, selected) => data(apiClient.post(`/api/v1/learning/practice-questions/${pathId(questionId)}/check`, { selected })),
+  checkCodeExercise: (value) => data(apiClient.post("/api/v1/learning/practice-exercises/check", value)),
+  completePractice: (value) => data(apiClient.post("/api/v1/learning/practice-completions", typeof value === "string" ? { exerciseId: value } : value)),
   requestParentConnection: (studentId) => data(apiClient.post("/api/v1/parent/connections/request", { studentId })),
   respondToParentConnection: async (connectionId, status) => {
     if (!["approved", "rejected"].includes(status)) throw new TypeError("A Parent connection must be approved or rejected.");

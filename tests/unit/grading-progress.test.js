@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { calculateAssignmentScore, gradeQuizAttempt } from "../../src/services/gradingService";
+import { calculateAssignmentScore } from "../../src/services/gradingService";
+import { gradeDemoQuizAttempt } from "../../src/services/demoAssessment.js";
+import { quizzes } from "../../src/data/learningData.js";
 import { calculateProgressSummary } from "../../src/services/progressService";
 
 describe("learning calculations", () => {
-  it("grades quiz answers and returns per-question explanations", () => {
-    const result = gradeQuizAttempt([
-      { id: "q1", answer: 1, explanation: "One is correct." },
-      { id: "q2", answer: 0, explanation: "Zero is correct." },
-    ], { q1: 1, q2: 2 });
+  it("loads demo quiz keys lazily and preserves the existing demo grading result", async () => {
+    const quiz = { ...quizzes.find((item) => item.id === "html-css-quiz"), questions: quizzes.find((item) => item.id === "html-css-quiz").questions.slice(0, 2) };
+    const result = await gradeDemoQuizAttempt(quiz, { q00: 0, q01: 0 });
     expect(result).toMatchObject({ score: 1, total: 2, accuracy: 50 });
-    expect(result.review[0]).toMatchObject({ correct: true, explanation: "One is correct." });
-    expect(result.review[1]).toMatchObject({ correct: false, correctAnswer: 0 });
+    expect(result.review[0]).toMatchObject({ correct: true, explanation: expect.any(String) });
+    expect(result.review[1]).toMatchObject({ correct: false, correctAnswer: 1 });
   });
 
   it("combines auto-marked and teacher-marked assignment points", () => {
