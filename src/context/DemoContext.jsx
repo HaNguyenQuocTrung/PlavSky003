@@ -82,6 +82,7 @@ export function DemoProvider({ children }) {
   const [state, setStateValue] = useState(() => IS_AWS_MODE ? awsEmptyState : blank);
   const [persistenceStatus, setPersistenceStatus] = useState("initializing");
   const [persistenceError, setPersistenceError] = useState(null);
+  const [workspaceRetryKey, setWorkspaceRetryKey] = useState(0);
   const persistenceStatusRef = useRef("initializing");
   const initializationStarted = useRef(false);
   const pendingUpdates = useRef([]);
@@ -171,7 +172,15 @@ export function DemoProvider({ children }) {
       setPersistenceError({ code: "REPOSITORY_READ_FAILED", message: error.message || "Learning repositories could not be loaded." });
       setPersistenceStatus("blocked");
     });
-  }, [authLoading, session?.user?.id, authoritativeProfile]);
+  }, [authLoading, session?.user?.id, authoritativeProfile, workspaceRetryKey]);
+
+  const retryWorkspaceLoad = useCallback(() => {
+    initializationStarted.current = false;
+    persistenceStatusRef.current = "initializing";
+    setPersistenceError(null);
+    setPersistenceStatus("initializing");
+    setWorkspaceRetryKey((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     if (IS_AWS_MODE) return;
@@ -271,6 +280,109 @@ export function DemoProvider({ children }) {
     ? (state.parentOverviews?.[studentId]?.goals || [])
     : getParentGoalsForStudentAction(studentId);
   const { createBankQuestion, updateBankQuestion, setBankQuestionArchived, getAssignmentsForCurrentUser, getAssignmentForCurrentUser, getStudentAssignmentSubmission, getTeacherAssignmentSubmissions, createAssignment, updateAssignment, publishAssignment: publishAssignmentAction, archiveAssignment, startStudentAssignment, saveStudentAssignmentProgress, submitStudentAssignment: submitStudentAssignmentAction, gradeAssignmentSubmission: gradeAssignmentSubmissionAction } = createAssessmentActions({ state, setState, persistenceStatus });
+  const toUiQuestion = (item) => {
+    const choices = item.choices || item.options || [];
+    const answer = item.correctAnswer ?? item.answer;
+    const type = ({ "multiple-choice": "Multiple Choice", "true-false": "True / False", "short-answer": "Short Answer", essay: "Short Answer" })[item.type] || item.type;
+    const correctAnswer = type === "True / False" ? (String(answer).toLowerCase() === "true" ? "True" : "False") : Number.isInteger(answer) ? choices[answer] : typeof answer === "boolean" ? (answer ? "True" : "False") : answer;
+    return { ...item, type, question: item.question || item.prompt || item.title || "", choices, correctAnswer };
+  };
+  const toUiAssignment = (item) => ({
+    ...item,
+    teacherEmail: item.teacherEmail || state.profile.email,
+    classId: item.classId || item.classroomId,
+    className: item.className || item.classroomName || "",
+    dueDate: item.dueDate || item.dueAt || "",
+    startDate: item.startDate || item.opensAt || "",
+    status: item.status === "closed" ? "archived" : item.status,
+    questions: (item.questions || []).map(toUiQuestion),
+  });
+  const workspaceUnavailable = () => persistenceStatus === "ready" ? null : { error: `Workspace data is ${persistenceStatus}. Retry after it finishes loading.` };
+  const createClassroomWorkspace = async (details) => {
+    if (!IS_AWS_MODE) return createClassroom(details);
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    if (state.profile.role !== "Teacher") return { error: "Only Teachers can create classes." };
+    try {
+      const created = await workspaceMutations.createClassroom(details);
+      const classroom = { ...created, teacherEmail: state.profile.email, members: [], invitations: [], joinRequests: [], gradeLevel: created.gradeLevel || details.gradeLevel || "" };
+      setState((current) => ({ ...current, classrooms: [...current.classrooms.filter((item) => item.id !== classroom.id), classroom] }));
+      return { success: true, classroom };
+    } catch (error) { return { error: error.message }; }
+  };
+  const updateClassroomWorkspace = async (classroomId, details) => {
+    if (!IS_AWS_MODE) return updateClassroom(classroomId, details);
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    try {
+      const updated = await workspaceMutations.updateClassroom(classroomId, details);
+      setState((current) => ({ ...current, classrooms: current.classrooms.map((item) => item.id === classroomId ? { ...item, ...updated, ...details, teacherEmail: state.profile.email } : item) }));
+      return { success: true, classroom: updated };
+    } catch (error) { return { error: error.message }; }
+  };
+  const archiveClassroomWorkspace = (classroomId) => updateClassroomWorkspace(classroomId, { status: "archived" });
+  const createBankQuestionWorkspace = async (value) => {
+    if (!IS_AWS_MODE) return createBankQuestion(value);
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    try {
+      const created = toUiQuestion(await workspaceMutations.createQuestion(value));
+      const question = { ...created, creator: { email: state.profile.email, name: state.profile.name }, archived: false, archivedAt: null };
+      setState((current) => ({ ...current, questionBank: [...current.questionBank.filter((item) => item.id !== question.id), question] }));
+      return { success: true, question };
+    } catch (error) { return { error: error.message }; }
+  };
+  const updateBankQuestionWorkspace = async (questionId, value) => {
+    if (!IS_AWS_MODE) return updateBankQuestion(questionId, value);
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    try {
+      const updated = toUiQuestion(await workspaceMutations.updateQuestion(questionId, value));
+      setState((current) => ({ ...current, questionBank: current.questionBank.map((item) => item.id === questionId ? { ...item, ...updated, creator: item.creator } : item) }));
+      return { success: true, question: updated };
+    } catch (error) { return { error: error.message }; }
+  };
+  const setBankQuestionArchivedWorkspace = async (questionId, archived) => {
+    if (!IS_AWS_MODE) return setBankQuestionArchived(questionId, archived);
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    try {
+      await workspaceMutations.archiveQuestion(questionId, archived);
+      setState((current) => ({ ...current, questionBank: current.questionBank.map((item) => item.id === questionId ? { ...item, archived, archivedAt: archived ? new Date().toISOString() : null } : item) }));
+      return { success: true };
+    } catch (error) { return { error: error.message }; }
+  };
+  const createAssignmentWorkspace = async (details) => {
+    if (!IS_AWS_MODE) return createAssignment(details);
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    try {
+      const assignment = toUiAssignment(await workspaceMutations.createAssignment(details));
+      setState((current) => ({ ...current, assignments: [...current.assignments, assignment] }));
+      return { success: true, assignment };
+    } catch (error) { return { error: error.message }; }
+  };
+  const updateAssignmentWorkspace = async (assignmentId, details) => {
+    if (!IS_AWS_MODE) return updateAssignment(assignmentId, details);
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    try {
+      const updated = toUiAssignment(await workspaceMutations.updateAssignment(assignmentId, details));
+      setState((current) => ({ ...current, assignments: current.assignments.map((item) => item.id === assignmentId ? { ...item, ...updated } : item) }));
+      return { success: true, assignment: updated };
+    } catch (error) { return { error: error.message }; }
+  };
+  const publishAssignmentWorkspace = async (assignmentId) => {
+    if (!IS_AWS_MODE) return publishAssignmentAction(assignmentId);
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    try {
+      const updated = await workspaceMutations.publishAssignment(assignmentId);
+      setState((current) => ({ ...current, assignments: current.assignments.map((item) => item.id === assignmentId ? { ...item, ...updated, status: "published" } : item) }));
+      return { success: true };
+    } catch (error) { return { error: error.message }; }
+  };
+  const archiveAssignmentWorkspace = async (assignmentId) => {
+    if (!IS_AWS_MODE) return archiveAssignment(assignmentId);
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    try {
+      const updated = await workspaceMutations.archiveAssignment(assignmentId);
+      setState((current) => ({ ...current, assignments: current.assignments.map((item) => item.id === assignmentId ? { ...item, ...updated, status: "archived" } : item) }));
+      return { success: true };
+    } catch (error) { return { error: error.message }; }
+  };
   const { setAdminAccountStatus, setAdminClassroomStatus, setAdminConnectionStatus, submitFeedback: submitFeedbackAction, updateFeedback, setAdminAssignmentArchived } = createAdminActions({ state, setState, persistenceStatus });
   const createTeacherRegistrationCode = async (details) => {
     if (IS_AWS_MODE) {
@@ -348,9 +460,9 @@ export function DemoProvider({ children }) {
     if (result.success && accept && classroom) notify(classroom.teacherEmail, "Teacher", "classroom", { en: "Student joined your classroom", vi: "Học sinh đã tham gia lớp học" }, { en: `${state.profile.name} joined ${classroom.name}.`, vi: `${state.profile.name} đã tham gia lớp ${classroom.name}.` }, "/classrooms", classId);
     return result;
   };
-  const publishAssignment = (assignmentId) => {
+  const publishAssignment = async (assignmentId) => {
     const assignment = state.assignments.find((item) => item.id === assignmentId);
-    const result = publishAssignmentAction(assignmentId);
+    const result = await publishAssignmentWorkspace(assignmentId);
     if (result.success && assignment) {
       const classroom = state.classrooms.find((item) => item.id === assignment.classId);
       notifyAccounts(classroom?.members || [], "assignment", { en: "New assignment", vi: "Bài tập mới" }, { en: `${assignment.title} is ready in ${assignment.className || classroom?.name || "your classroom"}.`, vi: `Bài tập ${assignment.title} đã có trong lớp ${assignment.className || classroom?.name || "của bạn"}.` }, "/assignments", assignmentId);
@@ -359,10 +471,12 @@ export function DemoProvider({ children }) {
   };
   const submitStudentAssignment = async (assignmentId, answers) => {
     if (IS_AWS_MODE) {
+      const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
       const assignment = state.assignments.find((item) => item.id === assignmentId);
       try {
         const submission = await workspaceMutations.submitAssignment(assignmentId, answers);
-        setState((current) => ({ ...current, assignmentSubmissions: [...current.assignmentSubmissions.filter((item) => item.assignmentId !== assignmentId), { ...submission, studentSub: state.profile.id, studentEmail: state.profile.email, questionSnapshots: assignment?.questions || [], totalPoints: assignment?.totalPoints || submission.autoGrade?.possible || 0, score: submission.grade?.earned ?? submission.autoGrade?.earned ?? null, feedback: submission.grade?.feedback || "" }] }));
+        const normalized = { ...submission, studentSub: state.profile.id, studentEmail: state.profile.email, questionSnapshots: assignment?.questions || [], questions: assignment?.questions || [], totalPoints: assignment?.totalPoints || submission.autoGrade?.possible || 0, autoScore: submission.autoGrade?.earned ?? 0, score: submission.grade?.earned ?? (submission.status === "graded" ? submission.autoGrade?.earned : null), feedback: submission.grade?.feedback || "", manualGrades: Object.fromEntries(Object.entries(submission.grade?.questionGrades || {}).map(([id, grade]) => [id, { score: typeof grade === "number" ? grade : grade.score, feedback: typeof grade === "object" ? grade.feedback || "" : "" }])) };
+        setState((current) => ({ ...current, assignmentSubmissions: [...current.assignmentSubmissions.filter((item) => item.assignmentId !== assignmentId || item.studentEmail !== state.profile.email), normalized] }));
         return { success: true, submission };
       } catch (error) { return { error: error.message }; }
     }
@@ -375,13 +489,38 @@ export function DemoProvider({ children }) {
     }
     return result;
   };
+  const startStudentAssignmentWorkspace = async (assignmentId) => {
+    if (!IS_AWS_MODE) return startStudentAssignment(assignmentId);
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    const assignment = state.assignments.find((item) => item.id === assignmentId);
+    if (!assignment) return { error: "This assignment is not available to you." };
+    try {
+      const submission = await workspaceMutations.saveAssignmentDraft(assignmentId, {});
+      const normalized = { ...submission, studentSub: state.profile.id, studentEmail: state.profile.email, questionSnapshots: assignment.questions, questions: assignment.questions, answers: submission.answers || {}, totalPoints: assignment.totalPoints, score: null, autoScore: 0, manualGrades: {}, feedback: "" };
+      setState((current) => ({ ...current, assignmentSubmissions: [...current.assignmentSubmissions.filter((item) => item.assignmentId !== assignmentId || item.studentEmail !== state.profile.email), normalized] }));
+      return { success: true, submission: normalized };
+    } catch (error) { return { error: error.message }; }
+  };
+  const saveStudentAssignmentProgressWorkspace = async (assignmentId, answers) => {
+    if (!IS_AWS_MODE) return saveStudentAssignmentProgress(assignmentId, answers);
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    const assignment = state.assignments.find((item) => item.id === assignmentId);
+    try {
+      const submission = await workspaceMutations.saveAssignmentDraft(assignmentId, answers);
+      const normalized = { ...submission, studentSub: state.profile.id, studentEmail: state.profile.email, questionSnapshots: assignment?.questions || [], questions: assignment?.questions || [], totalPoints: assignment?.totalPoints || 0, score: null, autoScore: 0, manualGrades: {}, feedback: "" };
+      setState((current) => ({ ...current, assignmentSubmissions: [...current.assignmentSubmissions.filter((item) => item.assignmentId !== assignmentId || item.studentEmail !== state.profile.email), normalized] }));
+      return { success: true, submission: normalized };
+    } catch (error) { return { error: error.message }; }
+  };
   const gradeAssignmentSubmission = async (assignmentId, submissionId, grades, feedback) => {
     if (IS_AWS_MODE) {
+      const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
       const submission = state.assignmentSubmissions.find((item) => item.id === submissionId);
       if (!submission?.studentSub) return { error: "The submission's Student identity is unavailable. Reload the submissions list and try again." };
       try {
         const result = await workspaceMutations.gradeAssignment(assignmentId, submission.studentSub, grades, feedback);
-        setState((current) => ({ ...current, assignmentSubmissions: current.assignmentSubmissions.map((item) => item.id === submissionId ? { ...item, grade: result.grade, status: result.status } : item) }));
+        const history = await workspaceMutations.getSubmissionHistory(assignmentId, submission.studentSub).catch(() => submission.history || []);
+      setState((current) => ({ ...current, assignmentSubmissions: current.assignmentSubmissions.map((item) => item.id === submissionId ? { ...item, grade: result.grade, status: result.status, score: result.grade?.earned ?? null, totalPoints: result.grade?.possible ?? item.totalPoints, feedback: result.grade?.feedback || "", manualGrades: Object.fromEntries(Object.entries(result.grade?.questionGrades || {}).map(([id, grade]) => [id, { score: typeof grade === "number" ? grade : grade.score, feedback: typeof grade === "object" ? grade.feedback || "" : "" }])), history } : item) }));
         return { success: true, ...result };
       } catch (error) { return { error: error.message }; }
     }
@@ -401,7 +540,16 @@ export function DemoProvider({ children }) {
     if (result.success) notifyAdmins("teacher", { en: "New Teacher registered", vi: "Giáo viên mới đăng ký" }, { en: `${args[0]?.name || args[0]?.email || "A Teacher"} registered with an Admin code.`, vi: `${args[0]?.name || args[0]?.email || "Một giáo viên"} đã đăng ký bằng mã quản trị.` }, "/admin/accounts", args[0]?.email?.trim().toLowerCase());
     return result;
   };
-  const { getTeacherAnalytics } = createAnalyticsActions({ state, setState, persistenceStatus });
+  const { getTeacherAnalytics: getTeacherAnalyticsDemo } = createAnalyticsActions({ state, setState, persistenceStatus });
+  const getTeacherAnalytics = () => IS_AWS_MODE ? (state.teacherAnalytics || { classes: [], activeClassCount: 0, totalStudentEnrollments: 0, attentionStudents: [] }) : getTeacherAnalyticsDemo();
+  const refreshTeacherAnalytics = async () => {
+    if (!IS_AWS_MODE) return { success: true };
+    try {
+      const teacherAnalytics = await workspaceMutations.getTeacherAnalytics();
+      setState((current) => ({ ...current, teacherAnalytics }));
+      return { success: true };
+    } catch (error) { return { error: error.message }; }
+  };
   const addActivity = (label, detail = "") => {
     const activity = {
       id: Date.now(),
@@ -595,6 +743,7 @@ export function DemoProvider({ children }) {
           setState((current) => ({ ...current, classrooms: current.classrooms.map((item) => item.id === classroomId ? { ...item, members: (item.members || []).filter((member) => member !== studentSub && member?.studentSub !== studentSub && member?.email !== studentSub) } : item) }));
           return { success: true };
         }
+        const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
         try {
           const result = await workspaceMutations.removeClassroomMember(classroomId, studentSub);
           setState((current) => ({ ...current, classrooms: current.classrooms.map((item) => item.id === classroomId ? { ...item, members: (item.members || []).filter((member) => member.studentSub !== studentSub && member !== studentSub) } : item) }));
@@ -603,15 +752,18 @@ export function DemoProvider({ children }) {
       },
       joinClassroomByInviteCode: async (inviteCode) => {
         if (!IS_AWS_MODE) return { error: "Invite-code classroom joining is available only in AWS mode." };
+        const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
         try {
           const result = await workspaceMutations.joinClassroom(inviteCode);
-          setState((current) => ({ ...current, classrooms: [...current.classrooms.filter((item) => item.id !== result.classroomId), { id: result.classroomId, name: result.name, status: "active", members: [current.profile.email], role: "member" }] }));
+          const details = await workspaceMutations.getClassroom(result.classroomId);
+          const classroom = { ...details, id: details.id || result.classroomId, teacherEmail: details.ownerSub || "", members: [state.profile.email], invitations: [], joinRequests: [], role: "member" };
+          setState((current) => ({ ...current, classrooms: [...current.classrooms.filter((item) => item.id !== result.classroomId), classroom] }));
           return { success: true, ...result };
         } catch (error) { return { error: error.message }; }
       },
-      createClassroom,
-      updateClassroom,
-      archiveClassroom,
+      createClassroom: createClassroomWorkspace,
+      updateClassroom: updateClassroomWorkspace,
+      archiveClassroom: archiveClassroomWorkspace,
       setAdminAccountStatus,
       setAdminClassroomStatus,
       setAdminConnectionStatus,
@@ -626,21 +778,22 @@ export function DemoProvider({ children }) {
       registerTeacherAccount,
       submitFeedback,
       updateFeedback,
-      createBankQuestion,
-      updateBankQuestion,
-      setBankQuestionArchived,
+      createBankQuestion: createBankQuestionWorkspace,
+      updateBankQuestion: updateBankQuestionWorkspace,
+      setBankQuestionArchived: setBankQuestionArchivedWorkspace,
       getAssignmentsForCurrentUser,
       getAssignmentForCurrentUser,
       getStudentAssignmentSubmission,
       getTeacherAssignmentSubmissions,
       getTeacherAnalytics,
-      createAssignment,
-      updateAssignment,
+      refreshTeacherAnalytics,
+      createAssignment: createAssignmentWorkspace,
+      updateAssignment: updateAssignmentWorkspace,
       publishAssignment,
-      archiveAssignment,
+      archiveAssignment: archiveAssignmentWorkspace,
       setAdminAssignmentArchived,
-      startStudentAssignment,
-      saveStudentAssignmentProgress,
+      startStudentAssignment: startStudentAssignmentWorkspace,
+      saveStudentAssignmentProgress: saveStudentAssignmentProgressWorkspace,
       submitStudentAssignment,
       gradeAssignmentSubmission,
       getParentConnectedStudents,
@@ -652,8 +805,9 @@ export function DemoProvider({ children }) {
       resetDemoWorkspace,
       persistenceStatus,
       persistenceError,
+      retryWorkspaceLoad,
     }),
-    [state, persistenceStatus, persistenceError, logout, resetDemoWorkspace],
+    [state, persistenceStatus, persistenceError, logout, resetDemoWorkspace, retryWorkspaceLoad],
   );
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Button, Card, Empty, ProgressBar } from "../components/UI";
 import { useDemo } from "../context/DemoContext";
@@ -200,11 +200,29 @@ function StudentDetail({ student }) {
 
 export default function TeacherAnalytics() {
   const t = useUiText();
-  const { state, getTeacherAnalytics } = useDemo();
+  const { state, getTeacherAnalytics, refreshTeacherAnalytics } = useDemo();
   const [classId, setClassId] = useState("");
   const [studentSearch, setStudentSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [selectedStudentEmail, setSelectedStudentEmail] = useState("");
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [analyticsError, setAnalyticsError] = useState("");
+  const refresh = async () => {
+    setAnalyticsLoading(true);
+    setAnalyticsError("");
+    const result = await refreshTeacherAnalytics();
+    setAnalyticsError(result.error || "");
+    setAnalyticsLoading(false);
+  };
+  useEffect(() => {
+    let active = true;
+    refreshTeacherAnalytics().then((result) => {
+      if (!active) return;
+      setAnalyticsError(result.error || "");
+      setAnalyticsLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
   const analytics = getTeacherAnalytics();
   const selectedClass =
     analytics?.classes.find((classroom) => classroom.id === classId) ||
@@ -283,7 +301,10 @@ export default function TeacherAnalytics() {
           <h1>{t("Analytics & Performance", "Phân tích và hiệu quả học tập")}</h1>
           <p>{t("Evidence from classes and learning records you are authorized to manage.", "Dữ liệu từ lớp học và hồ sơ học tập mà bạn được phép quản lý.")}</p>
         </div>
+        <Button type="button" variant="secondary" onClick={refresh} disabled={analyticsLoading}>{analyticsLoading ? t("Refreshing…", "Đang tải…") : t("Refresh analytics", "Làm mới phân tích")}</Button>
       </div>
+      {analyticsLoading && <p className="muted" role="status">{t("Loading classroom analytics…", "Đang tải dữ liệu phân tích lớp học…")}</p>}
+      {analyticsError && <p className="form-error" role="alert">{analyticsError} <Button type="button" variant="secondary" onClick={refresh}>{t("Retry", "Thử lại")}</Button></p>}
       <div className="analytics-metrics analytics-overview-metrics">
         <Metric value={analytics.activeClassCount} label={t("Active classes", "Lớp đang hoạt động")} />
         <Metric value={analytics.totalStudentEnrollments} label={t("Enrolled Students", "Học sinh đã tham gia")} />

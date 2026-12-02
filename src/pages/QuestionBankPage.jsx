@@ -44,11 +44,11 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
   }, [onCancel]);
   const change = (key, value) =>
     setForm((current) => ({ ...current, [key]: value }));
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     setError("");
     setNotice("");
-    const result = onSave({
+    const result = await onSave({
       ...form,
       tags: tagText.split(",").map((tag) => tag.trim()).filter(Boolean),
       choices:
@@ -474,6 +474,8 @@ export function TeacherQuestionBank() {
   const {
     state,
     persistenceStatus,
+    persistenceError,
+    retryWorkspaceLoad,
     createBankQuestion,
     updateBankQuestion,
     setBankQuestionArchived,
@@ -487,17 +489,17 @@ export function TeacherQuestionBank() {
   const questions = allQuestions.filter(
     (question) => question.creator?.email === email,
   );
-  const save = (value) => {
-    const result = editing && !editing.new
+  const save = async (value) => {
+    const result = await (editing && !editing.new
       ? updateBankQuestion(editing.id, value)
-      : createBankQuestion(value);
+      : createBankQuestion(value));
     if (result.success) {
       setEditing(null);
       setMessage(editing ? t("Question changes saved.", "Đã lưu thay đổi câu hỏi.") : t("Question created.", "Đã tạo câu hỏi."));
     }
     return result;
   };
-  const archive = (question, archived) => {
+  const archive = async (question, archived) => {
     if (
       !window.confirm(
         archived
@@ -506,7 +508,7 @@ export function TeacherQuestionBank() {
       )
     )
       return;
-    const result = setBankQuestionArchived(question.id, archived);
+    const result = await setBankQuestionArchived(question.id, archived);
     setMessage(result.error || (archived ? t("Question archived.", "Đã lưu trữ câu hỏi.") : t("Question restored.", "Đã khôi phục câu hỏi.")));
   };
   return (
@@ -525,7 +527,8 @@ export function TeacherQuestionBank() {
       </div>
       {persistenceStatus !== "ready" && (
         <p className="form-error" role="status">
-          {t("Question Bank storage is", "Kho câu hỏi đang ở trạng thái")} {persistenceStatus}; {t("changes are unavailable until it is ready.", "chưa thể thay đổi cho đến khi sẵn sàng.")}
+          {persistenceError?.message || `${t("Question Bank storage is", "Kho câu hỏi đang ở trạng thái")} ${persistenceStatus}; ${t("changes are unavailable until it is ready.", "chưa thể thay đổi cho đến khi sẵn sàng.")}`}
+          {persistenceStatus === "blocked" && <Button type="button" variant="secondary" onClick={retryWorkspaceLoad}>{t("Retry", "Thử lại")}</Button>}
         </p>
       )}
       {message && <p className="form-success" role="status">{message}</p>}
@@ -555,15 +558,15 @@ export function AdminQuestionBankManager() {
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
   const questions = Array.isArray(state.questionBank) ? state.questionBank : [];
-  const save = (value) => {
-    const result = updateBankQuestion(editing.id, value);
+  const save = async (value) => {
+    const result = await updateBankQuestion(editing.id, value);
     if (result.success) {
       setEditing(null);
       setMessage(t("Question changes saved.", "Đã lưu thay đổi câu hỏi."));
     }
     return result;
   };
-  const archive = (question, archived) => {
+  const archive = async (question, archived) => {
     if (
       !window.confirm(
         archived
@@ -572,7 +575,7 @@ export function AdminQuestionBankManager() {
       )
     )
       return;
-    const result = setBankQuestionArchived(question.id, archived);
+    const result = await setBankQuestionArchived(question.id, archived);
     setMessage(result.error || (archived ? t("Question archived.", "Đã lưu trữ câu hỏi.") : t("Question restored.", "Đã khôi phục câu hỏi.")));
   };
   return (

@@ -9,6 +9,7 @@ import { handleFeedbackRoute } from "../../backend/src/domains/feedback.js";
 import { handleMejinRoute } from "../../backend/src/domains/mejin.js";
 import { recordAdminAudit } from "../../backend/src/domains/audit.js";
 import { handleLearningRoute } from "../../backend/src/domains/learning.js";
+import { handleAnalyticsRoute } from "../../backend/src/domains/analytics.js";
 
 const claims = { sub: "student-1", email: "student@example.test" };
 const student = { role: "Student", cognitoSub: claims.sub, displayName: "Student" };
@@ -35,6 +36,16 @@ describe("Phase 2B / Phase 4 — serverless business domains", () => {
     expect(editTx[1].Put.Item).toMatchObject({ SK: "VERSION#000002", version: 2, snapshot: { title: "New", prompt: "Old prompt" } });
   });
 
+  it("archives and restores owned questions without rewriting immutable content versions", async () => {
+    const archived = { PK: "QUESTION#q1", SK: "META", id: "q1", status: "archived", currentVersion: 3, ownerSub: teacher.cognitoSub };
+    const send = vi.fn().mockResolvedValueOnce({ Item: archived }).mockResolvedValueOnce({});
+    const response = await handleQuestionsRoute({ method: "PATCH", path: "/api/v1/questions/q1", claims: { sub: teacher.cognitoSub }, account: teacher, documentClient: { send }, body: { status: "active" } });
+    expect(response.statusCode).toBe(200);
+    expect(body(response).data).toMatchObject({ id: "q1", status: "active", currentVersion: 3 });
+    expect(send.mock.calls[1][0].input.TransactItems).toHaveLength(1);
+    expect(send.mock.calls[1][0].input.TransactItems[0].Update.UpdateExpression).toContain("#status = :status");
+  });
+
   it("redacts correct answers and explanations from enrolled Student assignment reads", async () => {
     const send = vi.fn().mockResolvedValueOnce({ Item: assignment }).mockResolvedValueOnce({ Item: { studentSub: claims.sub } });
     const response = await handleAssignmentsRoute({ method: "GET", path: "/api/v1/assignments/a1", claims, account: student, documentClient: { send } });
@@ -45,15 +56,68 @@ describe("Phase 2B / Phase 4 — serverless business domains", () => {
   });
 
   it("uses conditional submission writes and grades objective items server-side", async () => {
-    const send = vi.fn().mockResolvedValueOnce({ Item: assignment }).mockResolvedValueOnce({ Item: { studentSub: claims.sub } }).mockResolvedValueOnce({});
+    const send = vi.fn().mockResolvedValueOnce({ Item: assignment }).mockResolvedValueOnce({ Item: { studentSub: claims.sub } }).mockResolvedValueOnce({}).mockResolvedValueOnce({});
     const response = await handleSubmissionsRoute({ method: "POST", path: "/api/v1/assignments/a1/submissions", claims, account: student, documentClient: { send }, body: { answers: { q1: "A", q2: "My response" } } });
     expect(response.statusCode).toBe(201);
     expect(body(response).data.autoGrade).toMatchObject({ earned: 2, possible: 5, needsReview: true });
-    const tx = send.mock.calls[2][0].input.TransactItems;
+    expect(body(response).data.autoGrade).not.toHaveProperty("results");
+    const tx = send.mock.calls[3][0].input.TransactItems;
     expect(tx[0].Put.ConditionExpression).toContain("attribute_not_exists(PK)");
     expect(tx[2].Update.UpdateExpression).toContain("assignmentSubmissionCount");
     expect(tx[0].Put.Item.autoGrade.results[0]).toMatchObject({ correct: true, pointsEarned: 2 });
     expect(tx[0].Put.Item.autoGrade.results[1].status).toBe("needs_review");
+  });
+
+  it("saves Student assignment drafts and submits them through a conditional state transition", async () => {
+    const published = { ...assignment, dueAt: "2099-01-01T00:00:00.000Z", opensAt: "2026-01-01T00:00:00.000Z" };
+    const draftSend = vi.fn().mockResolvedValueOnce({ Item: published }).mockResolvedValueOnce({ Item: { studentSub: claims.sub } }).mockResolvedValueOnce({}).mockResolvedValueOnce({});
+    const draft = await handleSubmissionsRoute({ method: "PUT", path: "/api/v1/assignments/a1/submissions/draft", claims, account: student, documentClient: { send: draftSend }, body: { answers: { q1: "A" } } });
+    expect(draft.statusCode).toBe(201);
+    expect(body(draft).data).toMatchObject({ status: "in_progress", answers: { q1: "A" } });
+    expect(draftSend.mock.calls[3][0].input.ConditionExpression).toContain("attribute_not_exists(PK)");
+
+    const existingDraft = { id: "draft-1", status: "in_progress", updatedAt: "2026-12-02T00:00:00.000Z" };
+    const submitSend = vi.fn().mockResolvedValueOnce({ Item: published }).mockResolvedValueOnce({ Item: { studentSub: claims.sub } }).mockResolvedValueOnce({ Item: existingDraft }).mockResolvedValueOnce({});
+    const submitted = await handleSubmissionsRoute({ method: "POST", path: "/api/v1/assignments/a1/submissions", claims, account: student, documentClient: { send: submitSend }, body: { answers: { q1: "A", q2: "My response" } } });
+    expect(submitted.statusCode).toBe(201);
+    expect(body(submitted).data.id).toBe("draft-1");
+    expect(body(submitted).data.autoGrade).not.toHaveProperty("results");
+    expect(submitSend.mock.calls[3][0].input.TransactItems[0].Update.ExpressionAttributeValues[":inProgress"]).toBe("in_progress");
+  });
+
+  it("returns a Student's own submission without internal answer-key grading results", async () => {
+    const stored = { ...assignment, autoGrade: { earned: 2, possible: 5, needsReview: true, results: [{ questionId: "q1", correct: true }] }, answers: { q1: "A" } };
+    const send = vi.fn().mockResolvedValueOnce({ Item: assignment }).mockResolvedValueOnce({ Item: { studentSub: claims.sub } }).mockResolvedValueOnce({ Item: stored });
+    const response = await handleSubmissionsRoute({ method: "GET", path: `/api/v1/assignments/a1/submissions/${claims.sub}`, claims, account: student, documentClient: { send } });
+    expect(response.statusCode).toBe(200);
+    expect(body(response).data.answers).toEqual({ q1: "A" });
+    expect(body(response).data.autoGrade).not.toHaveProperty("results");
+    expect(body(response).data).not.toHaveProperty("PK");
+  });
+
+  it("records immutable teacher grading history and supports feedback on auto-graded work", async () => {
+    const pending = { ...assignment, status: "submitted", updatedAt: "2026-12-02T00:00:00.000Z", autoGrade: { earned: 2, possible: 5, needsReview: true } };
+    const send = vi.fn().mockResolvedValueOnce({ Item: assignment }).mockResolvedValueOnce({ Item: pending }).mockResolvedValueOnce({});
+    const graded = await handleSubmissionsRoute({ method: "PATCH", path: "/api/v1/assignments/a1/submissions/student-1/grade", claims: { sub: teacher.cognitoSub }, account: teacher, documentClient: { send }, body: { questionGrades: { q2: { score: 2, feedback: "Clear explanation" } }, earned: 4, feedback: "Good work" } });
+    expect(graded.statusCode).toBe(200);
+    const tx = send.mock.calls[2][0].input.TransactItems;
+    expect(tx[0].Update.ConditionExpression).toContain("updatedAt = :previous");
+    expect(tx[1].Put.Item).toMatchObject({ entityType: "GRADE_EVENT", grade: { earned: 4, questionGrades: { q2: { score: 2, feedback: "Clear explanation" } } } });
+    expect(tx[2].Put.Item.event).toBe("manual_grade");
+
+    const objectiveAssignment = { ...assignment, questions: [{ questionId: "q1", type: "multiple-choice", answer: "A", points: 2 }] };
+    const autoGraded = { status: "graded", updatedAt: "2026-12-02T00:00:00.000Z", autoGrade: { earned: 2, possible: 2, needsReview: false }, grade: { earned: 2, possible: 2 } };
+    const feedbackSend = vi.fn().mockResolvedValueOnce({ Item: objectiveAssignment }).mockResolvedValueOnce({ Item: autoGraded }).mockResolvedValueOnce({});
+    const feedback = await handleSubmissionsRoute({ method: "PATCH", path: "/api/v1/assignments/a1/submissions/student-1/grade", claims: { sub: teacher.cognitoSub }, account: teacher, documentClient: { send: feedbackSend }, body: { feedback: "Excellent work", questionGrades: {} } });
+    expect(feedback.statusCode).toBe(200);
+    expect(body(feedback).data.grade).toMatchObject({ earned: 2, feedback: "Excellent work" });
+  });
+
+  it("restricts classroom analytics to the owning Teacher or an Admin", async () => {
+    const send = vi.fn().mockResolvedValueOnce({ Item: { id: "c1", ownerSub: "another-teacher", status: "active" } });
+    const response = await handleAnalyticsRoute({ method: "GET", path: "/api/v1/analytics/classrooms/c1", claims: { sub: teacher.cognitoSub }, account: teacher, documentClient: { send } });
+    expect(response.statusCode).toBe(403);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("uses a transactional approved-parent marker to enforce one approved Parent per Student", async () => {

@@ -7,7 +7,7 @@ import { clean, fail, isConflict, recordsTable, ownerGuard, timestamp } from "./
 
 const key = (id) => ({ PK: `QUESTION#${id}`, SK: "META" });
 function validateQuestion(input, { partial = false } = {}) {
-  const allowed = ["title", "type", "prompt", "options", "answer", "explanation", "points", "tags", "difficulty"];
+  const allowed = ["title", "type", "prompt", "options", "answer", "explanation", "points", "tags", "difficulty", "subject", "topic", "level"];
   const unknown = Object.keys(input).find((field) => !allowed.includes(field));
   if (unknown) throw new ValidationError(`Unsupported question field: ${unknown}.`);
   if (!partial || input.title !== undefined) if (typeof input.title !== "string" || !input.title.trim() || input.title.length > 180) throw new ValidationError("title must contain 1 to 180 characters.", "title");
@@ -21,11 +21,12 @@ function validateQuestion(input, { partial = false } = {}) {
   if (input.type === "true-false" && input.answer !== undefined && typeof input.answer !== "boolean" && !["true", "false"].includes(input.answer)) throw new ValidationError("True/false answer must be a boolean.", "answer");
   if (input.points !== undefined && (!Number.isFinite(input.points) || input.points <= 0 || input.points > 1000)) throw new ValidationError("points must be between 0 and 1000.", "points");
   if (input.tags !== undefined && (!Array.isArray(input.tags) || input.tags.length > 20 || input.tags.some((tag) => typeof tag !== "string" || tag.length > 40))) throw new ValidationError("tags must be an array of up to 20 short strings.", "tags");
+  for (const field of ["subject", "topic", "level"]) if (input[field] !== undefined && (typeof input[field] !== "string" || input[field].length > 120)) throw new ValidationError(`${field} must be a string up to 120 characters.`, field);
   return input;
 }
-const snapshot = (question) => Object.fromEntries(["title", "type", "prompt", "options", "answer", "explanation", "points", "tags", "difficulty"].filter((k) => question[k] !== undefined).map((k) => [k, question[k]]));
+const snapshot = (question) => Object.fromEntries(["title", "type", "prompt", "options", "answer", "explanation", "points", "tags", "difficulty", "subject", "topic", "level"].filter((k) => question[k] !== undefined).map((k) => [k, question[k]]));
 
-export async function handleQuestionsRoute({ method, path, claims, account, documentClient, body }) {
+export async function handleQuestionsRoute({ method, path, claims, account, documentClient, body, query = {} }) {
   if (!path?.startsWith("/api/v1/questions")) return null;
   try {
     requireRole(account, ["Teacher", "Admin"]);
@@ -34,7 +35,7 @@ export async function handleQuestionsRoute({ method, path, claims, account, docu
       const result = account.role === "Admin"
         ? await documentClient.send(new ScanCommand({ TableName: recordsTable(), FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "QUESTION" } }))
         : await documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${claims.sub}`, ":prefix": "QUESTION#" } }));
-      return successResponse((result.Items ?? []).filter((item) => item.status !== "archived"));
+      return successResponse((result.Items ?? []).filter((item) => query.includeArchived === "true" || item.status !== "archived"));
     }
     if (method === "POST" && path === "/api/v1/questions") {
       const value = validateQuestion(clean(body)); const questionId = randomUUID(); const now = timestamp();
@@ -49,25 +50,31 @@ export async function handleQuestionsRoute({ method, path, claims, account, docu
     if (!id) return null;
     const questionId = decodeURIComponent(id);
     const current = (await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: key(questionId), ConsistentRead: true }))).Item;
-    if (!current || current.status === "archived") return fail("NOT_FOUND", "Question not found.", 404);
+    if (!current || (current.status === "archived" && !(method === "PATCH" && clean(body).status === "active"))) return fail("NOT_FOUND", "Question not found.", 404);
     ownerGuard(account, current);
     if (method === "GET") {
       const versions = await documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `QUESTION#${questionId}`, ":prefix": "VERSION#" } }));
       return successResponse({ ...current, versions: versions.Items ?? [] });
     }
     if (method === "PATCH") {
-      const changes = validateQuestion(clean(body), { partial: true });
-      if (!Object.keys(changes).length) throw new ValidationError("At least one question field is required.");
+      const changes = clean(body);
+      const requestedStatus = changes.status;
+      if (requestedStatus !== undefined && !["active", "archived"].includes(requestedStatus)) throw new ValidationError("status must be active or archived.", "status");
+      delete changes.status;
+      validateQuestion(changes, { partial: true });
+      if (!Object.keys(changes).length && requestedStatus === undefined) throw new ValidationError("At least one question field is required.");
       const nextVersion = current.currentVersion + 1; const now = timestamp(); const merged = { ...snapshot(current), ...changes };
-      validateQuestion(merged);
+      if (Object.keys(changes).length) validateQuestion(merged);
       const names = Object.fromEntries(Object.keys(changes).map((field) => [`#${field}`, field]));
       const values = Object.fromEntries(Object.entries(changes).map(([field, value]) => [`:${field}`, value]));
       Object.assign(names, { "#version": "currentVersion", "#updated": "updatedAt" }); Object.assign(values, { ":version": nextVersion, ":updated": now, ":old": current.currentVersion });
-      await documentClient.send(new TransactWriteCommand({ TransactItems: [
-        { Update: { TableName: recordsTable(), Key: key(questionId), UpdateExpression: `SET ${Object.keys(changes).map((field) => `#${field} = :${field}`).concat(["#version = :version", "#updated = :updated"]).join(", ")}`, ConditionExpression: "currentVersion = :old AND #status = :active", ExpressionAttributeNames: { ...names, "#status": "status" }, ExpressionAttributeValues: { ...values, ":active": "active" } } },
-        { Put: { TableName: recordsTable(), Item: { PK: `QUESTION#${questionId}`, SK: `VERSION#${String(nextVersion).padStart(6, "0")}`, entityType: "QUESTION_VERSION", questionId, version: nextVersion, createdAt: now, createdBy: claims.sub, snapshot: merged }, ConditionExpression: "attribute_not_exists(PK)" } },
-      ] }));
-      return successResponse({ ...current, ...merged, currentVersion: nextVersion, updatedAt: now });
+      const setFields = [...Object.keys(changes).map((field) => `#${field} = :${field}`), ...(requestedStatus ? ["#status = :status"] : []), "#updated = :updated"];
+      if (Object.keys(changes).length) setFields.push("#version = :version");
+      if (requestedStatus) { names["#status"] = "status"; values[":status"] = requestedStatus; }
+      const transactItems = [{ Update: { TableName: recordsTable(), Key: key(questionId), UpdateExpression: `SET ${setFields.join(", ")}`, ConditionExpression: "currentVersion = :old", ExpressionAttributeNames: { ...names, "#updated": "updatedAt" }, ExpressionAttributeValues: { ...values, ":updated": now, ":old": current.currentVersion } } }];
+      if (Object.keys(changes).length) transactItems.push({ Put: { TableName: recordsTable(), Item: { PK: `QUESTION#${questionId}`, SK: `VERSION#${String(nextVersion).padStart(6, "0")}`, entityType: "QUESTION_VERSION", questionId, version: nextVersion, createdAt: now, createdBy: claims.sub, snapshot: merged }, ConditionExpression: "attribute_not_exists(PK)" } });
+      await documentClient.send(new TransactWriteCommand({ TransactItems: transactItems }));
+      return successResponse({ ...current, ...merged, ...(requestedStatus ? { status: requestedStatus } : {}), currentVersion: Object.keys(changes).length ? nextVersion : current.currentVersion, updatedAt: now });
     }
     if (method === "DELETE") {
       await documentClient.send(new UpdateCommand({ TableName: recordsTable(), Key: key(questionId), UpdateExpression: "SET #status = :archived, updatedAt = :now", ConditionExpression: "#status = :active", ExpressionAttributeNames: { "#status": "status" }, ExpressionAttributeValues: { ":archived": "archived", ":active": "active", ":now": timestamp() } }));

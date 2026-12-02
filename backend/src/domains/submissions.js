@@ -3,7 +3,7 @@ import { GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateComma
 import { requireRole } from "../lib/auth.js";
 import { successResponse } from "../lib/response.js";
 import { ValidationError } from "../lib/validation.js";
-import { clean, fail, isConflict, recordsTable, ownerGuard, timestamp } from "./shared.js";
+import { accountsTable, clean, fail, isConflict, recordsTable, ownerGuard, timestamp } from "./shared.js";
 import { quizzes as curriculumQuizzes } from "../data/learningData.js";
 import { queryPage } from "../lib/dynamo.js";
 
@@ -26,6 +26,17 @@ async function verifyStudentAssignment(client, assignment, sub) {
   const result = await client.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `CLASSROOM#${assignment.classroomId}`, SK: `MEMBER#${sub}` }, ConsistentRead: true }));
   return Boolean(result.Item && assignment.status === "published");
 }
+function studentSubmissionView(submission) {
+  if (!submission) return null;
+  const { results: _results, ...autoGrade } = submission.autoGrade ?? {};
+  const { PK: _pk, SK: _sk, userPK: _userPK, userSK: _userSK, entityType: _type, ...safe } = submission;
+  return { ...safe, ...(submission.autoGrade ? { autoGrade } : {}) };
+}
+function studentHistoryView(event) {
+  if (!event?.autoGrade) return event;
+  const { results: _results, ...autoGrade } = event.autoGrade;
+  return { ...event, autoGrade };
+}
 function immutableGradeEvent(assignmentId, studentSub, grade, actorSub, type) {
   const now = timestamp(); const eventId = randomUUID();
   return { PK: `ASSIGNMENT#${assignmentId}`, SK: `GRADE#${studentSub}#${now}#${eventId}`, entityType: "GRADE_EVENT", assignmentId, studentSub, grade, actorSub, type, createdAt: now };
@@ -35,16 +46,53 @@ async function submitAssignment({ documentClient, assignment, assignmentId, clai
   const value = clean(body); const allowed = new Set(assignment.questions.map((q) => q.questionId));
   if (!value.answers || typeof value.answers !== "object" || Array.isArray(value.answers)) throw new ValidationError("answers must be an object keyed by question ID.", "answers");
   if (Object.keys(value.answers).some((id) => !allowed.has(id))) throw new ValidationError("Submission contains a question that is not part of this assignment.");
-  const graded = autoGrade(assignment.questions, value.answers); const now = timestamp(); const submissionId = randomUUID();
+  for (const question of assignment.questions) {
+    const answer = value.answers[question.questionId];
+    if (typeof answer !== "string" || !answer.trim()) throw new ValidationError("Answer every question before submitting.", "answers");
+    const options = question.options ?? question.choices ?? [];
+    if (["multiple-choice", "multiple choice"].includes(String(question.type).toLowerCase()) && options.length && !options.includes(answer)) throw new ValidationError("Choose one of the available options for each multiple-choice question.", "answers");
+    if (["true-false", "true / false"].includes(String(question.type).toLowerCase()) && !["true", "false"].includes(answer.trim().toLowerCase())) throw new ValidationError("Choose True or False for each true/false question.", "answers");
+  }
+  const graded = autoGrade(assignment.questions, value.answers); const now = timestamp();
+  const submissionKey = { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION#${claims.sub}` };
+  const existing = (await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: submissionKey, ConsistentRead: true }))).Item;
+  if (existing && existing.status !== "in_progress") return fail("CONFLICT", "This assignment has already been submitted.", 409);
+  const submissionId = existing?.id || randomUUID();
   const submission = { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION#${claims.sub}`, entityType: "ASSIGNMENT_SUBMISSION", id: submissionId, assignmentId, studentSub: claims.sub, answers: value.answers,
     userPK: `USER#${claims.sub}`, userSK: `SUBMISSION#${now}#${assignmentId}`, autoGrade: graded, grade: graded.needsReview ? null : { earned: graded.earned, possible: graded.possible }, status: graded.needsReview ? "submitted" : "graded", submittedAt: now, updatedAt: now };
   const history = { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION_HISTORY#${claims.sub}#${now}#${submissionId}`, entityType: "SUBMISSION_HISTORY", submissionId, studentSub: claims.sub, event: "submitted", autoGrade: graded, createdAt: now };
   await documentClient.send(new TransactWriteCommand({ TransactItems: [
-    { Put: { TableName: recordsTable(), Item: submission, ConditionExpression: "attribute_not_exists(PK)" } },
+    existing
+      ? { Update: { TableName: recordsTable(), Key: submissionKey, UpdateExpression: "SET answers = :answers, autoGrade = :autoGrade, #grade = :grade, #status = :status, submittedAt = :now, updatedAt = :now", ConditionExpression: "#status = :inProgress", ExpressionAttributeNames: { "#grade": "grade", "#status": "status" }, ExpressionAttributeValues: { ":answers": value.answers, ":autoGrade": graded, ":grade": graded.needsReview ? null : { earned: graded.earned, possible: graded.possible }, ":status": graded.needsReview ? "submitted" : "graded", ":inProgress": "in_progress", ":now": now } } }
+      : { Put: { TableName: recordsTable(), Item: submission, ConditionExpression: "attribute_not_exists(PK)" } },
     { Put: { TableName: recordsTable(), Item: history, ConditionExpression: "attribute_not_exists(PK)" } },
     { Update: { TableName: process.env.ACCOUNTS_TABLE ?? "PlavSkyAccounts", Key: { PK: `ACCOUNT#${claims.sub}`, SK: "PROFILE" }, UpdateExpression: "ADD assignmentSubmissionCount :one", ConditionExpression: "#role = :student AND #status = :active", ExpressionAttributeNames: { "#role": "role", "#status": "status" }, ExpressionAttributeValues: { ":one": 1, ":student": "Student", ":active": "active" } } },
   ] }));
-  return successResponse({ ...submission, answers: undefined }, { statusCode: 201 });
+  return successResponse(studentSubmissionView(submission), { statusCode: 201 });
+}
+
+async function saveAssignmentDraft({ documentClient, assignment, assignmentId, claims, body }) {
+  const value = clean(body);
+  if (!value.answers || typeof value.answers !== "object" || Array.isArray(value.answers)) throw new ValidationError("answers must be an object keyed by question ID.", "answers");
+  const validIds = new Set(assignment.questions.map((question) => question.questionId));
+  if (Object.keys(value.answers).some((questionId) => !validIds.has(questionId))) throw new ValidationError("Draft contains a question that is not part of this assignment.", "answers");
+  const answers = Object.fromEntries(Object.entries(value.answers).map(([questionId, answer]) => [questionId, typeof answer === "string" ? answer.slice(0, 5000) : ""]));
+  for (const question of assignment.questions) {
+    const answer = answers[question.questionId];
+    const options = question.options ?? question.choices ?? [];
+    if (answer && ["multiple-choice", "multiple choice"].includes(String(question.type).toLowerCase()) && options.length && !options.includes(answer)) throw new ValidationError("Draft contains an unavailable multiple-choice option.", "answers");
+  }
+  const key = { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION#${claims.sub}` };
+  const current = (await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: key, ConsistentRead: true }))).Item;
+  if (current && current.status !== "in_progress") return fail("CONFLICT", "A submitted assignment can no longer be edited.", 409);
+  const now = timestamp(); const submissionId = current?.id || randomUUID();
+  if (current) {
+    await documentClient.send(new UpdateCommand({ TableName: recordsTable(), Key: key, UpdateExpression: "SET answers = :answers, updatedAt = :now", ConditionExpression: "#status = :inProgress", ExpressionAttributeNames: { "#status": "status" }, ExpressionAttributeValues: { ":answers": answers, ":now": now, ":inProgress": "in_progress" } }));
+    return successResponse({ id: submissionId, assignmentId, studentSub: claims.sub, answers, status: "in_progress", updatedAt: now });
+  }
+  const item = { ...key, entityType: "ASSIGNMENT_SUBMISSION", id: submissionId, assignmentId, studentSub: claims.sub, answers, status: "in_progress", autoGrade: null, grade: null, submittedAt: null, startedAt: now, updatedAt: now, userPK: `USER#${claims.sub}`, userSK: `SUBMISSION#${now}#${assignmentId}` };
+  await documentClient.send(new PutCommand({ TableName: recordsTable(), Item: item, ConditionExpression: "attribute_not_exists(PK)" }));
+  return successResponse({ id: submissionId, assignmentId, studentSub: claims.sub, answers, status: "in_progress", startedAt: now, updatedAt: now }, { statusCode: 201 });
 }
 
 async function gradeSubmission({ documentClient, assignment, assignmentId, studentSub, claims, account, body }) {
@@ -52,32 +100,41 @@ async function gradeSubmission({ documentClient, assignment, assignmentId, stude
   const key = { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION#${studentSub}` };
   const current = (await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: key, ConsistentRead: true }))).Item;
   if (!current) return fail("NOT_FOUND", "Submission not found.", 404);
+  if (!["submitted", "graded"].includes(current.status) || !current.autoGrade) return fail("CONFLICT", "Only submitted work can be graded.", 409);
   const value = clean(body);
   if (Object.keys(value).some((field) => !["earned", "feedback", "questionGrades"].includes(field))) throw new ValidationError("Unsupported grading field.");
   if (typeof value.feedback !== "string" || value.feedback.length > 5000) throw new ValidationError("feedback must be a string up to 5,000 characters.", "feedback");
   const openEnded = new Set(assignment.questions.filter((question) => isOpenEnded(question.type)).map((question) => question.questionId));
   let earned;
   let questionGrades = {};
-  if (value.questionGrades && typeof value.questionGrades === "object" && !Array.isArray(value.questionGrades)) {
+  const hasQuestionGrades = value.questionGrades && typeof value.questionGrades === "object" && !Array.isArray(value.questionGrades) && Object.keys(value.questionGrades).length > 0;
+  if (hasQuestionGrades) {
     const unknown = Object.keys(value.questionGrades).find((questionId) => !openEnded.has(questionId));
     if (unknown) throw new ValidationError("Only open-ended question items can receive manual question grades.");
-    for (const [questionId, score] of Object.entries(value.questionGrades)) {
+    for (const [questionId, inputGrade] of Object.entries(value.questionGrades)) {
       const question = assignment.questions.find((item) => item.questionId === questionId);
+      const score = typeof inputGrade === "number" ? inputGrade : inputGrade?.score;
+      const questionFeedback = typeof inputGrade === "object" && inputGrade !== null ? inputGrade.feedback : "";
       if (!Number.isFinite(score) || score < 0 || score > (question.points ?? 1)) throw new ValidationError(`Manual score for ${questionId} is outside its allowed range.`);
-      questionGrades[questionId] = score;
+      if (typeof questionFeedback !== "string" || questionFeedback.length > 2000) throw new ValidationError(`Feedback for ${questionId} must be a string up to 2,000 characters.`);
+      questionGrades[questionId] = { score, feedback: questionFeedback.trim() };
     }
     if (!Object.keys(questionGrades).length || Object.keys(questionGrades).length !== openEnded.size) throw new ValidationError("Every open-ended question must receive a manual grade.");
-    earned = current.autoGrade.earned + Object.values(questionGrades).reduce((sum, score) => sum + score, 0);
+    earned = current.autoGrade.earned + Object.values(questionGrades).reduce((sum, grade) => sum + grade.score, 0);
   } else {
-    if (!current.autoGrade.needsReview) throw new ValidationError("Manual overrides are reserved for submissions containing open-ended questions.");
-    if (!Number.isFinite(value.earned) || value.earned < current.autoGrade.earned || value.earned > current.autoGrade.possible) throw new ValidationError("earned must be between the auto-graded score and the assignment's total points.", "earned");
-    earned = value.earned;
+    if (current.autoGrade.needsReview) {
+      if (!Number.isFinite(value.earned) || value.earned < current.autoGrade.earned || value.earned > current.autoGrade.possible) throw new ValidationError("earned must be between the auto-graded score and the assignment's total points.", "earned");
+      earned = value.earned;
+    } else {
+      earned = current.grade?.earned ?? current.autoGrade.earned;
+      if (value.earned !== undefined && value.earned !== earned) throw new ValidationError("Objective scores are calculated automatically and cannot be overridden here.", "earned");
+    }
   }
   const grade = { earned, possible: current.autoGrade.possible, feedback: value.feedback, questionGrades, gradedBy: claims.sub, gradedAt: timestamp(), override: true };
   const event = immutableGradeEvent(assignmentId, studentSub, grade, claims.sub, "manual_override");
   const history = { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION_HISTORY#${studentSub}#${event.createdAt}#${randomUUID()}`, entityType: "SUBMISSION_HISTORY", studentSub, event: "manual_grade", grade, createdAt: event.createdAt };
   await documentClient.send(new TransactWriteCommand({ TransactItems: [
-    { Update: { TableName: recordsTable(), Key: key, UpdateExpression: "SET #grade = :grade, #status = :graded, updatedAt = :now", ConditionExpression: "attribute_exists(PK)", ExpressionAttributeNames: { "#grade": "grade", "#status": "status" }, ExpressionAttributeValues: { ":grade": grade, ":graded": "graded", ":now": event.createdAt } } },
+    { Update: { TableName: recordsTable(), Key: key, UpdateExpression: "SET #grade = :grade, #status = :graded, updatedAt = :now", ConditionExpression: "#status IN (:submitted, :graded) AND updatedAt = :previous", ExpressionAttributeNames: { "#grade": "grade", "#status": "status" }, ExpressionAttributeValues: { ":grade": grade, ":graded": "graded", ":submitted": "submitted", ":previous": current.updatedAt, ":now": event.createdAt } } },
     { Put: { TableName: recordsTable(), Item: event, ConditionExpression: "attribute_not_exists(PK)" } },
     { Put: { TableName: recordsTable(), Item: history, ConditionExpression: "attribute_not_exists(PK)" } },
   ] }));
@@ -87,7 +144,17 @@ async function gradeSubmission({ documentClient, assignment, assignmentId, stude
 export async function handleSubmissionsRoute({ method, path, claims, account, documentClient, body, query = {} }) {
   if (!path?.startsWith("/api/v1/assignments/") && !path?.startsWith("/api/v1/quizzes/attempts")) return null;
   try {
-    const submissionRoute = path.match(/^\/api\/v1\/assignments\/([^/]+)\/submissions(?:\/([^/]+)(?:\/grade)?)?$/);
+    const submissionRoute = path.match(/^\/api\/v1\/assignments\/([^/]+)\/submissions(?:\/([^/]+)(?:\/(grade|history))?)?$/);
+    const draftRoute = path.match(/^\/api\/v1\/assignments\/([^/]+)\/submissions\/draft$/);
+    if (draftRoute && method === "PUT") {
+      requireRole(account, ["Student"]);
+      const assignmentId = decodeURIComponent(draftRoute[1]); const assignment = await getAssignment(documentClient, assignmentId);
+      if (!assignment || assignment.status !== "published") return fail("NOT_FOUND", "Published assignment not found.", 404);
+      if (!await verifyStudentAssignment(documentClient, assignment, claims.sub)) return fail("FORBIDDEN", "This assignment is not available to you.", 403);
+      if (assignment.opensAt && Date.parse(assignment.opensAt) > Date.now()) return fail("CONFLICT", "This assignment is not open yet.", 409);
+      if (!assignment.allowLateSubmissions && assignment.dueAt && Date.parse(assignment.dueAt) < Date.now()) return fail("CONFLICT", "The assignment deadline has passed.", 409);
+      return await saveAssignmentDraft({ documentClient, assignment, assignmentId, claims, body });
+    }
     if (submissionRoute) {
       const assignmentId = decodeURIComponent(submissionRoute[1]); const studentSub = submissionRoute[2];
       const assignment = await getAssignment(documentClient, assignmentId);
@@ -95,13 +162,37 @@ export async function handleSubmissionsRoute({ method, path, claims, account, do
       if (method === "POST" && !studentSub) {
         requireRole(account, ["Student"]);
         if (!await verifyStudentAssignment(documentClient, assignment, claims.sub)) return fail("FORBIDDEN", "This assignment is not available to you.", 403);
-        if (assignment.dueAt && Date.parse(assignment.dueAt) < Date.now()) return fail("CONFLICT", "The assignment deadline has passed.", 409);
+        if (assignment.opensAt && Date.parse(assignment.opensAt) > Date.now()) return fail("CONFLICT", "This assignment is not open yet.", 409);
+        if (!assignment.allowLateSubmissions && assignment.dueAt && Date.parse(assignment.dueAt) < Date.now()) return fail("CONFLICT", "The assignment deadline has passed.", 409);
         return await submitAssignment({ documentClient, assignment, assignmentId, claims, body });
       }
       if (method === "GET" && !studentSub) {
         ownerGuard(account, assignment);
         const result = await documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `ASSIGNMENT#${assignmentId}`, ":prefix": "SUBMISSION#" } }));
-        return successResponse(result.Items ?? []);
+        const enriched = await Promise.all((result.Items ?? []).map(async (submission) => {
+          const profile = (await documentClient.send(new GetCommand({ TableName: accountsTable(), Key: { PK: `ACCOUNT#${submission.studentSub}`, SK: "PROFILE" }, ConsistentRead: true }))).Item ?? {};
+          return { ...submission, studentName: profile.displayName || "Student", studentEmail: profile.email || submission.studentSub, studentProfile: { name: profile.displayName || "Student", studentId: profile.studentId || "", enrollmentYear: profile.enrollmentYear || "", learningFocus: profile.learningFocus || "" } };
+        }));
+        return successResponse(enriched);
+      }
+      if (method === "GET" && studentSub) {
+        const targetSub = decodeURIComponent(studentSub);
+        const suffix = path.endsWith("/history") ? "history" : null;
+        const isStudentSelf = account.role === "Student" && targetSub === claims.sub;
+        if (!isStudentSelf) ownerGuard(account, assignment);
+        const member = isStudentSelf ? await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `CLASSROOM#${assignment.classroomId}`, SK: `MEMBER#${claims.sub}` }, ConsistentRead: true })) : null;
+        if (isStudentSelf && !member?.Item) return fail("FORBIDDEN", "You are not enrolled in this classroom.", 403);
+        if (suffix === "history") {
+          const [history, grades] = await Promise.all([
+            documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `ASSIGNMENT#${assignmentId}`, ":prefix": `SUBMISSION_HISTORY#${targetSub}#` }, ScanIndexForward: true })),
+            documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `ASSIGNMENT#${assignmentId}`, ":prefix": `GRADE#${targetSub}#` }, ScanIndexForward: true })),
+          ]);
+          const events = [...(history.Items ?? []), ...(grades.Items ?? [])].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+          return successResponse(isStudentSelf ? events.map(studentHistoryView) : events);
+        }
+        const submission = (await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION#${targetSub}` }, ConsistentRead: true }))).Item;
+        if (!submission) return fail("NOT_FOUND", "Submission not found.", 404);
+        return successResponse(isStudentSelf ? studentSubmissionView(submission) : submission);
       }
       if (method === "PATCH" && studentSub && path.endsWith("/grade")) return await gradeSubmission({ documentClient, assignment, assignmentId, studentSub: decodeURIComponent(studentSub), claims, account, body });
     }

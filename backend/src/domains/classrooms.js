@@ -50,7 +50,7 @@ export async function handleClassroomsRoute({ method, path, claims, account, doc
   try {
     if (method === "GET" && path === "/api/v1/classrooms") {
       const items = await listMemberships(documentClient, claims.sub);
-      return successResponse(items.map(({ classroomId, classroomName, name, role, joinedAt }) => ({ classroomId, name: classroomName ?? name, role: role ?? "owner", joinedAt })));
+      return successResponse(items.map(({ id, classroomId, classroomName, name, role, joinedAt }) => ({ id: classroomId ?? id, classroomId: classroomId ?? id, name: classroomName ?? name, role: role ?? "owner", joinedAt })));
     }
 
     if (method === "POST" && path === "/api/v1/classrooms") {
@@ -63,6 +63,7 @@ export async function handleClassroomsRoute({ method, path, claims, account, doc
         ...classroomKey(classroomId), id: classroomId, entityType: "CLASSROOM", name: payload.name.trim().slice(0, 120),
         description: typeof payload.description === "string" ? payload.description.trim().slice(0, 1000) : "",
         subject: typeof payload.subject === "string" ? payload.subject.trim().slice(0, 80) : "",
+        gradeLevel: typeof payload.gradeLevel === "string" ? payload.gradeLevel.trim().slice(0, 80) : "",
         ownerSub: claims.sub, ownerName: account.name ?? account.displayName ?? "Teacher", status: "active",
         inviteCode, memberCount: 0, createdAt: now, updatedAt: now,
         userPK: `USER#${claims.sub}`, userSK: `CLASSROOM#${classroomId}`,
@@ -124,8 +125,12 @@ export async function handleClassroomsRoute({ method, path, claims, account, doc
     }
     if (method === "PATCH" && segments.length === 4) {
       requireOwnership(account, classroom);
-      const allowed = ["name", "description", "subject"];
+      const allowed = ["name", "description", "subject", "gradeLevel"];
       const changes = Object.fromEntries(allowed.filter((key) => payload[key] !== undefined).map((key) => [key, typeof payload[key] === "string" ? payload[key].trim().slice(0, key === "description" ? 1000 : 120) : ""]));
+      if (payload.status !== undefined) {
+        if (!["active", "archived"].includes(payload.status)) return fail("VALIDATION_ERROR", "status must be active or archived.");
+        changes.status = payload.status;
+      }
       if (!Object.keys(changes).length) return fail("VALIDATION_ERROR", "Provide at least one editable classroom field.");
       const names = Object.fromEntries(Object.keys(changes).map((key) => [`#${key}`, key]));
       const values = Object.fromEntries(Object.entries(changes).map(([key, value]) => [`:${key}`, value]));

@@ -107,7 +107,7 @@ export function normalizeStudentLearningData({ progress = [], quizAttempts: sour
 export async function hydrateWorkspaceRepositories(legacyState) {
   if (IS_AWS_MODE) {
     const role = legacyState.profile?.role;
-    const [assignments, classroomMemberships, parentStudentConnections, progress, quizzes, activityHistory, registrationCodes, parentChildren] = await Promise.all([
+    const [assignments, classroomMemberships, parentStudentConnections, progress, quizzes, activityHistory, registrationCodes, parentChildren, questionRecords, teacherAnalytics] = await Promise.all([
       role === "Parent" ? Promise.resolve([]) : apiClient.get("/api/v1/assignments").then((r) => r.data || []),
       apiClient.get("/api/v1/classrooms").then((r) => r.data || []),
       role === "Teacher" ? Promise.resolve([]) : apiClient.get("/api/v1/parent/connections").then((r) => r.data || []),
@@ -116,6 +116,8 @@ export async function hydrateWorkspaceRepositories(legacyState) {
       role === "Student" ? fetchAllPages("/api/v1/learning/history") : Promise.resolve([]),
       role === "Admin" ? apiClient.get("/api/v1/registration-codes").then((r) => r.data?.codes || []) : Promise.resolve([]),
       role === "Parent" ? apiClient.get("/api/v1/parent/children").then((r) => r.data || []) : Promise.resolve([]),
+      ["Teacher", "Admin"].includes(role) ? apiClient.get("/api/v1/questions?includeArchived=true").then((r) => r.data || []) : Promise.resolve([]),
+      ["Teacher", "Admin"].includes(role) ? apiClient.get("/api/v1/analytics/overview").then((r) => r.data) : Promise.resolve(null),
     ]);
     const classrooms = await Promise.all(classroomMemberships.map(async (item) => {
       const classroomId = item.id || item.classroomId;
@@ -131,30 +133,58 @@ export async function hydrateWorkspaceRepositories(legacyState) {
       studentFirstName: item.studentFirstName || item.studentName || "Student",
       requestedAt: item.requestedAt || item.createdAt,
     }));
+    const normalizeQuestion = (item) => {
+      const options = item.choices || item.options || [];
+      const rawAnswer = item.correctAnswer ?? item.answer;
+      const type = ({ "multiple-choice": "Multiple Choice", "true-false": "True / False", "short-answer": "Short Answer", essay: "Short Answer" })[item.type] || item.type;
+    const correctAnswer = type === "True / False" ? (String(rawAnswer).toLowerCase() === "true" ? "True" : "False") : Number.isInteger(rawAnswer) ? options[rawAnswer] : typeof rawAnswer === "boolean" ? (rawAnswer ? "True" : "False") : rawAnswer;
+      return { ...item, questionId: item.questionId || item.id, question: item.question || item.prompt || item.title || "", choices: options, correctAnswer, type };
+    };
+    const normalizedQuestions = questionRecords.map((item) => ({
+      ...normalizeQuestion(item),
+      id: item.id,
+      creator: { email: item.ownerSub === legacyState.profile.id ? legacyState.profile.email : (role === "Teacher" ? legacyState.profile.email : item.ownerSub), name: item.ownerName || legacyState.profile.name },
+      archived: item.status === "archived",
+      currentVersion: item.currentVersion || 1,
+      versions: item.versions || [],
+    }));
     const normalizedAssignments = assignments.map((item) => ({
       ...item,
-      teacherEmail: item.teacherEmail || (role === "Teacher" ? legacyState.profile.email : ""),
+      teacherEmail: item.teacherEmail || (item.ownerSub === legacyState.profile.id ? legacyState.profile.email : item.ownerSub) || "",
       classId: item.classId || item.classroomId,
       className: item.className || item.classroomName || "",
       dueDate: item.dueDate || item.dueAt || "",
+      startDate: item.startDate || item.opensAt || "",
       allowLateSubmissions: item.allowLateSubmissions === true,
-      questionSnapshots: item.questionSnapshots || item.questions || [],
+      status: item.status === "closed" ? "archived" : item.status,
+      questions: (item.questions || []).map(normalizeQuestion),
+      questionSnapshots: (item.questionSnapshots || item.questions || []).map(normalizeQuestion),
     }));
-    const assignmentSubmissionsRaw = role === "Teacher"
+    const assignmentSubmissionsRaw = ["Teacher", "Admin"].includes(role)
       ? (await Promise.all(assignments.map((assignment) => apiClient.get(`/api/v1/assignments/${encodeURIComponent(assignment.id)}/submissions`).then((r) => r.data || [])))).flat()
-      : [];
+      : role === "Student"
+        ? (await Promise.all(assignments.map((assignment) => apiClient.get(`/api/v1/assignments/${encodeURIComponent(assignment.id)}/submissions/${encodeURIComponent(legacyState.profile.id)}`).then((r) => r.data).catch((error) => error.status === 404 ? null : Promise.reject(error))))).filter(Boolean)
+        : [];
     const assignmentSubmissions = assignmentSubmissionsRaw.map((item) => {
       const assignment = normalizedAssignments.find((candidate) => candidate.id === item.assignmentId);
       return {
         ...item,
-        studentEmail: item.studentEmail || item.studentSub,
+        studentEmail: item.studentEmail || (item.studentSub === legacyState.profile.id ? legacyState.profile.email : item.studentSub),
+        studentName: item.studentName || (item.studentSub === legacyState.profile.id ? legacyState.profile.name : "Student"),
+        studentProfile: item.studentProfile || {},
         questionSnapshots: item.questionSnapshots || assignment?.questions || [],
-        manualGrades: item.manualGrades || Object.fromEntries(Object.entries(item.grade?.questionGrades || {}).map(([id, score]) => [id, { score, feedback: "" }])),
-        score: item.score ?? item.grade?.earned ?? item.autoGrade?.earned ?? null,
+        questions: (item.questionSnapshots || assignment?.questions || []).map(normalizeQuestion),
+        manualGrades: item.manualGrades || Object.fromEntries(Object.entries(item.grade?.questionGrades || {}).map(([id, grade]) => [id, { score: typeof grade === "number" ? grade : grade.score, feedback: typeof grade === "object" ? grade.feedback || "" : "" }])),
+        autoScore: item.autoScore ?? item.autoGrade?.earned ?? null,
+        score: item.score ?? item.grade?.earned ?? (item.status === "graded" ? item.autoGrade?.earned : null) ?? null,
         totalPoints: item.totalPoints ?? item.grade?.possible ?? item.autoGrade?.possible ?? assignment?.totalPoints ?? 0,
         feedback: item.feedback || item.grade?.feedback || "",
       };
     });
+    const submissionsWithHistory = ["Teacher", "Student"].includes(role) ? await Promise.all(assignmentSubmissions.map(async (submission) => {
+      const history = await apiClient.get(`/api/v1/assignments/${encodeURIComponent(submission.assignmentId)}/submissions/${encodeURIComponent(submission.studentSub)}/history`).then((r) => r.data || []).catch(() => []);
+      return { ...submission, history };
+    })) : assignmentSubmissions;
     const parentOverviews = role === "Parent" ? Object.fromEntries(await Promise.all(parentChildren.map(async (child) => {
       const response = await apiClient.get(`/api/v1/parent/children/${encodeURIComponent(child.studentSub)}/overview`);
       return [child.studentSub, response.data];
@@ -162,19 +192,21 @@ export async function hydrateWorkspaceRepositories(legacyState) {
     return {
       ...legacyState,
       assignments: normalizedAssignments,
+      questionBank: normalizedQuestions,
+      teacherAnalytics,
       classrooms: classrooms.map((item) => ({
         ...item,
         id: item.id || item.classroomId,
         members: role === "Student" ? [legacyState.profile.email] : (Array.isArray(item.members) ? item.members.map((member) => typeof member === "string" ? member : member.studentSub) : []),
         invitations: Array.isArray(item.invitations) ? item.invitations : [],
         joinRequests: Array.isArray(item.joinRequests) ? item.joinRequests : [],
-        teacherEmail: item.teacherEmail || item.ownerSub || "",
+        teacherEmail: item.teacherEmail || (item.ownerSub === legacyState.profile.id ? legacyState.profile.email : item.ownerSub) || "",
         subject: item.subject || "",
         gradeLevel: item.gradeLevel || "",
         description: item.description || "",
       })),
       parentStudentConnections: connections,
-      assignmentSubmissions,
+      assignmentSubmissions: submissionsWithHistory,
       parentChildren,
       parentOverviews,
       ...learning,

@@ -53,11 +53,11 @@ function TeacherClassrooms({ state, context }) {
     .filter((item) => showArchived || item.status === "active");
   const accounts = getStoredAccounts(state);
 
-  const saveClass = (event) => {
+  const saveClass = async (event) => {
     event.preventDefault();
-    const result = editingId
+    const result = await (editingId
       ? context.updateClassroom(editingId, form)
-      : context.createClassroom(form);
+      : context.createClassroom(form));
     if (result.error) {
       setError(result.error);
       return;
@@ -84,8 +84,8 @@ function TeacherClassrooms({ state, context }) {
     setConfirmation("");
     setToast("");
   };
-  const archiveClass = (classroom) => {
-    const result = context.archiveClassroom(classroom.id);
+  const archiveClass = async (classroom) => {
+    const result = await context.archiveClassroom(classroom.id);
     if (result.error) {
       setToast("");
       setError(result.error);
@@ -155,6 +155,12 @@ function TeacherClassrooms({ state, context }) {
           </p>
         </div>
       </div>
+      {context.persistenceStatus !== "ready" && (
+        <p className="form-error" role="status">
+          {context.persistenceError?.message || `${t("Classroom data is", "Dữ liệu lớp học đang ở trạng thái")} ${context.persistenceStatus}.`}
+          {context.persistenceStatus === "blocked" && <Button type="button" variant="secondary" onClick={context.retryWorkspaceLoad}>{t("Retry", "Thử lại")}</Button>}
+        </p>
+      )}
       {toast && (
         <div className="plavsky-action-toast" role="status" aria-live="polite">
           <span>{toast}</span>
@@ -288,6 +294,18 @@ function TeacherClassrooms({ state, context }) {
                     {classroom.members.length} {t("enrolled", "đã tham gia")}
                   </span>
                 </div>
+                {classroom.inviteCode && classroom.status === "active" && (
+                  <div className="classroom-invite-form">
+                    <label>{t("Classroom invite code", "Mã mời vào lớp")}</label>
+                    <div className="classroom-inline-form">
+                      <code>{classroom.inviteCode}</code>
+                      <Button type="button" variant="secondary" onClick={async () => {
+                        try { await navigator.clipboard.writeText(classroom.inviteCode); setToast(t("Invite code copied.", "Đã sao chép mã mời.")); }
+                        catch { setToast(t("Copy is unavailable in this browser.", "Trình duyệt không hỗ trợ sao chép.")); }
+                      }}>{t("Copy code", "Sao chép mã")}</Button>
+                    </div>
+                  </div>
+                )}
                 <div className="classroom-card-actions">
                   <Button
                     variant="secondary"
@@ -304,7 +322,7 @@ function TeacherClassrooms({ state, context }) {
                     </Button>
                   )}
                 </div>
-                {classroom.status === "active" && (
+                {classroom.status === "active" && !IS_AWS_MODE && (
                   <div className="classroom-invite-form">
                     <label htmlFor={`invite-${classroom.id}`}>
                       {t(
@@ -415,6 +433,11 @@ function TeacherClassrooms({ state, context }) {
                           <span className="classroom-state approved">
                             enrolled
                           </span>
+                          <Button type="button" variant="ghost" onClick={async () => {
+                            if (!window.confirm(t("Remove this Student from the classroom?", "Xóa học sinh này khỏi lớp học?"))) return;
+                            const result = await context.removeClassroomMember(classroom.id, email);
+                            setToast(result.error || t("Student removed from the classroom.", "Đã xóa học sinh khỏi lớp."));
+                          }}>{t("Remove", "Xóa")}</Button>
                         </div>
                       );
                     })

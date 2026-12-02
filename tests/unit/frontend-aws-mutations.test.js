@@ -43,7 +43,30 @@ describe("AWS Parent onboarding and specialized workspace mutations", () => {
     await workspaceMutations.submitAssignment("assignment/1", { q1: "answer" });
     await workspaceMutations.gradeAssignment("assignment/1", "student/2", { q2: { score: 3 } }, "Good work");
     expect(post).toHaveBeenCalledWith("/api/v1/assignments/assignment%2F1/submissions", { answers: { q1: "answer" } });
-    expect(patch).toHaveBeenCalledWith("/api/v1/assignments/assignment%2F1/submissions/student%2F2/grade", { questionGrades: { q2: 3 }, earned: 3, feedback: "Good work" });
+    expect(patch).toHaveBeenCalledWith("/api/v1/assignments/assignment%2F1/submissions/student%2F2/grade", { questionGrades: { q2: { score: 3, feedback: "" } }, earned: 3, feedback: "Good work" });
+  });
+
+  it("maps Teacher classroom, versioned Question Bank, Assignment, draft, and analytics actions to domain endpoints", async () => {
+    const post = vi.spyOn(apiClient, "post").mockResolvedValue({ data: { id: "created" } });
+    const patch = vi.spyOn(apiClient, "patch").mockResolvedValue({ data: { id: "updated" } });
+    const put = vi.spyOn(apiClient, "put").mockResolvedValue({ data: { id: "draft" } });
+    const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: { classes: [] } });
+    await workspaceMutations.createClassroom({ name: "Web", subject: "Web", gradeLevel: "8", description: "Intro" });
+    await workspaceMutations.updateClassroom("class/1", { name: "Web II", gradeLevel: "9" });
+    await workspaceMutations.createQuestion({ question: "What is HTML?", type: "Multiple Choice", choices: ["A", "B"], correctAnswer: "A", subject: "Web", topic: "HTML", difficulty: "Easy" });
+    await workspaceMutations.archiveQuestion("question/1", true);
+    await workspaceMutations.createAssignment({ title: "HTML task", instructions: "Build a page", classId: "class/1", startDate: "2026-12-01T00:00:00.000Z", dueDate: "2099-01-01T00:00:00.000Z", allowLateSubmissions: true, questionSelections: [{ questionId: "q1", points: 3 }] });
+    await workspaceMutations.publishAssignment("assignment/1");
+    await workspaceMutations.saveAssignmentDraft("assignment/1", { q1: "A" });
+    await workspaceMutations.getTeacherAnalytics();
+    expect(post).toHaveBeenCalledWith("/api/v1/classrooms", { name: "Web", subject: "Web", gradeLevel: "8", description: "Intro" });
+    expect(patch).toHaveBeenCalledWith("/api/v1/classrooms/class%2F1", { name: "Web II", gradeLevel: "9" });
+    expect(post).toHaveBeenCalledWith("/api/v1/questions", expect.objectContaining({ title: "What is HTML?", prompt: "What is HTML?", type: "multiple-choice", options: ["A", "B"], answer: "A", subject: "Web", topic: "HTML" }));
+    expect(patch).toHaveBeenCalledWith("/api/v1/questions/question%2F1", { status: "archived" });
+    expect(post).toHaveBeenCalledWith("/api/v1/assignments", expect.objectContaining({ classroomId: "class/1", questionIds: ["q1"], questionPoints: { q1: 3 }, status: "draft" }));
+    expect(patch).toHaveBeenCalledWith("/api/v1/assignments/assignment%2F1", { status: "published" });
+    expect(put).toHaveBeenCalledWith("/api/v1/assignments/assignment%2F1/submissions/draft", { answers: { q1: "A" } });
+    expect(get).toHaveBeenCalledWith("/api/v1/analytics/overview");
   });
 
   it("maps quiz, progress, Parent decisions, and registration-code actions", async () => {
