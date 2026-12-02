@@ -73,7 +73,7 @@ export function AdminAccounts() {
       text.includes(query.trim().toLowerCase())
     );
   });
-  const changeStatus = (account) => {
+  const changeStatus = async (account) => {
     const nextStatus = account.status === "suspended" ? "active" : "suspended";
     if (
       !window.confirm(
@@ -81,7 +81,13 @@ export function AdminAccounts() {
       )
     )
       return;
-    const result = setAdminAccountStatus(account.email, nextStatus);
+    const result = await setAdminAccountStatus(account.email, nextStatus);
+    setActionError(result.error || "");
+  };
+  const changeRole = async (account, nextRole) => {
+    if (!roles.includes(nextRole) || nextRole === account.role) return;
+    if (!window.confirm(`${t("Change role", "Đổi vai trò")} ${account.email} ${t("to", "thành")} ${nextRole}?`)) return;
+    const result = await setAdminAccountStatus(account.email, nextRole);
     setActionError(result.error || "");
   };
   return (
@@ -222,6 +228,14 @@ export function AdminAccounts() {
                           Admin: "Quản trị viên",
                         }[account.role],
                       )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("Update role", "Cập nhật vai trò")}</dt>
+                    <dd>
+                      <select aria-label={`${t("Update role", "Cập nhật vai trò")} ${account.email}`} value={account.role} disabled={account.email === state.profile.email} onChange={(event) => changeRole(account, event.target.value)}>
+                        {roles.map((item) => <option key={item} value={item}>{t(item, { Student: "Học sinh", Teacher: "Giáo viên", Parent: "Phụ huynh", Admin: "Quản trị viên" }[item])}</option>)}
+                      </select>
                     </dd>
                   </div>
                   <div>
@@ -619,9 +633,9 @@ export function AdminFeedback() {
   );
   const setFilter = (key, value) =>
     setFilters((current) => ({ ...current, [key]: value }));
-  const save = (item, event) => {
+  const save = async (item, event) => {
     event.preventDefault();
-    const result = updateFeedback(item.id, {
+    const result = await updateFeedback(item.id, {
       status: event.currentTarget.elements.status.value,
       note: notes[item.id] || "",
     });

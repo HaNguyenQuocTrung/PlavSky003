@@ -136,3 +136,31 @@
 - **Deployment boundary / handover:** `VITE_APP_DATA_MODE=demo` remains the default (`src/config/appMode.js` and `.env.example` unchanged). No live Cognito/API Gateway/DynamoDB smoke test, SAM validation, AWS deployment, commit, or push was performed. The new AWS paths require a configured and deployed backend; frontend demo behavior remains local.
 - **Two-line handover summary:** Completed Teacher-facing classroom, Question Bank, Assignment, submission/grading, history, and analytics integration across `backend/src/domains/`, `src/context/DemoContext.jsx`, `src/repositories/`, `src/services/workspaceRepository.js`, and Teacher pages; preserved Student answer-key redaction and immutable question/grade history.
 - **Validation summary:** Production build passed; **114/114 unit tests** passed across 17 files; backend syntax and `git diff --check` passed; full Playwright E2E was not run; demo remains the default and no AWS deployment was performed.
+
+## 2026-12-02 — Parent, Admin, Notifications, Feedback & Mejin completion pass
+
+### Scope and invariants
+- Keep `VITE_APP_DATA_MODE=demo` as the default. Demo behavior remains the local-storage/demo path; AWS mode uses the `/api/v1/...` domain routes and workspace mutations.
+- Parent connection approval remains transactional: the per-Student `STUDENT#<sub>/APPROVED_PARENT` reservation is conditionally created in the same transaction as both connection-record updates. This is the single-approved-Parent invariant.
+- Parent AWS overview is authorized against that approved-parent marker and now includes lesson progress, goals, quiz attempt summaries (without raw answers or internal result keys), classroom assignments/submission status/grades/teacher feedback, and activity history.
+- Parent goal create/update/delete now uses the shared `/api/v1/goals` API in AWS mode and the existing demo actions in demo mode. Parent UI awaits the async mutations.
+- Admin AWS workspace hydration now retrieves paginated account-directory records and registration codes, plus feedback and Admin audit history. Account status changes use the authoritative Admin account PATCH route.
+- Feedback accepts authenticated and signed-out submissions. Signed-out POST is explicitly routed before Cognito account provisioning; feedback review remains Admin-only. Admin status/internal-note updates and their immutable audit event are committed in one DynamoDB transaction.
+- Notifications and Admin audit retrieval consume all DynamoDB query pages. Mark-all-read still writes bounded transactions in chunks of 25. The notification bell now exposes loading, empty, error, and retry states for refresh/read actions.
+- Mejin AWS requests select embedded vs standalone placement, cap forwarded history to 30 messages, and apply a server-side provider timeout. Provider keys remain server environment variables and are never included in responses.
+
+### Files changed in this pass
+- Backend: `backend/src/domains/parent.js`, `feedback.js`, `notifications.js`, `audit.js`, `mejin.js`, `handler.js`.
+- Frontend: `src/context/DemoContext.jsx`, `src/context/MejinContext.jsx`, `src/services/workspaceRepository.js`, `src/repositories/workspaceMutations.js`, `src/pages/ParentPages.jsx`, `src/pages/AdminManagement.jsx`, `src/components/GlobalFeedback.jsx`, `src/components/NotificationBell.jsx`.
+- Tests: `tests/unit/backend-phase2b.test.js`.
+
+### Validation
+- Final production build: passed (`npm run build`).
+- Final complete unit suite: 17 test files, 117 tests passed (`npm test`).
+- Final focused backend-domain suite: 17 tests passed (`tests/unit/backend-phase2b.test.js`).
+- `git diff --check`: passed. No full Playwright E2E was run, per request.
+
+### Known implementation notes
+- Parent assignment discovery follows the Student's `CLASSROOM#` memberships and the `ClassroomRecordsIndex` assignment records; assignment submissions are fetched per assignment and Student.
+- Parent goal text is represented in the shared goal record's description, with percentage progress represented by `currentValue/targetValue` (target 100).
+- Admin audit retrieval is actor-partitioned (`ADMIN#<adminSub>`); it returns the current Admin's immutable audit events.

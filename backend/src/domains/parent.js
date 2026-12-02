@@ -69,14 +69,35 @@ export async function handleParentRoute({ method, path, claims, account, documen
     if (overview && method === "GET") {
       requireRole(account, ["Parent"]); const studentSub = decodeURIComponent(overview[1]);
       if (!await isApprovedParent(documentClient, claims.sub, studentSub)) return fail("FORBIDDEN", "An approved Parent–Student connection is required.", 403);
-      const [profile, progress, goals, attempts] = await Promise.all([
+      const [profile, progress, goals, attempts, memberships, activity] = await Promise.all([
         documentClient.send(new GetCommand({ TableName: accountsTable(), Key: { PK: `ACCOUNT#${studentSub}`, SK: "PROFILE" }, ConsistentRead: true })),
         documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "PROGRESS#" } })),
         documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `STUDENT#${studentSub}`, ":prefix": "GOAL#" } })),
         documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `STUDENT#${studentSub}`, ":prefix": "QUIZATTEMPT#" }, ScanIndexForward: false })),
+        documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "CLASSROOM#" } })),
+        documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "ACTIVITY#" }, ScanIndexForward: false })),
       ]);
       if (!profile.Item || profile.Item.role !== "Student") return fail("NOT_FOUND", "Student not found.", 404);
-      return successResponse({ student: { studentId: profile.Item.studentId, displayName: profile.Item.displayName, xp: profile.Item.xp ?? 0 }, progress: progress.Items ?? [], goals: goals.Items ?? [], quizAttempts: (attempts.Items ?? []).map(({ answers, ...item }) => item) });
+      const assignmentGroups = await Promise.all(
+        (memberships.Items ?? []).map((membership) => documentClient.send(new QueryCommand({
+          TableName: recordsTable(), IndexName: "ClassroomRecordsIndex",
+          KeyConditionExpression: "classroomPK = :pk AND begins_with(classroomSK, :prefix)",
+          ExpressionAttributeValues: { ":pk": `CLASSROOM#${membership.classroomId}`, ":prefix": "ASSIGNMENT#" },
+        }))),
+      );
+      const assignedRecords = assignmentGroups.flatMap((result) => result.Items ?? []);
+      const assignmentRecords = await Promise.all([...new Map(assignedRecords.map((record) => [record.id, record])).values()].map(async (record) => {
+        const assignmentId = record.assignmentId || record.id;
+        if (!assignmentId) return null;
+        const [assignment, submission] = await Promise.all([
+          documentClient.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `ASSIGNMENT#${assignmentId}`, SK: "META" }, ConsistentRead: true })),
+          documentClient.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION#${studentSub}` }, ConsistentRead: true })),
+        ]);
+        if (!assignment.Item) return null;
+        const item = assignment.Item; const submitted = submission.Item;
+        return { id: item.id, title: item.title, className: item.classroomName || "", dueDate: item.dueAt || "", status: item.status, allowLateSubmissions: item.allowLateSubmissions === true, totalPoints: item.totalPoints ?? 0, submissionStatus: submitted?.status || "not_started", score: submitted?.grade?.earned ?? null, feedback: submitted?.grade?.feedback || "", submittedAt: submitted?.submittedAt || null, manualGrades: Object.fromEntries(Object.entries(submitted?.grade?.questionGrades || {}).map(([id, grade]) => [id, typeof grade === "number" ? { score: grade, feedback: "" } : grade])) };
+      }));
+      return successResponse({ student: { studentId: profile.Item.studentId, displayName: profile.Item.displayName, xp: profile.Item.xp ?? 0 }, progress: progress.Items ?? [], goals: goals.Items ?? [], quizAttempts: (attempts.Items ?? []).map(({ answers, results, ...item }) => item), assignments: assignmentRecords.filter(Boolean), history: (activity.Items ?? []).map(({ PK, SK, userPK, userSK, ...item }) => ({ ...item, id: item.activityId || item.id, date: item.createdAt })) });
     }
     return null;
   } catch (error) {

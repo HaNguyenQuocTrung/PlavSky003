@@ -49,6 +49,10 @@ export function createHandler({ client = documentClient } = {}) {
     }
 
     try {
+      // Feedback is intentionally available to signed-out visitors; review remains Admin-only.
+      if (method === "POST" && path === "/api/v1/feedback") {
+        return await handleFeedbackRoute({ method, path, claims: null, account: null, documentClient: client, body: parseBody(event) });
+      }
       const claims = extractCognitoClaims(event);
       let account;
       if (!routeIsProfile(method, path)) {

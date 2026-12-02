@@ -10,6 +10,7 @@ import { handleMejinRoute } from "../../backend/src/domains/mejin.js";
 import { recordAdminAudit } from "../../backend/src/domains/audit.js";
 import { handleLearningRoute } from "../../backend/src/domains/learning.js";
 import { handleAnalyticsRoute } from "../../backend/src/domains/analytics.js";
+import { createHandler } from "../../backend/src/handler.js";
 
 const claims = { sub: "student-1", email: "student@example.test" };
 const student = { role: "Student", cognitoSub: claims.sub, displayName: "Student" };
@@ -129,6 +130,26 @@ describe("Phase 2B / Phase 4 — serverless business domains", () => {
     expect(tx[2].Put.ConditionExpression).toContain("attribute_not_exists(PK)");
   });
 
+  it("returns connected Student assignment status and learning activity to the approved Parent without answer keys", async () => {
+    const send = vi.fn()
+      .mockResolvedValueOnce({ Item: { status: "approved", parentSub: parent.cognitoSub } })
+      .mockResolvedValueOnce({ Item: { role: "Student", studentId: "PPSE260001", displayName: "Learner", xp: 42 } })
+      .mockResolvedValueOnce({ Items: [{ pathId: "html", lessonId: "intro", completed: true }] })
+      .mockResolvedValueOnce({ Items: [] })
+      .mockResolvedValueOnce({ Items: [{ id: "attempt-1", quizId: "html-quiz", answers: { q1: 1 }, results: [{ correct: true }], grade: { earned: 2, possible: 3 }, createdAt: "2026-12-01T00:00:00.000Z" }] })
+      .mockResolvedValueOnce({ Items: [{ classroomId: "classroom-1" }] })
+      .mockResolvedValueOnce({ Items: [{ activityId: "activity-1", type: "LESSON_COMPLETED", lessonId: "intro", createdAt: "2026-12-01T00:00:00.000Z" }] })
+      .mockResolvedValueOnce({ Items: [{ id: "assignment-1", assignmentId: "assignment-1" }] })
+      .mockResolvedValueOnce({ Item: { id: "assignment-1", title: "HTML Basics", classroomName: "Web 101", dueAt: "2026-12-10T00:00:00.000Z", status: "published", totalPoints: 10 } })
+      .mockResolvedValueOnce({ Item: { status: "graded", submittedAt: "2026-12-01T00:00:00.000Z", grade: { earned: 8, possible: 10, feedback: "Good work", questionGrades: { q1: { score: 8, feedback: "Clear" } } }, answers: { q1: "private response" } } });
+    const response = await handleParentRoute({ method: "GET", path: `/api/v1/parent/children/${claims.sub}/overview`, claims: { sub: parent.cognitoSub }, account: parent, documentClient: { send } });
+    expect(response.statusCode).toBe(200);
+    expect(body(response).data.assignments[0]).toMatchObject({ id: "assignment-1", submissionStatus: "graded", score: 8, feedback: "Good work" });
+    expect(body(response).data.quizAttempts[0]).not.toHaveProperty("answers");
+    expect(body(response).data.quizAttempts[0]).not.toHaveProperty("results");
+    expect(body(response).data.history[0]).toMatchObject({ id: "activity-1", date: "2026-12-01T00:00:00.000Z" });
+  });
+
   it("allows an approved Parent to update and delete their linked Student's goals", async () => {
     const goal = { PK: `STUDENT#${claims.sub}`, SK: "GOAL#g1", id: "g1", studentSub: claims.sub, title: "Practice", deadline: "2099-01-01", targetValue: 5 };
     const updateSend = vi.fn().mockResolvedValueOnce({ Items: [{ studentSub: claims.sub, status: "approved" }] }).mockResolvedValueOnce({ Item: goal }).mockResolvedValueOnce({ Attributes: { ...goal, title: "Practice daily" } });
@@ -200,6 +221,27 @@ describe("Phase 2B / Phase 4 — serverless business domains", () => {
     const feedback = await handleFeedbackRoute({ method: "POST", path: "/api/v1/feedback", claims, account: student, documentClient: { send: feedbackSend }, body: { message: "A helpful note" } });
     expect(feedback.statusCode).toBe(201);
     expect(feedbackSend.mock.calls[0][0].input.Item).toMatchObject({ PK: "FEEDBACK", userSub: claims.sub, message: "A helpful note" });
+  });
+
+  it("lets Admin review feedback with an immutable audit event and keeps internal notes private", async () => {
+    const record = { PK: "FEEDBACK", SK: "ITEM#2026-12-02T00:00:00.000Z#feedback-1", id: "feedback-1", status: "New", statusHistory: [], internalNotes: [] };
+    const send = vi.fn().mockResolvedValueOnce({ Items: [record] }).mockResolvedValueOnce({});
+    const response = await handleFeedbackRoute({ method: "PATCH", path: "/api/v1/feedback/feedback-1", claims: { sub: "admin-1" }, account: { role: "Admin", cognitoSub: "admin-1" }, documentClient: { send }, body: { status: "In Review", note: "Investigating privately" } });
+    expect(response.statusCode).toBe(200);
+    const tx = send.mock.calls[1][0].input.TransactItems;
+    expect(tx[0].Update.ExpressionAttributeValues[":status"]).toBe("In Review");
+    expect(tx[0].Update.ExpressionAttributeValues[":notes"]).toEqual([expect.objectContaining({ note: "Investigating privately", createdBy: "admin-1" })]);
+    expect(tx[1].Put.Item).toMatchObject({ action: "feedback.updated", target: { feedbackId: "feedback-1" } });
+    const denied = await handleFeedbackRoute({ method: "PATCH", path: "/api/v1/feedback/feedback-1", claims, account: student, documentClient: { send: vi.fn() }, body: { status: "Closed" } });
+    expect(denied.statusCode).toBe(403);
+  });
+
+  it("accepts public feedback without a Cognito session", async () => {
+    const send = vi.fn().mockResolvedValueOnce({});
+    const handler = createHandler({ client: { send } });
+    const response = await handler({ rawPath: "/api/v1/feedback", requestContext: { http: { method: "POST" } }, body: JSON.stringify({ category: "Bug Report", subject: "Public form", description: "A visitor report", route: "/" }) });
+    expect(response.statusCode).toBe(201);
+    expect(send.mock.calls[0][0].input.Item).toMatchObject({ userSub: null, role: "Unauthenticated", subject: "Public form", description: "A visitor report" });
   });
 
   it("writes immutable Admin audit events and never exposes Mejin credentials in mock mode", async () => {

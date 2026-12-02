@@ -69,4 +69,12 @@ export const workspaceMutations = {
   createRegistrationCode: ({ role = "Teacher", expiresAt, maxUses = 1, label }) => data(apiClient.post("/api/v1/registration-codes", { role, expiresAt, maxUses, label })),
   revokeRegistrationCode: (code) => data(apiClient.post(`/api/v1/registration-codes/${pathId(code)}/revoke`, {})),
   redeemRegistrationCode: (code) => data(apiClient.post("/api/v1/registration-codes/redeem", { code: String(code || "").trim().toUpperCase() })),
+  submitFeedback: (value) => data(apiClient.post("/api/v1/feedback", value)),
+  listFeedback: () => data(apiClient.get("/api/v1/feedback")),
+  updateFeedback: (id, value) => data(apiClient.patch(`/api/v1/feedback/${pathId(id)}`, value)),
+  listAdminAudit: () => data(apiClient.get("/api/v1/admin/audit")),
+  createGoal: (value) => data(apiClient.post("/api/v1/goals", value)),
+  updateGoal: (id, value) => data(apiClient.patch(`/api/v1/goals/${pathId(id)}`, value)),
+  deleteGoal: (id) => data(apiClient.delete(`/api/v1/goals/${pathId(id)}`)),
+  updateAccount: (sub, value) => data(apiClient.patch(`/api/v1/admin/accounts/${pathId(sub)}`, value)),
 };

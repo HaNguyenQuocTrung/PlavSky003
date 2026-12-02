@@ -274,11 +274,31 @@ export function DemoProvider({ children }) {
       progress[item.pathId].push(item.lessonId);
     }
     const quizResults = Object.fromEntries((source.quizAttempts || []).map((attempt) => [attempt.quizId, { score: attempt.grade?.earned ?? 0, total: attempt.grade?.possible ?? 0, date: attempt.createdAt }]));
-    return { student: { name: source.student?.displayName || "Student", xp: source.student?.xp || 0 }, progress, quizResults, assignments: [], goals: source.goals || [] };
+    const history = (source.history || []).map((item) => ({ ...item, date: item.date || item.createdAt }));
+    return { student: { name: source.student?.displayName || "Student", xp: source.student?.xp || 0 }, progress, quizResults, quizAttempts: source.quizAttempts || [], assignments: source.assignments || [], history, goals: source.goals || [] };
   };
   const getParentGoalsForStudent = (studentId) => IS_AWS_MODE
-    ? (state.parentOverviews?.[studentId]?.goals || [])
+    ? (state.parentOverviews?.[studentId]?.goals || []).map((goal) => ({ ...goal, target: goal.description || `${goal.targetValue} ${goal.unit || ""}`.trim(), progress: Math.min(100, Math.round(((goal.currentValue || 0) / Math.max(1, goal.targetValue || 1)) * 100)), status: goal.status === "completed" ? "completed" : (goal.currentValue || 0) > 0 ? "in-progress" : "not-started" }))
     : getParentGoalsForStudentAction(studentId);
+  const saveParentGoalWorkspace = async (studentSub, goal) => {
+    if (!IS_AWS_MODE) return saveParentGoal(studentSub, goal);
+    if (state.authenticated !== true || state.profile.role !== "Parent") return { error: "Only an authenticated Parent can manage linked Student goals." };
+    const value = { title: goal.title, description: String(goal.target || goal.description || "").trim(), targetValue: 100, currentValue: Number(goal.progress || 0), unit: "%", type: "lessons", targetCount: 100, ...(goal.deadline ? { deadline: goal.deadline } : {}) };
+    try {
+      const saved = goal.id ? await workspaceMutations.updateGoal(goal.id, value) : await workspaceMutations.createGoal({ ...value, studentSub });
+      setState((current) => ({ ...current, parentOverviews: { ...current.parentOverviews, [studentSub]: { ...current.parentOverviews?.[studentSub], goals: goal.id ? (current.parentOverviews?.[studentSub]?.goals || []).map((item) => item.id === goal.id ? saved : item) : [saved, ...(current.parentOverviews?.[studentSub]?.goals || [])] } } }));
+      return { success: true, goal: saved };
+    } catch (error) { return { error: error.message }; }
+  };
+  const deleteParentGoalWorkspace = async (studentSub, goalId) => {
+    if (!IS_AWS_MODE) return deleteParentGoal(studentSub, goalId);
+    if (state.authenticated !== true || state.profile.role !== "Parent") return { error: "Only an authenticated Parent can manage linked Student goals." };
+    try {
+      await workspaceMutations.deleteGoal(goalId);
+      setState((current) => ({ ...current, parentOverviews: { ...current.parentOverviews, [studentSub]: { ...current.parentOverviews?.[studentSub], goals: (current.parentOverviews?.[studentSub]?.goals || []).filter((item) => item.id !== goalId) } } }));
+      return { success: true };
+    } catch (error) { return { error: error.message }; }
+  };
   const { createBankQuestion, updateBankQuestion, setBankQuestionArchived, getAssignmentsForCurrentUser, getAssignmentForCurrentUser, getStudentAssignmentSubmission, getTeacherAssignmentSubmissions, createAssignment, updateAssignment, publishAssignment: publishAssignmentAction, archiveAssignment, startStudentAssignment, saveStudentAssignmentProgress, submitStudentAssignment: submitStudentAssignmentAction, gradeAssignmentSubmission: gradeAssignmentSubmissionAction } = createAssessmentActions({ state, setState, persistenceStatus });
   const toUiQuestion = (item) => {
     const choices = item.choices || item.options || [];
@@ -384,6 +404,18 @@ export function DemoProvider({ children }) {
     } catch (error) { return { error: error.message }; }
   };
   const { setAdminAccountStatus, setAdminClassroomStatus, setAdminConnectionStatus, submitFeedback: submitFeedbackAction, updateFeedback, setAdminAssignmentArchived } = createAdminActions({ state, setState, persistenceStatus });
+  const setAdminAccountStatusWorkspace = async (accountId, statusOrRole) => {
+    if (!IS_AWS_MODE) return setAdminAccountStatus(accountId, statusOrRole);
+    if (state.authenticated !== true || state.profile.role !== "Admin") return { error: "Only an authenticated Admin can manage accounts." };
+    const account = state.accounts.find((item) => item.profile?.id === accountId || item.email === accountId);
+    if (!account) return { error: "Account not found. Refresh the directory and try again." };
+    const value = ["Student", "Teacher", "Parent", "Admin"].includes(statusOrRole) ? { role: statusOrRole } : { status: statusOrRole };
+    try {
+      const updated = await workspaceMutations.updateAccount(account.profile.id, value);
+      setState((current) => ({ ...current, accounts: current.accounts.map((item) => item.profile?.id === account.profile.id ? { ...item, role: updated.role, status: updated.status, profile: { ...item.profile, role: updated.role } } : item) }));
+      return { success: true };
+    } catch (error) { return { error: error.message }; }
+  };
   const createTeacherRegistrationCode = async (details) => {
     if (IS_AWS_MODE) {
       try {
@@ -530,10 +562,27 @@ export function DemoProvider({ children }) {
     if (result.success && submission) notify(submission.studentEmail, "Student", "graded", { en: "Assignment reviewed", vi: "Bài tập đã được nhận xét" }, { en: `${assignment?.title || "Your assignment"} has been reviewed by ${state.profile.name}.`, vi: `${assignment?.title || "Bài tập của bạn"} đã được ${state.profile.name} nhận xét.` }, "/assignments", assignmentId);
     return result;
   };
-  const submitFeedback = (details) => {
+  const submitFeedback = async (details) => {
+    if (IS_AWS_MODE) {
+      const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+      try {
+        const result = await workspaceMutations.submitFeedback(details);
+        return { success: true, feedbackId: result.id };
+      } catch (error) { return { error: error.message }; }
+    }
     const result = submitFeedbackAction(details);
     if (result.success) notifyAdmins("feedback", { en: "New feedback", vi: "Phản hồi mới" }, { en: `${details.subject} was submitted for review.`, vi: `Phản hồi ${details.subject} đang chờ xem xét.` }, "/admin/feedback", result.feedbackId);
     return result;
+  };
+  const updateFeedbackWorkspace = async (feedbackId, changes) => {
+    if (!IS_AWS_MODE) return updateFeedback(feedbackId, changes);
+    if (state.authenticated !== true || state.profile.role !== "Admin") return { error: "Only an authenticated Admin can manage feedback." };
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    try {
+      const updated = await workspaceMutations.updateFeedback(feedbackId, changes);
+      setState((current) => ({ ...current, feedback: current.feedback.map((item) => item.id === feedbackId ? { ...item, ...updated } : item) }));
+      return { success: true };
+    } catch (error) { return { error: error.message }; }
   };
   const registerTeacherAccount = (...args) => {
     const result = registerTeacherAccountAction(...args);
@@ -764,7 +813,7 @@ export function DemoProvider({ children }) {
       createClassroom: createClassroomWorkspace,
       updateClassroom: updateClassroomWorkspace,
       archiveClassroom: archiveClassroomWorkspace,
-      setAdminAccountStatus,
+      setAdminAccountStatus: setAdminAccountStatusWorkspace,
       setAdminClassroomStatus,
       setAdminConnectionStatus,
       inviteStudentToClass,
@@ -777,7 +826,7 @@ export function DemoProvider({ children }) {
       revokeTeacherRegistrationCode,
       registerTeacherAccount,
       submitFeedback,
-      updateFeedback,
+      updateFeedback: updateFeedbackWorkspace,
       createBankQuestion: createBankQuestionWorkspace,
       updateBankQuestion: updateBankQuestionWorkspace,
       setBankQuestionArchived: setBankQuestionArchivedWorkspace,
@@ -799,8 +848,8 @@ export function DemoProvider({ children }) {
       getParentConnectedStudents,
       getParentStudentOverview,
       getParentGoalsForStudent,
-      saveParentGoal,
-      deleteParentGoal,
+      saveParentGoal: saveParentGoalWorkspace,
+      deleteParentGoal: deleteParentGoalWorkspace,
       logout,
       resetDemoWorkspace,
       persistenceStatus,

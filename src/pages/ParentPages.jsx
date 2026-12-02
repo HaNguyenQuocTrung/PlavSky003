@@ -659,7 +659,7 @@ function ParentGoals({ data }) {
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [form]);
-  const save = (event) => {
+  const save = async (event) => {
     event.preventDefault();
     if (!form.title.trim() || !form.target.trim()) {
       setError(
@@ -676,7 +676,7 @@ function ParentGoals({ data }) {
       );
       return;
     }
-    const result = data.saveParentGoal(data.activeEmail, form);
+    const result = await data.saveParentGoal(data.activeEmail, form);
     if (result.error) {
       setError(
         data.preferences.language === "VI"
@@ -871,7 +871,7 @@ function ParentGoals({ data }) {
                   <div className="parent-goal-actions">
                     <Button
                       variant="secondary"
-                      onClick={() => {
+                      onClick={async () => {
                         setForm({ ...goal });
                         setError("");
                       }}
@@ -881,13 +881,13 @@ function ParentGoals({ data }) {
                     </Button>
                     <Button
                       variant="ghost"
-                      onClick={() => {
+                      onClick={async () => {
                         if (
                           window.confirm(
                             data.tr("Delete this goal?", "Xóa mục tiêu này?"),
                           )
                         )
-                          data.deleteParentGoal(data.activeEmail, goal.id);
+                          await data.deleteParentGoal(data.activeEmail, goal.id);
                       }}
                     >
                       {data.tr("Delete", "Xóa")}

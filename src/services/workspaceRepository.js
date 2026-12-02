@@ -24,6 +24,8 @@ export async function fetchAllPages(resourcePath, client = apiClient) {
     const query = cursor ? `?limit=100&cursor=${encodeURIComponent(cursor)}` : "?limit=100";
     const response = await client.get(`${resourcePath}${query}`);
     if (Array.isArray(response.data)) records.push(...response.data);
+    else if (Array.isArray(response.data?.accounts)) records.push(...response.data.accounts);
+    else if (Array.isArray(response.data?.codes)) records.push(...response.data.codes);
     cursor = response.meta?.nextCursor || null;
     if (cursor && seen.has(cursor)) throw new Error(`Pagination cursor repeated while loading ${resourcePath}.`);
     if (cursor) seen.add(cursor);
@@ -107,17 +109,20 @@ export function normalizeStudentLearningData({ progress = [], quizAttempts: sour
 export async function hydrateWorkspaceRepositories(legacyState) {
   if (IS_AWS_MODE) {
     const role = legacyState.profile?.role;
-    const [assignments, classroomMemberships, parentStudentConnections, progress, quizzes, activityHistory, registrationCodes, parentChildren, questionRecords, teacherAnalytics] = await Promise.all([
+    const [assignments, classroomMemberships, parentStudentConnections, progress, quizzes, activityHistory, registrationCodes, parentChildren, questionRecords, teacherAnalytics, feedback, adminAudit, adminAccounts] = await Promise.all([
       role === "Parent" ? Promise.resolve([]) : apiClient.get("/api/v1/assignments").then((r) => r.data || []),
       apiClient.get("/api/v1/classrooms").then((r) => r.data || []),
       role === "Teacher" ? Promise.resolve([]) : apiClient.get("/api/v1/parent/connections").then((r) => r.data || []),
       ["Student", "Admin"].includes(role) ? fetchAllPages("/api/v1/learning/progress") : Promise.resolve([]),
       ["Student", "Admin"].includes(role) ? fetchAllPages("/api/v1/quizzes/attempts") : Promise.resolve([]),
       role === "Student" ? fetchAllPages("/api/v1/learning/history") : Promise.resolve([]),
-      role === "Admin" ? apiClient.get("/api/v1/registration-codes").then((r) => r.data?.codes || []) : Promise.resolve([]),
+      role === "Admin" ? fetchAllPages("/api/v1/registration-codes") : Promise.resolve([]),
       role === "Parent" ? apiClient.get("/api/v1/parent/children").then((r) => r.data || []) : Promise.resolve([]),
       ["Teacher", "Admin"].includes(role) ? apiClient.get("/api/v1/questions?includeArchived=true").then((r) => r.data || []) : Promise.resolve([]),
       ["Teacher", "Admin"].includes(role) ? apiClient.get("/api/v1/analytics/overview").then((r) => r.data) : Promise.resolve(null),
+      role === "Admin" ? apiClient.get("/api/v1/feedback").then((r) => r.data || []) : Promise.resolve([]),
+      role === "Admin" ? apiClient.get("/api/v1/admin/audit").then((r) => r.data || []) : Promise.resolve([]),
+      role === "Admin" ? fetchAllPages("/api/v1/admin/accounts") : Promise.resolve([]),
     ]);
     const classrooms = await Promise.all(classroomMemberships.map(async (item) => {
       const classroomId = item.id || item.classroomId;
@@ -209,9 +214,11 @@ export async function hydrateWorkspaceRepositories(legacyState) {
       assignmentSubmissions: submissionsWithHistory,
       parentChildren,
       parentOverviews,
+      feedback,
+      adminActivity: adminAudit.map((item) => ({ id: item.id, action: item.action, recordType: item.target?.feedbackId ? "feedback" : item.target?.userSub ? "account" : item.target?.codeHash ? "registration_code" : "admin", recordId: item.target?.feedbackId || item.target?.userSub || item.target?.codeHash || "", summary: String(item.action || "Admin action").replaceAll(".", " "), actorName: legacyState.profile?.name || "Admin", actorEmail: legacyState.profile?.email || "", timestamp: item.createdAt, changes: item.changes })),
       ...learning,
       teacherRegistrationCodes: registrationCodes.map((item) => ({ ...item, id: item.codeHash || item.id, code: item.codeHash || item.id, expiresOn: item.expiresAt?.slice(0, 10), usageCount: item.usedCount || 0 })),
-      accounts: [],
+      accounts: adminAccounts.map((item) => ({ email: item.email, role: item.role, status: item.status, profile: { id: item.cognitoSub, email: item.email, role: item.role, name: item.displayName, studentId: item.studentId }, createdAt: item.createdAt, updatedAt: item.updatedAt })),
     };
   }
   const names = Object.keys(repositories);

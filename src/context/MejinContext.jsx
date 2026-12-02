@@ -159,8 +159,8 @@ export function MejinProvider({ children }) {
     const conversationId = readConversationId(currentUserId, scopeKey) || (IS_AWS_MODE ? (globalThis.crypto?.randomUUID?.() || `mejin-${Date.now()}-${Math.random().toString(36).slice(2)}`) : null);
     const body = {
       ...(IS_AWS_MODE ? {
-        messages: [...messages.filter((item) => item.scope === scopeKey), userMessage].map((item) => ({ role: item.role === "mejin" ? "assistant" : "user", content: item.content })),
-        placement: "standalone", conversationId, context: lessonContextFrom(context),
+        messages: [...messages.filter((item) => item.scope === scopeKey), userMessage].slice(-30).map((item) => ({ role: item.role === "mejin" ? "assistant" : "user", content: item.content })),
+        placement: context.lessonId ? "embedded" : "standalone", conversationId, context: lessonContextFrom(context),
       } : { ownerId: currentUserId, mode: "plavsky_tutor", message: content, conversationId, lessonContext: lessonContextFrom(context) }),
     };
 
