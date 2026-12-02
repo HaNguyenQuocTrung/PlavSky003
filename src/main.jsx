@@ -21,8 +21,8 @@ import "./styles/settings.css";
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>
-      <DemoProvider>
-        <AuthProvider>
+      <AuthProvider>
+        <DemoProvider>
         <SettingsProvider>
           <MejinProvider>
             <GoalsProvider>
@@ -30,8 +30,8 @@ createRoot(document.getElementById("root")).render(
             </GoalsProvider>
           </MejinProvider>
         </SettingsProvider>
-        </AuthProvider>
-      </DemoProvider>
+        </DemoProvider>
+      </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>,
 );

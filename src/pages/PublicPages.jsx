@@ -5,6 +5,8 @@ import { paths, pathIcon } from "../data/learningData";
 import { AuthLayout } from "../layouts/Layouts";
 import { useSettings } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
+import { IS_AWS_MODE } from "../config/appMode";
+import { workspaceMutations } from "../repositories/workspaceMutations";
 import { createParentConnectionRequest } from "../context/demo/parentDomain";
 import { createDemoCredential, createEmailOtp, createLoginLockout, getPasswordRequirements, normalizeEmail, readRememberedEmail, verifyDemoCredential, verifyEmailOtp, writeRememberedEmail } from "../domain/authDomain";
 import {
@@ -287,7 +289,7 @@ function AuthForm({ register = false }) {
   const nav = useNavigate();
   const { preferences } = useSettings();
   const language = preferences.language;
-  const { configured, session, signInWithGoogle, signInWithPassword, signUp, verifyOtp, resendOtp, signOut } = useAuth();
+  const { configured, session, signInWithGoogle, signInWithPassword, signUp, verifyOtp, resendOtp, signOut, refreshProfile, activateParent } = useAuth();
   const {
     state,
     setState,
@@ -357,6 +359,31 @@ function AuthForm({ register = false }) {
 
   const completeRegistration = async () => {
     const registration = pendingRegistration;
+    if (IS_AWS_MODE) {
+      let parentConnectionError = "";
+      try {
+        const { data: signedIn, error: signInError } = await signInWithPassword({ email: registration.profile.email, password: registration.password });
+        if (signInError || !signedIn?.user) throw signInError || new Error("Cognito sign-in failed after verification.");
+        if (registration.profile.role === "Teacher") {
+          await workspaceMutations.redeemRegistrationCode(registration.registrationCode);
+        }
+        if (registration.profile.role === "Parent") {
+          const studentId = String(registration.profile.learnerEmail || "").trim().toUpperCase();
+          if (studentId && !/^PPSE\d{6}$/.test(studentId)) throw new Error(t("Enter the Student ID in PPSE###### format to request a connection.", "Vui lòng nhập Student ID theo định dạng PPSE###### để gửi yêu cầu kết nối."));
+          const parentActivation = await activateParent(studentId || undefined);
+          parentConnectionError = parentActivation.connectionError || "";
+        }
+        const account = await refreshProfile();
+        setState((current) => ({ ...current, profile: { id: account.cognitoSub, name: account.displayName, email: account.email, role: account.role, studentId: account.studentId, ...account }, authenticated: true, accounts: [] }));
+        nav(parentConnectionError ? "/parent/connections" : "/dashboard", {
+          replace: true,
+          ...(parentConnectionError ? { state: { onboardingMessage: t(`Your Parent account is active, but the connection request failed: ${parentConnectionError}. You can send it again here.`, `Tài khoản Parent đã được kích hoạt nhưng yêu cầu kết nối thất bại: ${parentConnectionError}. Bạn có thể gửi lại tại đây.`) } } : {}),
+        });
+      } catch (registrationError) {
+        setError(registrationError.message || t("Registration could not be completed. Please try again.", "Không thể hoàn tất đăng ký. Vui lòng thử lại."));
+      }
+      return;
+    }
     if (!configured) {
       try { sessionStorage.setItem(`plavsky_demo_credential:${registration.profile.email}`, await createDemoCredential(registration.password)); } catch { return setError(t("Secure local credential storage is unavailable in this browser.", "Không thể lưu thông tin đăng nhập an toàn trong trình duyệt này.")); }
     }
@@ -486,7 +513,7 @@ function AuthForm({ register = false }) {
         (!data.organization.trim() || !data.registrationCode.trim())) ||
       (register &&
         data.role === "Parent" &&
-        (!(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.learnerEmail.trim()) || /^PPSE\d{6}$/i.test(data.learnerEmail.trim())) ||
+        (!(IS_AWS_MODE ? (!data.learnerEmail.trim() || /^PPSE\d{6}$/i.test(data.learnerEmail.trim())) : (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.learnerEmail.trim()) || /^PPSE\d{6}$/i.test(data.learnerEmail.trim()))) ||
           !data.relationship))
     )
       return setError(
@@ -506,12 +533,12 @@ function AuthForm({ register = false }) {
           account.profile?.studentId?.toUpperCase() === data.learnerEmail.trim().toUpperCase()
         ))
       : null;
-    if (register && data.role === "Teacher") {
+    if (register && data.role === "Teacher" && !IS_AWS_MODE) {
       const code = (state.teacherRegistrationCodes || []).find((item) => item.code === data.registrationCode.trim().toUpperCase());
       const codeStatus = !code ? "invalid" : code.status === "revoked" ? "revoked" : new Date(`${code.expiresOn}T23:59:59`).getTime() < Date.now() ? "expired" : code.usageCount >= code.maxUses ? "exhausted" : "active";
       if (codeStatus !== "active") return setError(t("A valid, active Admin-issued Teacher Registration Code is required.", "Cần mã đăng ký giáo viên hợp lệ, còn hiệu lực do Admin cấp."));
     }
-    if (register && data.role === "Parent" && !selectedStudent)
+    if (register && data.role === "Parent" && !selectedStudent && !IS_AWS_MODE)
       return setError(t("No existing Student account matches that email or Student ID.", "Không tìm thấy tài khoản Student hiện có khớp với email hoặc mã Student ID này."));
     if (!register) {
       if (configured) {
@@ -755,7 +782,7 @@ function AuthForm({ register = false }) {
         {register && data.role === "Parent" && (
           <>
             <label>
-              {t("Student email or Student ID", "Email hoặc mã Student ID")}
+              {IS_AWS_MODE ? t("Student ID", "Mã Student ID") : t("Student email or Student ID", "Email hoặc mã Student ID")}
               <input
                 type="text"
                 autoComplete="off"

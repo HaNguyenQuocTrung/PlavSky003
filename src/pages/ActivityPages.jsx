@@ -365,11 +365,12 @@ export function QuizAttempt() {
   indexRef.current = index;
   const answersRef = useRef(answers);
   answersRef.current = answers;
-  const submit = () => {
+  const submit = async () => {
     if (!quiz) return;
     if (Object.keys(answersRef.current).length < quiz.questions.length) return;
     const result = gradeQuizAttempt(quiz.questions, answersRef.current);
-    saveQuiz(quiz.id, result.score, result.total, answersRef.current);
+    const saved = await saveQuiz(quiz.id, result.score, result.total, answersRef.current);
+    if (saved?.error) return;
     nav(`/quizzes/${quiz.id}/result`, {
       state: { answers: answersRef.current, score: result.score },
     });

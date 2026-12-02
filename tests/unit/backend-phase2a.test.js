@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ensureAccountProvisioned, handleUsersRoute } from "../../backend/src/domains/users.js";
+import { activateParent, ensureAccountProvisioned, handleUsersRoute } from "../../backend/src/domains/users.js";
 import { redeemRegistrationCode } from "../../backend/src/domains/registration.js";
 import { handleClassroomsRoute } from "../../backend/src/domains/classrooms.js";
 import { handleLearningRoute } from "../../backend/src/domains/learning.js";
@@ -11,6 +11,78 @@ const profile = { PK: "ACCOUNT#cognito-student-1", SK: "PROFILE", cognitoSub: cl
 const bodyOf = (response) => JSON.parse(response.body);
 
 describe("Phase 1 — account provisioning and registration governance", () => {
+  it("allows an eligible Student to activate Parent with an authoritative role update", async () => {
+    const parentProfile = { ...profile, role: "Parent", roleStatusSK: "Parent#active#2026-12-02T00:00:00.000Z#cognito-student-1" };
+    const send = vi.fn()
+      .mockResolvedValueOnce({ Item: profile })
+      .mockResolvedValueOnce({ Items: [] })
+      .mockResolvedValueOnce({ Items: [] })
+      .mockResolvedValueOnce({ Attributes: parentProfile });
+    const response = await activateParent({ documentClient: { send }, accountsTable: "PlavSkyAccounts", recordsTable: "PlavSkyRecords", claims, now: new Date("2026-12-02T00:00:00.000Z") });
+    expect(response.statusCode).toBe(200);
+    expect(bodyOf(response).data.role).toBe("Parent");
+    expect(send.mock.calls[3][0].input.ConditionExpression).toContain("#role = :student");
+    expect(send.mock.calls[3][0].input.ConditionExpression).toContain("classroomEnrollmentCount = :zero");
+    expect(send.mock.calls[3][0].input.ConditionExpression).toContain("assignmentSubmissionCount = :zero");
+    expect(send.mock.calls[3][0].input.ExpressionAttributeValues[":parent"]).toBe("Parent");
+  });
+
+  it("blocks Parent activation after enrollment or submission and rejects privileged roles", async () => {
+    const enrolled = vi.fn()
+      .mockResolvedValueOnce({ Item: profile })
+      .mockResolvedValueOnce({ Items: [{ classroomId: "class-1" }] });
+    const denied = await activateParent({ documentClient: { send: enrolled }, accountsTable: "PlavSkyAccounts", recordsTable: "PlavSkyRecords", claims });
+    expect(denied.statusCode).toBe(409);
+    expect(enrolled).toHaveBeenCalledTimes(3);
+
+    const submitted = vi.fn()
+      .mockResolvedValueOnce({ Item: profile })
+      .mockResolvedValueOnce({ Items: [] })
+      .mockResolvedValueOnce({ Items: [{ id: "submission-1" }] });
+    const submissionDenied = await activateParent({ documentClient: { send: submitted }, accountsTable: "PlavSkyAccounts", recordsTable: "PlavSkyRecords", claims });
+    expect(submissionDenied.statusCode).toBe(409);
+    expect(submitted).toHaveBeenCalledTimes(3);
+
+    const privileged = vi.fn().mockResolvedValueOnce({ Item: { ...profile, role: "Teacher" } });
+    const forbidden = await activateParent({ documentClient: { send: privileged }, accountsTable: "PlavSkyAccounts", recordsTable: "PlavSkyRecords", claims });
+    expect(forbidden.statusCode).toBe(403);
+    expect(privileged).toHaveBeenCalledTimes(1);
+
+    for (const role of ["Teacher", "Admin"]) {
+      const privilegedAccount = vi.fn().mockResolvedValueOnce({ Item: { ...profile, role } });
+      const deniedRole = await activateParent({ documentClient: { send: privilegedAccount }, accountsTable: "PlavSkyAccounts", recordsTable: "PlavSkyRecords", claims });
+      expect(deniedRole.statusCode).toBe(403);
+      expect(bodyOf(deniedRole).error.code).toBe("ROLE_CHANGE_FORBIDDEN");
+      expect(privilegedAccount).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("routes POST /users/me/activate-parent through the authenticated user domain", async () => {
+    const parentProfile = { ...profile, role: "Parent" };
+    const send = vi.fn()
+      .mockResolvedValueOnce({ Item: profile })
+      .mockResolvedValueOnce({ Items: [] })
+      .mockResolvedValueOnce({ Items: [] })
+      .mockResolvedValueOnce({ Attributes: parentProfile });
+    const response = await handleUsersRoute({
+      documentClient: { send }, accountsTable: "PlavSkyAccounts", claims,
+      event: { rawPath: "/api/v1/users/me/activate-parent", requestContext: { http: { method: "POST" } }, body: "{}" },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(bodyOf(response).data.role).toBe("Parent");
+    expect(send.mock.calls.map(([command]) => command.constructor.name)).toEqual([
+      "GetCommand", "QueryCommand", "QueryCommand", "UpdateCommand",
+    ]);
+  });
+
+  it("keeps an already-Parent account activation idempotent without querying enrollment data", async () => {
+    const send = vi.fn().mockResolvedValueOnce({ Item: { ...profile, role: "Parent" } });
+    const response = await activateParent({ documentClient: { send }, accountsTable: "PlavSkyAccounts", recordsTable: "PlavSkyRecords", claims });
+    expect(response.statusCode).toBe(200);
+    expect(bodyOf(response).data.role).toBe("Parent");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("transactionally provisions a Student profile and reserves a unique PPSE###### ID on first login", async () => {
     const send = vi.fn()
       .mockResolvedValueOnce({})
@@ -119,15 +191,15 @@ describe("Phase 1 — account provisioning and registration governance", () => {
     expect(send.mock.calls.some(([command]) => command.constructor.name === "TransactWriteCommand")).toBe(true);
   });
 
-  it("keeps unimplemented Phase 2B routes explicit as 501 NOT_IMPLEMENTED", async () => {
+  it("dispatches newly implemented Phase 2B assignment routes instead of returning 501", async () => {
     const send = vi.fn().mockResolvedValue({ Item: { ...profile, role: "Student", status: "active" } });
     const api = createHandler({ client: { send } });
     const response = await api({
       rawPath: "/api/v1/assignments",
       requestContext: { http: { method: "GET" }, authorizer: { jwt: { claims: { sub: claims.sub } } } },
     });
-    expect(response.statusCode).toBe(501);
-    expect(bodyOf(response).error.code).toBe("NOT_IMPLEMENTED");
+    expect(response.statusCode).toBe(200);
+    expect(bodyOf(response)).toHaveProperty("data");
   });
 });
 
@@ -149,6 +221,8 @@ describe("Phase 2A — classrooms and enrollments", () => {
       PK: "CLASSROOM#class-1", SK: `MEMBER#${claims.sub}`, userPK: `USER#${claims.sub}`,
     });
     expect(transaction.input.TransactItems[0].Put.ConditionExpression).toContain("attribute_not_exists(PK)");
+    expect(transaction.input.TransactItems[2].Update.Key).toEqual({ PK: `ACCOUNT#${claims.sub}`, SK: "PROFILE" });
+    expect(transaction.input.TransactItems[2].Update.UpdateExpression).toContain("classroomEnrollmentCount");
   });
 
   it("limits roster reads to the classroom owner or an Admin", async () => {

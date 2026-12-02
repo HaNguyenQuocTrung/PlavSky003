@@ -5,6 +5,16 @@ import { ensureAccountProvisioned, handleUsersRoute } from "./domains/users.js";
 import { handleRegistrationRoute } from "./domains/registration.js";
 import { handleClassroomsRoute } from "./domains/classrooms.js";
 import { handleLearningRoute } from "./domains/learning.js";
+import { handleQuestionsRoute } from "./domains/questions.js";
+import { handleAssignmentsRoute } from "./domains/assignments.js";
+import { handleSubmissionsRoute } from "./domains/submissions.js";
+import { handleParentRoute } from "./domains/parent.js";
+import { handleGoalsRoute } from "./domains/goals.js";
+import { handleAnalyticsRoute } from "./domains/analytics.js";
+import { handleNotificationsRoute } from "./domains/notifications.js";
+import { handleFeedbackRoute } from "./domains/feedback.js";
+import { handleMejinRoute } from "./domains/mejin.js";
+import { handleAdminAuditRoute } from "./domains/audit.js";
 
 const documentClient = getDocumentClient();
 const accountsTable = () => process.env.ACCOUNTS_TABLE ?? "PlavSkyAccounts";
@@ -49,7 +59,12 @@ export function createHandler({ client = documentClient } = {}) {
         method, path, event, claims, account, documentClient: client,
         body: parseBody(event), query: event?.queryStringParameters ?? {},
       };
-      for (const dispatch of [handleUsersRoute, handleRegistrationRoute, handleClassroomsRoute, handleLearningRoute]) {
+      for (const dispatch of [
+        handleUsersRoute, handleRegistrationRoute, handleClassroomsRoute, handleLearningRoute,
+        handleQuestionsRoute, handleAssignmentsRoute, handleSubmissionsRoute,
+        handleParentRoute, handleGoalsRoute, handleAnalyticsRoute,
+        handleNotificationsRoute, handleFeedbackRoute, handleMejinRoute, handleAdminAuditRoute,
+      ]) {
         const response = await dispatch(context);
         if (response) return response;
       }

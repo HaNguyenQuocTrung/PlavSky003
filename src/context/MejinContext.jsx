@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useDemo } from "./DemoContext";
 import { createMejinResponse } from "../data/mejinResponses";
 import { useSettings } from "./SettingsContext";
+import { IS_AWS_MODE } from "../config/appMode";
+import { apiClient } from "../services/apiClient";
 
 const MejinContext = createContext(null);
 const REQUEST_TIMEOUT_MS = 20000;
@@ -50,7 +52,7 @@ function lessonContextFrom(value) {
 }
 
 function responseText(payload) {
-  const value = payload?.message ?? payload?.response ?? payload?.assistantMessage;
+  const value = payload?.reply ?? payload?.message ?? payload?.response ?? payload?.assistantMessage;
   if (typeof value === "string") return value.trim().slice(0, 12000);
   if (value && typeof value.content === "string") return value.content.trim().slice(0, 12000);
   return "";
@@ -154,27 +156,29 @@ export function MejinProvider({ children }) {
     const controller = new AbortController();
     activeRequest.current = controller;
     const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    const conversationId = readConversationId(currentUserId, scopeKey);
+    const conversationId = readConversationId(currentUserId, scopeKey) || (IS_AWS_MODE ? (globalThis.crypto?.randomUUID?.() || `mejin-${Date.now()}-${Math.random().toString(36).slice(2)}`) : null);
     const body = {
-      ownerId: currentUserId,
-      mode: "plavsky_tutor",
-      message: content,
-      conversationId,
-      lessonContext: lessonContextFrom(context),
+      ...(IS_AWS_MODE ? {
+        messages: [...messages.filter((item) => item.scope === scopeKey), userMessage].map((item) => ({ role: item.role === "mejin" ? "assistant" : "user", content: item.content })),
+        placement: "standalone", conversationId, context: lessonContextFrom(context),
+      } : { ownerId: currentUserId, mode: "plavsky_tutor", message: content, conversationId, lessonContext: lessonContextFrom(context) }),
     };
 
-    fetch(MEJIN_CHAT_ENDPOINT, {
+    (IS_AWS_MODE ? apiClient.post("/api/v1/mejin/chat", body, { signal: controller.signal, timeout: REQUEST_TIMEOUT_MS }) : fetch(MEJIN_CHAT_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal: controller.signal,
-    })
+    }))
       .then(async (response) => {
+        if (IS_AWS_MODE) return response.data;
         if (!response.ok) throw new Error(`Mejin service returned HTTP ${response.status}.`);
-        const payload = await response.json();
+        return response.json();
+      })
+      .then((payload) => {
         if (currentUserIdRef.current !== currentUserId) return;
         const answer = responseText(payload);
-        const nextConversationId = payload?.conversationId;
+        const nextConversationId = payload?.conversationId || conversationId;
         if (!answer || typeof nextConversationId !== "string" || !nextConversationId.trim() || nextConversationId.length > 200) {
           throw new Error("Mejin returned an incomplete response. Please retry.");
         }
@@ -203,7 +207,7 @@ export function MejinProvider({ children }) {
         if (currentUserIdRef.current === currentUserId) setTyping(false);
       });
     return true;
-  }, [typing, userId, preferences.language]);
+  }, [typing, userId, preferences.language, messages]);
 
   const retryLastMessage = useCallback(() => {
     if (!failedMessage || typing) return false;

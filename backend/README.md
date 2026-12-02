@@ -9,16 +9,23 @@ Node.js 20+ ESM modules designed for AWS Lambda and the repository's Vitest runn
 - `src/lib/dynamo.js`: AWS SDK v3 DocumentClient factory, single-table repository helpers, transactions, conditional writes, and cursor pagination.
 - `src/lib/validation.js`: role, Student ID, ISO date/deadline and pagination validation; bounded JSON payload sanitization; recursive answer-key/explanation redaction.
 - `src/lib/response.js`: stable `{ data, meta }` and `{ error: { code, message } }` HTTP response contracts.
-- `src/domains/users.js`: first-auth Student profile provisioning with transactional `PPSE######` reservation, safe self-profile updates, and Admin account directory/role/status governance.
+- `src/domains/users.js`: first-auth Student profile provisioning with transactional `PPSE######` reservation, safe self-profile updates, eligibility-checked Student-to-Parent activation, and Admin account directory/role/status governance. Parent activation is idempotent and is blocked after classroom enrollment or assignment submission; enrollment/submission writes atomically record account eligibility counters.
 - `src/domains/registration.js`: Admin-managed registration codes and atomic usage/redemption/account-role transactions. Raw codes are returned only at creation and are stored as SHA-256 digests.
 - `src/domains/classrooms.js`: Teacher/Admin-owned classrooms, unique invite-code reservations, conditional Student enrollments, roster access, member removal, and classroom lifecycle operations.
 - `src/domains/learning.js`: curriculum/path/lesson reads, role-aware answer-key/explanation redaction, and transactional idempotent lesson completion/XP/activity writes.
+- `src/domains/questions.js`: Teacher/Admin question-bank lifecycle with immutable `QUESTION#<id>/VERSION#<n>` snapshots and ownership checks.
+- `src/domains/assignments.js` and `src/domains/submissions.js`: classroom-bound assignment management, immutable question-version snapshots, enrolled-Student answer redaction, conditional one-time submissions, server-side objective grading, immutable manual-grade history, and immutable curriculum-backed quiz attempts.
+- `src/domains/parent.js` and `src/domains/goals.js`: Parent connection requests and transactional `STUDENT#<sub>/APPROVED_PARENT` uniqueness marker, approved-parent monitoring, and consistent Student/approved-Parent goal CRUD authorization.
+- `src/domains/analytics.js`: Teacher-owned classroom and Admin overview analytics with server-side ownership checks.
+- `src/domains/notifications.js` and `src/domains/feedback.js`: user-partitioned notifications, read state, authenticated feedback creation, and Admin-only feedback reads.
+- `src/domains/mejin.js`: authenticated role/policy-guarded Mejin proxy; provider keys are server-side only and local/CI uses a mock response when no key is configured.
+- `src/domains/audit.js`: immutable Admin audit events for account role/status changes and registration-code creation/revocation.
 - `src/data/learningData.js`: backend-packaged curriculum snapshot copied from `src/data/learningData.js`; keep these two curriculum files synchronized when lessons change.
-- `src/handler.js`: API Gateway route dispatch, first-auth account provisioning, shared error mapping, and `501 NOT_IMPLEMENTED` for Phase 2B routes that are not implemented.
+- `src/handler.js`: API Gateway route dispatch, first-auth account provisioning, shared error mapping, and 501 responses only for routes not yet implemented.
 
 ## Local development and tests
 
-Install dependencies from this directory with `npm install`. Run the shared test suite from the repository root with `npm test`; `vitest.config.js` includes `tests/unit/**/*.test.js`, including `tests/unit/backend-core.test.js` and `tests/unit/backend-phase2a.test.js`.
+Install dependencies from this directory with `npm install`. Run the shared test suite from the repository root with `npm test`; `vitest.config.js` includes `tests/unit/**/*.test.js`, including `tests/unit/backend-core.test.js`, `tests/unit/backend-phase2a.test.js`, and `tests/unit/backend-phase2b.test.js`.
 
 The frontend remains in demo mode by default. Do not change `VITE_APP_DATA_MODE=demo` until the Cognito/API adapter, domain endpoints, migration strategy, and production acceptance tests are complete.
 
@@ -34,4 +41,4 @@ The SAM stack creates named DynamoDB tables with `DeletionPolicy: Retain` and `U
 
 ## Current production boundary
 
-Phase 1 and Phase 2A server-side domains are implemented, but this is not yet a complete production backend. Phase 2B domains, Mejin secret retrieval, broader audit events, API rate limiting, alarms, migration/reconciliation, and frontend HTTP repositories remain follow-up work. Unimplemented routes return `501 NOT_IMPLEMENTED`; they do not silently fall back to demo data. The frontend remains `VITE_APP_DATA_MODE=demo` until the Cognito/API adapter, migration strategy, and production acceptance tests are complete. Local tests and builds do not create AWS resources.
+Phase 1, Phase 2A, Phase 2B, Phase 4, and the requested AWS frontend mutation paths are implemented against the two-table DynamoDB design. Curriculum quizzes are graded from trusted Lambda-packaged definitions; question-bank/assignment snapshots are persisted in DynamoDB. Parent activation and connection requests use authoritative Cognito-subject identity and server-side eligibility/relationship checks. Configure `MejinApiKey` only for a live provider integration; leaving it empty enables the deterministic local/CI mock response. The frontend remains `VITE_APP_DATA_MODE=demo` by default; data migration/reconciliation, API rate limiting, alarms, production security review, SAM validation/build, and live AWS acceptance testing remain follow-up work. Unimplemented routes return `501 NOT_IMPLEMENTED`; they do not silently fall back to demo data. Local tests and builds do not create AWS resources.

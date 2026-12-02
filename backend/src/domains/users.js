@@ -4,9 +4,10 @@ import { requireRole } from "../lib/auth.js";
 import { successResponse, errorResponse } from "../lib/response.js";
 import { sanitizePayload, validatePaginationLimit, validateRole, ValidationError } from "../lib/validation.js";
 import { decodeCursor, encodeCursor } from "../lib/dynamo.js";
+import { createAdminAuditEvent } from "./audit.js";
 
 const profileKey = (sub) => ({ PK: `ACCOUNT#${sub}`, SK: "PROFILE" });
-const clean = ({ PK, SK, roleStatusPK, roleStatusSK, ...account }) => account;
+const clean = ({ PK, SK, roleStatusPK, roleStatusSK, classroomEnrollmentCount, assignmentSubmissionCount, ...account }) => account;
 
 function bodyOf(event) {
   try {
@@ -85,6 +86,33 @@ export async function patchMyProfile({ documentClient, accountsTable = process.e
   return successResponse(clean(result.Attributes));
 }
 
+/** A Student may opt into Parent only before joining a classroom or submitting work. */
+export async function activateParent({ documentClient, accountsTable = process.env.ACCOUNTS_TABLE, recordsTable = process.env.RECORDS_TABLE, claims, now = new Date() }) {
+  const current = await ensureAccountProvisioned({ documentClient, accountsTable, claims, now });
+  if (current.status !== "active") return errorResponse("FORBIDDEN", "The account is unavailable.", { statusCode: 403 });
+  if (current.role === "Parent") return successResponse(clean(current));
+  if (current.role !== "Student") return errorResponse("ROLE_CHANGE_FORBIDDEN", "Only a Student account can activate Parent onboarding.", { statusCode: 403 });
+  const [memberships, submissions] = await Promise.all([
+    documentClient.send(new QueryCommand({ TableName: recordsTable, IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :user AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":user": `USER#${claims.sub}`, ":prefix": "CLASSROOM#" }, Limit: 1 })),
+    documentClient.send(new QueryCommand({ TableName: recordsTable, IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :user AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":user": `USER#${claims.sub}`, ":prefix": "SUBMISSION#" }, Limit: 1 })),
+  ]);
+  if ((memberships.Items ?? []).length || (submissions.Items ?? []).length)
+    return errorResponse("PARENT_ACTIVATION_INELIGIBLE", "Parent onboarding is available only before classroom enrollment or assignment submission.", { statusCode: 409 });
+  const timestamp = now.toISOString();
+  try {
+    const result = await documentClient.send(new UpdateCommand({ TableName: accountsTable, Key: profileKey(claims.sub),
+      UpdateExpression: "SET #role = :parent, #roleStatusPK = :directory, #roleStatusSK = :roleStatus, #updatedAt = :updatedAt",
+      ConditionExpression: "attribute_exists(PK) AND #role = :student AND #status = :active AND (attribute_not_exists(classroomEnrollmentCount) OR classroomEnrollmentCount = :zero) AND (attribute_not_exists(assignmentSubmissionCount) OR assignmentSubmissionCount = :zero)",
+      ExpressionAttributeNames: { "#role": "role", "#status": "status", "#roleStatusPK": "roleStatusPK", "#roleStatusSK": "roleStatusSK", "#updatedAt": "updatedAt" },
+      ExpressionAttributeValues: { ":parent": "Parent", ":student": "Student", ":active": "active", ":zero": 0, ":directory": "ACCOUNTS", ":roleStatus": `Parent#active#${timestamp}#${claims.sub}`, ":updatedAt": timestamp }, ReturnValues: "ALL_NEW" }));
+    return successResponse(clean(result.Attributes));
+  } catch (error) {
+    if (["ConditionalCheckFailedException", "TransactionCanceledException"].includes(error?.name))
+      return errorResponse("PARENT_ACTIVATION_INELIGIBLE", "The account changed or became ineligible for Parent onboarding.", { statusCode: 409 });
+    throw error;
+  }
+}
+
 export async function listAccounts({ documentClient, accountsTable = process.env.ACCOUNTS_TABLE, event }) {
   const query = event?.queryStringParameters ?? {}; const limit = validatePaginationLimit(query.limit);
   const result = await documentClient.send(new QueryCommand({ TableName: accountsTable, IndexName: "RoleStatusIndex",
@@ -94,7 +122,7 @@ export async function listAccounts({ documentClient, accountsTable = process.env
   return successResponse({ accounts: (result.Items ?? []).map(clean) }, { meta: { nextCursor: encodeCursor(result.LastEvaluatedKey) } });
 }
 
-export async function patchAccount({ documentClient, accountsTable = process.env.ACCOUNTS_TABLE, event, targetSub, now = new Date() }) {
+export async function patchAccount({ documentClient, accountsTable = process.env.ACCOUNTS_TABLE, event, targetSub, actorSub, now = new Date() }) {
   const body = bodyOf(event); const fields = Object.keys(body);
   if (fields.length !== 1 || !["role", "status"].includes(fields[0])) throw new ValidationError("Provide exactly one of role or status.");
   const field = fields[0];
@@ -104,20 +132,22 @@ export async function patchAccount({ documentClient, accountsTable = process.env
   if (!current.Item) return errorResponse("NOT_FOUND", "Account not found.", { statusCode: 404 });
   const role = field === "role" ? body.role : current.Item.role; const status = field === "status" ? body.status : current.Item.status;
   const timestamp = now.toISOString();
-  const result = await documentClient.send(new UpdateCommand({ TableName: accountsTable, Key: profileKey(targetSub),
-    UpdateExpression: "SET #field = :value, #rspk = :rspk, #rssk = :rssk, #updated = :updated",
-    ConditionExpression: "attribute_exists(PK) AND #currentRole = :currentRole AND #currentStatus = :currentStatus",
-    ExpressionAttributeNames: { "#field": field, "#rspk": "roleStatusPK", "#rssk": "roleStatusSK", "#updated": "updatedAt", "#currentRole": "role", "#currentStatus": "status" },
-    ExpressionAttributeValues: { ":value": body[field], ":rspk": "ACCOUNTS", ":rssk": `${role}#${status}#${timestamp}#${targetSub}`, ":updated": timestamp, ":currentRole": current.Item.role, ":currentStatus": current.Item.status }, ReturnValues: "ALL_NEW" }));
-  return successResponse(clean(result.Attributes));
+  const audit = createAdminAuditEvent({ adminSub: actorSub, action: field === "role" ? "account.role.changed" : "account.status.changed", target: { userSub: targetSub }, changes: { [field]: body[field] }, now: timestamp });
+  await documentClient.send(new TransactWriteCommand({ TransactItems: [
+    { Update: { TableName: accountsTable, Key: profileKey(targetSub), UpdateExpression: "SET #field = :value, #rspk = :rspk, #rssk = :rssk, #updated = :updated", ConditionExpression: "attribute_exists(PK) AND #currentRole = :currentRole AND #currentStatus = :currentStatus", ExpressionAttributeNames: { "#field": field, "#rspk": "roleStatusPK", "#rssk": "roleStatusSK", "#updated": "updatedAt", "#currentRole": "role", "#currentStatus": "status" }, ExpressionAttributeValues: { ":value": body[field], ":rspk": "ACCOUNTS", ":rssk": `${role}#${status}#${timestamp}#${targetSub}`, ":updated": timestamp, ":currentRole": current.Item.role, ":currentStatus": current.Item.status } } },
+    { Put: { TableName: process.env.RECORDS_TABLE ?? "PlavSkyRecords", Item: audit, ConditionExpression: "attribute_not_exists(PK)" } },
+  ] }));
+  const result = await documentClient.send(new GetCommand({ TableName: accountsTable, Key: profileKey(targetSub), ConsistentRead: true }));
+  return successResponse(clean(result.Item));
 }
 
 export async function handleUsersRoute({ documentClient, accountsTable = process.env.ACCOUNTS_TABLE, claims, account, event }) {
   const method = event?.requestContext?.http?.method ?? "GET"; const path = event?.rawPath ?? "/";
   if (path.endsWith("/users/me") && method === "GET") return getMyProfile({ documentClient, accountsTable, claims });
   if (path.endsWith("/users/me") && method === "PATCH") return patchMyProfile({ documentClient, accountsTable, claims, event });
+  if (path === "/api/v1/users/me/activate-parent" && method === "POST") return activateParent({ documentClient, accountsTable, recordsTable: process.env.RECORDS_TABLE ?? "PlavSkyRecords", claims });
   if (path === "/api/v1/admin/accounts" && method === "GET") { requireRole(account, ["Admin"]); return listAccounts({ documentClient, accountsTable, event }); }
   const match = path.match(/^\/api\/v1\/admin\/accounts\/([^/]+)$/);
-  if (match && method === "PATCH") { requireRole(account, ["Admin"]); return patchAccount({ documentClient, accountsTable, event, targetSub: decodeURIComponent(match[1]) }); }
+  if (match && method === "PATCH") { requireRole(account, ["Admin"]); return patchAccount({ documentClient, accountsTable, event, targetSub: decodeURIComponent(match[1]), actorSub: claims.sub }); }
   return undefined;
 }

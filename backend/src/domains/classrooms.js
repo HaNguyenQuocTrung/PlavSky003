@@ -87,6 +87,7 @@ export async function handleClassroomsRoute({ method, path, claims, account, doc
         await documentClient.send(new TransactWriteCommand({ TransactItems: [
           { Put: { TableName: TABLE(), Item: member, ConditionExpression: "attribute_not_exists(PK)" } },
           { Update: { TableName: TABLE(), Key: classroomKey(classroom.id), UpdateExpression: "SET updatedAt = :now ADD memberCount :one", ConditionExpression: "#status = :active", ExpressionAttributeNames: { "#status": "status" }, ExpressionAttributeValues: { ":one": 1, ":now": new Date().toISOString(), ":active": "active" } } },
+          { Update: { TableName: process.env.ACCOUNTS_TABLE ?? "PlavSkyAccounts", Key: { PK: `ACCOUNT#${claims.sub}`, SK: "PROFILE" }, UpdateExpression: "ADD classroomEnrollmentCount :one", ConditionExpression: "#role = :student AND #status = :active", ExpressionAttributeNames: { "#role": "role", "#status": "status" }, ExpressionAttributeValues: { ":one": 1, ":student": "Student", ":active": "active" } } },
         ] }));
       } catch (error) {
         if (isConditional(error)) return fail("CONFLICT", "You have already joined this classroom.", 409);
@@ -117,6 +118,7 @@ export async function handleClassroomsRoute({ method, path, claims, account, doc
       await documentClient.send(new TransactWriteCommand({ TransactItems: [
         { Delete: { TableName: TABLE(), Key: memberKey, ConditionExpression: "attribute_exists(PK)" } },
         { Update: { TableName: TABLE(), Key: classroomKey(id), UpdateExpression: "ADD memberCount :minus", ExpressionAttributeValues: { ":minus": -1 } } },
+        { Update: { TableName: process.env.ACCOUNTS_TABLE ?? "PlavSkyAccounts", Key: { PK: `ACCOUNT#${studentSub}`, SK: "PROFILE" }, UpdateExpression: "ADD classroomEnrollmentCount :minus", ConditionExpression: "#role = :student AND classroomEnrollmentCount >= :one", ExpressionAttributeNames: { "#role": "role" }, ExpressionAttributeValues: { ":minus": -1, ":one": 1, ":student": "Student" } } },
       ] }));
       return successResponse({ classroomId: id, studentSub, removed: true });
     }

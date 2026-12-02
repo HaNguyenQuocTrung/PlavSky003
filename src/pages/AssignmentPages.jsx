@@ -762,10 +762,10 @@ export function StudentAssignmentAttempt() {
     setError(result.error || "");
     setMessage(result.error ? "" : t("Progress saved.", "Đã lưu tiến độ."));
   };
-  const submit = () => {
+  const submit = async () => {
     if (!window.confirm(t("Submit your answers? You cannot edit them afterward.", "Nộp câu trả lời? Bạn sẽ không thể chỉnh sửa sau đó.")))
       return;
-    const result = submitStudentAssignment(assignment.id, answers);
+    const result = await submitStudentAssignment(assignment.id, answers);
     setError(result.error || "");
     setMessage(result.error ? "" : t("Assignment submitted successfully.", "Đã nộp bài tập thành công."));
   };
@@ -903,7 +903,7 @@ export function TeacherAssignmentReview() {
   if (!assignment) return <Navigate to="/assignments" replace />;
   const submissions = getTeacherAssignmentSubmissions(assignment.id);
   const studentAccounts = getStoredAccounts(state);
-  const saveGrade = (submission, event) => {
+  const saveGrade = async (submission, event) => {
     event.preventDefault();
     const submittedGrades = gradesBySubmission[submission.id] || {};
     const grades = Object.fromEntries(
@@ -914,7 +914,7 @@ export function TeacherAssignmentReview() {
           { score: Number(value.score), feedback: value.feedback || "" },
         ]),
     );
-    const result = gradeAssignmentSubmission(
+    const result = await gradeAssignmentSubmission(
       assignment.id,
       submission.id,
       grades,

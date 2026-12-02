@@ -5,6 +5,7 @@ import { successResponse, errorResponse } from "../lib/response.js";
 import { validatePaginationLimit, validateRole, ValidationError } from "../lib/validation.js";
 import { decodeCursor, encodeCursor } from "../lib/dynamo.js";
 import { ensureAccountProvisioned } from "./users.js";
+import { createAdminAuditEvent } from "./audit.js";
 
 const hashCode = (code) => createHash("sha256").update(code.trim().toUpperCase()).digest("hex");
 const recordKey = (hash) => ({ PK: "REGISTRATION", SK: `CODE#${hash}` });
@@ -42,9 +43,11 @@ export async function createRegistrationCode({ documentClient, recordsTable = pr
   const item = { ...recordKey(hash), codeHash: hash, role: body.role, status: "active", maxUses, usedCount: 0,
     expiresAt: Math.floor(expiresAt.getTime() / 1000), label: body.label?.trim() || undefined,
     createdBy: account.cognitoSub, createdAt: timestamp, updatedAt: timestamp };
-  await documentClient.send(new TransactWriteCommand({ TransactItems: [{ Put: {
-    TableName: recordsTable, Item: item, ConditionExpression: "attribute_not_exists(PK)",
-  } }] }));
+  const audit = createAdminAuditEvent({ adminSub: account.cognitoSub, action: "registration_code.created", target: { codeHash: hash }, changes: { role: item.role, maxUses, expiresAt: expiresAt.toISOString() }, now: timestamp });
+  await documentClient.send(new TransactWriteCommand({ TransactItems: [
+    { Put: { TableName: recordsTable, Item: item, ConditionExpression: "attribute_not_exists(PK)" } },
+    { Put: { TableName: recordsTable, Item: audit, ConditionExpression: "attribute_not_exists(PK)" } },
+  ] }));
   return successResponse({ code, role: item.role, status: item.status, maxUses, expiresAt: expiresAt.toISOString(), label: item.label }, { statusCode: 201 });
 }
 
@@ -56,7 +59,7 @@ export async function listRegistrationCodes({ documentClient, recordsTable = pro
     ExpressionAttributeValues: { ":partition": "REGISTRATION", ":prefix": "CODE#" },
     ...(query.cursor ? { ExclusiveStartKey: decodeCursor(query.cursor) } : {}) }));
   const codes = (result.Items ?? []).map(({ PK, SK, codeHash, expiresAt, ...item }) => ({
-    ...item, expiresAt: new Date(expiresAt * 1000).toISOString(),
+    ...item, id: codeHash, codeHash, expiresAt: new Date(expiresAt * 1000).toISOString(),
   }));
   return successResponse({ codes }, { meta: { nextCursor: encodeCursor(result.LastEvaluatedKey) } });
 }
@@ -64,13 +67,15 @@ export async function listRegistrationCodes({ documentClient, recordsTable = pro
 export async function revokeRegistrationCode({ documentClient, recordsTable = process.env.RECORDS_TABLE, code, account, now = new Date() }) {
   requireRole(account, ["Admin"]);
   if (typeof code !== "string" || code.trim().length < 12 || code.length > 128) throw new ValidationError("A valid registration code is required.");
-  const hash = hashCode(code);
-  const result = await documentClient.send(new UpdateCommand({ TableName: recordsTable, Key: recordKey(hash),
-    UpdateExpression: "SET #status = :revoked, #updatedAt = :updatedAt",
-    ConditionExpression: "attribute_exists(PK) AND #status = :active",
-    ExpressionAttributeNames: { "#status": "status", "#updatedAt": "updatedAt" },
-    ExpressionAttributeValues: { ":revoked": "revoked", ":active": "active", ":updatedAt": now.toISOString() }, ReturnValues: "ALL_NEW" }));
-  return successResponse({ status: result.Attributes.status, role: result.Attributes.role });
+  const hash = /^[a-f0-9]{64}$/i.test(code.trim()) ? code.trim().toLowerCase() : hashCode(code);
+  const current = await documentClient.send(new GetCommand({ TableName: recordsTable, Key: recordKey(hash), ConsistentRead: true }));
+  if (!current.Item || current.Item.status !== "active") return errorResponse("CONFLICT", "The registration code is unavailable or already revoked.", { statusCode: 409 });
+  const timestamp = now.toISOString(); const audit = createAdminAuditEvent({ adminSub: account.cognitoSub, action: "registration_code.revoked", target: { codeHash: hash }, changes: { status: "revoked" }, now: timestamp });
+  await documentClient.send(new TransactWriteCommand({ TransactItems: [
+    { Update: { TableName: recordsTable, Key: recordKey(hash), UpdateExpression: "SET #status = :revoked, #updatedAt = :updatedAt", ConditionExpression: "attribute_exists(PK) AND #status = :active", ExpressionAttributeNames: { "#status": "status", "#updatedAt": "updatedAt" }, ExpressionAttributeValues: { ":revoked": "revoked", ":active": "active", ":updatedAt": timestamp } } },
+    { Put: { TableName: recordsTable, Item: audit, ConditionExpression: "attribute_not_exists(PK)" } },
+  ] }));
+  return successResponse({ status: "revoked", role: current.Item.role });
 }
 
 /** Redeem a code and change the authoritative account role in one atomic transaction. */

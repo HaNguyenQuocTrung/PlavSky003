@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
 import { useSettings } from "../context/SettingsContext";
 import { paths, quizzes } from "../data/learningData";
@@ -303,12 +304,13 @@ function ParentOverview({ data }) {
   );
 }
 function ParentConnections({ data }) {
+  const location = useLocation();
   const [studentId, setStudentId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
-    const result = data.requestParentConnection(studentId);
+    const result = await data.requestParentConnection(studentId);
     if (result.error) {
       setError(
         data.preferences.language === "VI"
@@ -370,6 +372,7 @@ function ParentConnections({ data }) {
       </Card>
       <section className="parent-connections-list">
         <h2>{data.tr("Your connections", "Kết nối của bạn")}</h2>
+        {location.state?.onboardingMessage && <p role="status" className="form-error">{location.state.onboardingMessage}</p>}
         {data.connections.length ? (
           data.connections.map((connection) => {
             const student = data.students.find(

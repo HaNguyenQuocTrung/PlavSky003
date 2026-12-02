@@ -5,6 +5,8 @@ import { connectionRepository } from "../repositories/connectionRepository";
 import { feedbackRepository } from "../repositories/feedbackRepository";
 import { progressRepository } from "../repositories/progressRepository";
 import { quizRepository } from "../repositories/quizRepository";
+import { IS_AWS_MODE } from "../config/appMode";
+import { apiClient } from "./apiClient";
 
 const repositories = {
   assignments: assignmentRepository,
@@ -36,6 +38,89 @@ function learningStateForUser(records, userId, field, keyField, valueField) {
 }
 
 export async function hydrateWorkspaceRepositories(legacyState) {
+  if (IS_AWS_MODE) {
+    const role = legacyState.profile?.role;
+    const [assignments, classroomMemberships, parentStudentConnections, progress, quizzes, registrationCodes, parentChildren] = await Promise.all([
+      role === "Parent" ? Promise.resolve([]) : apiClient.get("/api/v1/assignments").then((r) => r.data || []),
+      apiClient.get("/api/v1/classrooms").then((r) => r.data || []),
+      role === "Teacher" ? Promise.resolve([]) : apiClient.get("/api/v1/parent/connections").then((r) => r.data || []),
+      apiClient.get("/api/v1/learning/progress").then((r) => r.data || []),
+      ["Student", "Admin"].includes(role) ? apiClient.get("/api/v1/quizzes/attempts").then((r) => r.data || []) : Promise.resolve([]),
+      role === "Admin" ? apiClient.get("/api/v1/registration-codes").then((r) => r.data?.codes || []) : Promise.resolve([]),
+      role === "Parent" ? apiClient.get("/api/v1/parent/children").then((r) => r.data || []) : Promise.resolve([]),
+    ]);
+    const classrooms = await Promise.all(classroomMemberships.map(async (item) => {
+      const classroomId = item.id || item.classroomId;
+      if (!classroomId) return item;
+      const response = await apiClient.get(`/api/v1/classrooms/${encodeURIComponent(classroomId)}`);
+      return response.data;
+    }));
+    const progressByPath = {};
+    for (const record of progress) {
+      if (!record.pathId || !record.lessonId) continue;
+      progressByPath[record.pathId] ||= [];
+      if (!progressByPath[record.pathId].includes(record.lessonId)) progressByPath[record.pathId].push(record.lessonId);
+    }
+    const quizResults = Object.fromEntries(quizzes.filter((record) => record.quizId).map((record) => [record.quizId, record.result || record]));
+    const connections = parentStudentConnections.map((item) => ({
+      ...item,
+      parentEmail: item.parentEmail || (role === "Parent" ? legacyState.profile.email : item.parentSub),
+      studentEmail: item.studentEmail || (role === "Student" ? legacyState.profile.email : item.studentSub),
+      studentFirstName: item.studentFirstName || item.studentName || "Student",
+      requestedAt: item.requestedAt || item.createdAt,
+    }));
+    const normalizedAssignments = assignments.map((item) => ({
+      ...item,
+      teacherEmail: item.teacherEmail || (role === "Teacher" ? legacyState.profile.email : ""),
+      classId: item.classId || item.classroomId,
+      className: item.className || item.classroomName || "",
+      dueDate: item.dueDate || item.dueAt || "",
+      allowLateSubmissions: item.allowLateSubmissions === true,
+      questionSnapshots: item.questionSnapshots || item.questions || [],
+    }));
+    const assignmentSubmissionsRaw = role === "Teacher"
+      ? (await Promise.all(assignments.map((assignment) => apiClient.get(`/api/v1/assignments/${encodeURIComponent(assignment.id)}/submissions`).then((r) => r.data || [])))).flat()
+      : [];
+    const assignmentSubmissions = assignmentSubmissionsRaw.map((item) => {
+      const assignment = normalizedAssignments.find((candidate) => candidate.id === item.assignmentId);
+      return {
+        ...item,
+        studentEmail: item.studentEmail || item.studentSub,
+        questionSnapshots: item.questionSnapshots || assignment?.questions || [],
+        manualGrades: item.manualGrades || Object.fromEntries(Object.entries(item.grade?.questionGrades || {}).map(([id, score]) => [id, { score, feedback: "" }])),
+        score: item.score ?? item.grade?.earned ?? item.autoGrade?.earned ?? null,
+        totalPoints: item.totalPoints ?? item.grade?.possible ?? item.autoGrade?.possible ?? assignment?.totalPoints ?? 0,
+        feedback: item.feedback || item.grade?.feedback || "",
+      };
+    });
+    const parentOverviews = role === "Parent" ? Object.fromEntries(await Promise.all(parentChildren.map(async (child) => {
+      const response = await apiClient.get(`/api/v1/parent/children/${encodeURIComponent(child.studentSub)}/overview`);
+      return [child.studentSub, response.data];
+    }))) : {};
+    return {
+      ...legacyState,
+      assignments: normalizedAssignments,
+      classrooms: classrooms.map((item) => ({
+        ...item,
+        id: item.id || item.classroomId,
+        members: role === "Student" ? [legacyState.profile.email] : (Array.isArray(item.members) ? item.members.map((member) => typeof member === "string" ? member : member.studentSub) : []),
+        invitations: Array.isArray(item.invitations) ? item.invitations : [],
+        joinRequests: Array.isArray(item.joinRequests) ? item.joinRequests : [],
+        teacherEmail: item.teacherEmail || item.ownerSub || "",
+        subject: item.subject || "",
+        gradeLevel: item.gradeLevel || "",
+        description: item.description || "",
+      })),
+      parentStudentConnections: connections,
+      assignmentSubmissions,
+      parentChildren,
+      parentOverviews,
+      progress: progressByPath,
+      quizResults,
+      teacherRegistrationCodes: registrationCodes.map((item) => ({ ...item, id: item.codeHash || item.id, code: item.codeHash || item.id, expiresOn: item.expiresAt?.slice(0, 10), usageCount: item.usedCount || 0 })),
+      accounts: [],
+    };
+  }
   const names = Object.keys(repositories);
   const globalRecords = await Promise.all(names.map((name) => repositories[name].list()));
   const learning = accountLearningRecords(legacyState);
@@ -74,6 +159,7 @@ export async function hydrateWorkspaceRepositories(legacyState) {
 }
 
 export async function persistWorkspaceRepositories(state) {
+  if (IS_AWS_MODE) return state;
   const learning = accountLearningRecords(state);
   const progress = learning.progress;
   const quizzes = learning.quizzes.map((record) => ({ ...record, result: { score: record.score, total: record.total, date: record.date, answers: record.answers } }));

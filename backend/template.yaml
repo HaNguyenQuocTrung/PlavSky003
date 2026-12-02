@@ -21,6 +21,11 @@ Parameters:
     Type: String
     Default: http://localhost:5173
     Description: Exact frontend origin allowed by API CORS.
+  MejinApiKey:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Optional server-side Mejin provider API key. Leave empty to use the safe local/CI fallback.
 
 Globals:
   Function:
@@ -35,6 +40,7 @@ Globals:
         RECORDS_TABLE: !Ref PlavSkyRecords
         COGNITO_USER_POOL_ID: !Ref PlavSkyUserPool
         COGNITO_CLIENT_ID: !Ref PlavSkyUserPoolClient
+        MEJIN_API_KEY: !Ref MejinApiKey
         AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1'
 
 Resources:
@@ -249,6 +255,7 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:DeleteItem
                 - dynamodb:Query
+                - dynamodb:Scan
                 - dynamodb:BatchGetItem
                 - dynamodb:BatchWriteItem
                 - dynamodb:ConditionCheckItem
@@ -265,6 +272,7 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:DeleteItem
                 - dynamodb:Query
+                - dynamodb:Scan
                 - dynamodb:BatchGetItem
                 - dynamodb:BatchWriteItem
                 - dynamodb:ConditionCheckItem

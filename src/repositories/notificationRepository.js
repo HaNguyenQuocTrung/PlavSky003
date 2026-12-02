@@ -1,3 +1,6 @@
+import { IS_AWS_MODE } from "../config/appMode";
+import { apiClient } from "../services/apiClient";
+
 const STORAGE_KEY = "plavsky-notifications";
 const EVENT_NAME = "plavsky:notifications-changed";
 const nowIso = () => new Date().toISOString();
@@ -80,5 +83,18 @@ export function createNotificationRepository({ storageProvider = () => globalThi
   };
 }
 
-export const notificationRepository = createNotificationRepository();
+export function createAwsNotificationRepository(client = apiClient) {
+  return {
+  async listByUser(_userId, { unreadOnly = false, limit = 50 } = {}) {
+    const { data } = await client.get("/api/v1/notifications");
+    return (Array.isArray(data) ? data : []).filter((item) => !unreadOnly || !item.readAt).slice(0, limit);
+  },
+  async getUnreadCount() { return (await this.listByUser(null, { unreadOnly: true })).length; },
+  async markAsRead(id) { return (await client.patch(`/api/v1/notifications/${encodeURIComponent(String(id))}/read`, {})).data; },
+  async markAllAsRead() { return (await client.post("/api/v1/notifications/read-all", {})).data?.markedRead || 0; },
+  async createNotification() { return null; },
+  };
+}
+
+export const notificationRepository = IS_AWS_MODE ? createAwsNotificationRepository() : createNotificationRepository();
 export { EVENT_NAME as NOTIFICATION_CHANGE_EVENT };

@@ -3,6 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import { getStoredAccounts, useDemo } from "../context/DemoContext";
 import { useUiText } from "../context/SettingsContext";
+import { IS_AWS_MODE } from "../config/appMode";
 
 const emptyClassForm = {
   name: "",
@@ -48,7 +49,7 @@ function TeacherClassrooms({ state, context }) {
   const [showArchived, setShowArchived] = useState(false);
   const teacherEmail = state.profile.email.trim().toLowerCase();
   const classrooms = (Array.isArray(state.classrooms) ? state.classrooms : [])
-    .filter((item) => item.teacherEmail === teacherEmail)
+    .filter((item) => item.teacherEmail === teacherEmail || item.ownerSub === state.profile.id)
     .filter((item) => showArchived || item.status === "active");
   const accounts = getStoredAccounts(state);
 
@@ -591,6 +592,9 @@ function StudentClassrooms({ state, context }) {
   const [subjectFilter, setSubjectFilter] = useState("");
   const [gradeFilter, setGradeFilter] = useState("");
   const [errors, setErrors] = useState({});
+  const [inviteCode, setInviteCode] = useState("");
+  const [inviteError, setInviteError] = useState("");
+  const [inviteNotice, setInviteNotice] = useState("");
   const studentEmail = state.profile.email.trim().toLowerCase();
   const allClasses = Array.isArray(state.classrooms) ? state.classrooms : [];
   const activeClasses = allClasses.filter(
@@ -666,6 +670,12 @@ function StudentClassrooms({ state, context }) {
           ),
     );
   };
+  const joinByInviteCode = async (event) => {
+    event.preventDefault(); setInviteError(""); setInviteNotice("");
+    const result = await context.joinClassroomByInviteCode(inviteCode);
+    if (result.error) { setInviteError(result.error); return; }
+    setInviteCode(""); setInviteNotice(t("You joined the classroom.", "Bạn đã tham gia lớp học."));
+  };
   const invitationResponse = (classId, invitationId, accept) => {
     const result = context.respondToClassInvitation(
       classId,
@@ -717,6 +727,19 @@ function StudentClassrooms({ state, context }) {
 
   return (
     <>
+      {IS_AWS_MODE && (
+        <Card className="classroom-invite-join">
+          <h2>{t("Join with an invite code", "Tham gia bằng mã mời")}</h2>
+          <form onSubmit={joinByInviteCode}>
+            <label>{t("Classroom invite code", "Mã mời lớp học")}
+              <input value={inviteCode} onChange={(event) => setInviteCode(event.target.value.toUpperCase())} maxLength={10} autoComplete="off" required />
+            </label>
+            <Button type="submit" disabled={!inviteCode.trim()}>{t("Join classroom", "Tham gia lớp")}</Button>
+          </form>
+          {inviteError && <p role="alert" className="form-error">{inviteError}</p>}
+          {inviteNotice && <p role="status" className="form-success">{inviteNotice}</p>}
+        </Card>
+      )}
       <div className="page-title">
         <div>
           <span className="eyebrow">

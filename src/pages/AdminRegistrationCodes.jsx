@@ -29,11 +29,11 @@ export default function AdminRegistrationCodes() {
   const codes = Array.isArray(state.teacherRegistrationCodes)
     ? state.teacherRegistrationCodes
     : [];
-  const createCode = (event) => {
+  const createCode = async (event) => {
     event.preventDefault();
     setError("");
     setNotice("");
-    const result = createTeacherRegistrationCode({
+    const result = await createTeacherRegistrationCode({
       expiresOn,
       maxUses: Number(maxUses),
     });
@@ -177,8 +177,8 @@ export default function AdminRegistrationCodes() {
                   {status === "Active" && (
                     <Button
                       variant="ghost"
-                      onClick={() => {
-                        const result = revokeTeacherRegistrationCode(code.id);
+                      onClick={async () => {
+                        const result = await revokeTeacherRegistrationCode(code.id);
                         setNotice(
                           result.error ||
                             t(

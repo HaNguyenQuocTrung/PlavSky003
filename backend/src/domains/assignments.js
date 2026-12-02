@@ -1,0 +1,110 @@
+import { randomUUID } from "node:crypto";
+import { GetCommand, QueryCommand, ScanCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { requireRole } from "../lib/auth.js";
+import { successResponse } from "../lib/response.js";
+import { ValidationError, redactAnswerKeys } from "../lib/validation.js";
+import { clean, fail, isConflict, recordsTable, ownerGuard, timestamp } from "./shared.js";
+
+const metaKey = (id) => ({ PK: `ASSIGNMENT#${id}`, SK: "META" });
+async function getAssignment(client, id) { return (await client.send(new GetCommand({ TableName: recordsTable(), Key: metaKey(id), ConsistentRead: true }))).Item; }
+async function loadQuestion(client, id) {
+  const result = await client.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `QUESTION#${id}`, SK: "META" }, ConsistentRead: true }));
+  return result.Item;
+}
+async function loadVersion(client, id, version) {
+  return (await client.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `QUESTION#${id}`, SK: `VERSION#${String(version).padStart(6, "0")}` }, ConsistentRead: true }))).Item;
+}
+async function verifyClassroom(client, classroomId, account, sub) {
+  const classroom = (await client.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `CLASSROOM#${classroomId}`, SK: "META" }, ConsistentRead: true }))).Item;
+  if (!classroom || classroom.status !== "active") throw Object.assign(new Error("Classroom not found."), { code: "NOT_FOUND", statusCode: 404 });
+  if (account.role !== "Admin" && classroom.ownerSub !== sub) throw Object.assign(new Error("Only the classroom owner or an Admin can manage its assignments."), { code: "FORBIDDEN", statusCode: 403 });
+  return classroom;
+}
+function validateAssignment(body, partial = false) {
+  const allowed = ["title", "instructions", "classroomId", "questionIds", "dueAt", "status"];
+  const unknown = Object.keys(body).find((key) => !allowed.includes(key)); if (unknown) throw new ValidationError(`Unsupported assignment field: ${unknown}.`);
+  if (!partial || body.title !== undefined) if (typeof body.title !== "string" || !body.title.trim() || body.title.length > 180) throw new ValidationError("title must contain 1 to 180 characters.", "title");
+  if (!partial || body.classroomId !== undefined) if (typeof body.classroomId !== "string" || !body.classroomId.trim()) throw new ValidationError("classroomId is required.", "classroomId");
+  if (!partial || body.questionIds !== undefined) if (!Array.isArray(body.questionIds) || body.questionIds.length < 1 || body.questionIds.length > 100 || body.questionIds.some((id) => typeof id !== "string")) throw new ValidationError("questionIds must contain 1 to 100 question IDs.", "questionIds");
+  if (body.instructions !== undefined && (typeof body.instructions !== "string" || body.instructions.length > 5000)) throw new ValidationError("instructions must be a string up to 5,000 characters.", "instructions");
+  if (body.dueAt !== undefined && (typeof body.dueAt !== "string" || Number.isNaN(Date.parse(body.dueAt)) || Date.parse(body.dueAt) <= Date.now())) throw new ValidationError("dueAt must be a future ISO date/time.", "dueAt");
+  if (body.status !== undefined && !["draft", "published", "closed"].includes(body.status)) throw new ValidationError("status must be draft, published, or closed.", "status");
+}
+
+export async function handleAssignmentsRoute({ method, path, claims, account, documentClient, body }) {
+  if (!path?.startsWith("/api/v1/assignments")) return null;
+  try {
+    const id = path.match(/^\/api\/v1\/assignments\/([^/]+)$/)?.[1];
+    if (method === "GET" && path === "/api/v1/assignments") {
+      if (["Teacher", "Admin"].includes(account.role)) {
+        const result = account.role === "Admin"
+          ? await documentClient.send(new ScanCommand({ TableName: recordsTable(), FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "ASSIGNMENT" } }))
+          : await documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${claims.sub}`, ":prefix": "ASSIGNMENT#" } }));
+        return successResponse(result.Items ?? []);
+      }
+      if (account.role !== "Student") return fail("FORBIDDEN", "Only Students and teaching staff can list assignments.", 403);
+      const memberships = await documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${claims.sub}`, ":prefix": "CLASSROOM#" } }));
+      const all = [];
+      for (const membership of memberships.Items ?? []) {
+        const assigned = await documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "ClassroomRecordsIndex", KeyConditionExpression: "classroomPK = :pk AND begins_with(classroomSK, :prefix)", ExpressionAttributeValues: { ":pk": `CLASSROOM#${membership.classroomId}`, ":prefix": "ASSIGNMENT#" } }));
+        all.push(...(assigned.Items ?? []).filter((item) => item.status === "published").map(redactAnswerKeys));
+      }
+      return successResponse(all);
+    }
+    if (method === "POST" && path === "/api/v1/assignments") {
+      requireRole(account, ["Teacher", "Admin"]); const value = clean(body); validateAssignment(value);
+      const classroom = await verifyClassroom(documentClient, value.classroomId, account, claims.sub);
+      const questions = [];
+      for (const questionId of [...new Set(value.questionIds)]) {
+        const question = await loadQuestion(documentClient, questionId);
+        if (!question || question.status !== "active") throw new ValidationError(`Question ${questionId} is unavailable.`);
+        if (account.role !== "Admin" && question.ownerSub !== claims.sub) throw Object.assign(new Error("Assignments can only snapshot questions owned by this Teacher."), { code: "FORBIDDEN", statusCode: 403 });
+        const version = await loadVersion(documentClient, questionId, question.currentVersion);
+        if (!version) throw new Error(`Question ${questionId} has no immutable current version.`);
+        questions.push({ questionId, version: version.version, ...version.snapshot });
+      }
+      const assignmentId = randomUUID(); const now = timestamp(); const assignment = {
+        PK: `ASSIGNMENT#${assignmentId}`, SK: "META", entityType: "ASSIGNMENT", id: assignmentId,
+        ownerSub: claims.sub, classroomId: classroom.id, classroomName: classroom.name,
+        title: value.title.trim(), instructions: value.instructions ?? "", questions,
+        totalPoints: questions.reduce((sum, q) => sum + (q.points ?? 1), 0), dueAt: value.dueAt,
+        status: value.status ?? "published", createdAt: now, updatedAt: now,
+        userPK: `USER#${claims.sub}`, userSK: `ASSIGNMENT#${now}#${assignmentId}`,
+        classroomPK: `CLASSROOM#${classroom.id}`, classroomSK: `ASSIGNMENT#${now}#${assignmentId}`,
+      };
+      await documentClient.send(new TransactWriteCommand({ TransactItems: [
+        { Put: { TableName: recordsTable(), Item: assignment, ConditionExpression: "attribute_not_exists(PK)" } },
+      ] }));
+      return successResponse(assignment, { statusCode: 201 });
+    }
+    if (!id) return null;
+    const assignmentId = decodeURIComponent(id); const assignment = await getAssignment(documentClient, assignmentId);
+    if (!assignment) return fail("NOT_FOUND", "Assignment not found.", 404);
+    if (["Teacher", "Admin"].includes(account.role)) ownerGuard(account, assignment);
+    else if (account.role === "Student") {
+      const member = await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `CLASSROOM#${assignment.classroomId}`, SK: `MEMBER#${claims.sub}` }, ConsistentRead: true }));
+      if (!member.Item || assignment.status !== "published") return fail("FORBIDDEN", "This assignment is not available to you.", 403);
+    } else return fail("FORBIDDEN", "You cannot access assignments.", 403);
+    if (method === "GET") return successResponse(account.role === "Student" ? redactAnswerKeys(assignment) : assignment);
+    requireRole(account, ["Teacher", "Admin"]);
+    if (method === "PATCH") {
+      const value = clean(body); validateAssignment(value, true);
+      if (value.classroomId && value.classroomId !== assignment.classroomId) await verifyClassroom(documentClient, value.classroomId, account, claims.sub);
+      const editable = Object.fromEntries(Object.entries(value).filter(([k]) => ["title", "instructions", "dueAt", "status"].includes(k)));
+      if (!Object.keys(editable).length) throw new ValidationError("No editable assignment fields were provided.");
+      const names = Object.fromEntries(Object.keys(editable).map((k) => [`#${k}`, k])); const values = Object.fromEntries(Object.entries(editable).map(([k, v]) => [`:${k}`, v]));
+      names["#updated"] = "updatedAt"; values[":updated"] = timestamp();
+      const result = await documentClient.send(new UpdateCommand({ TableName: recordsTable(), Key: metaKey(assignmentId), UpdateExpression: `SET ${Object.keys(editable).map((k) => `#${k} = :${k}`).concat("#updated = :updated").join(", ")}`, ConditionExpression: "attribute_exists(PK) AND ownerSub = :owner", ExpressionAttributeNames: names, ExpressionAttributeValues: { ...values, ":owner": assignment.ownerSub }, ReturnValues: "ALL_NEW" }));
+      return successResponse(result.Attributes);
+    }
+    if (method === "DELETE") {
+      await documentClient.send(new UpdateCommand({ TableName: recordsTable(), Key: metaKey(assignmentId), UpdateExpression: "SET #status = :closed, updatedAt = :now", ConditionExpression: "ownerSub = :owner", ExpressionAttributeNames: { "#status": "status" }, ExpressionAttributeValues: { ":closed": "closed", ":now": timestamp(), ":owner": assignment.ownerSub } }));
+      return successResponse({ id: assignmentId, status: "closed" });
+    }
+    return null;
+  } catch (error) {
+    if (error?.statusCode) return fail(error.code ?? "FORBIDDEN", error.message, error.statusCode);
+    if (isConflict(error)) return fail("CONFLICT", "The assignment changed while this request was processed.", 409);
+    throw error;
+  }
+}

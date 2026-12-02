@@ -50,6 +50,16 @@ const blank = {
   parentGoals: [],
   adminActivity: [],
 };
+const awsEmptyState = {
+  ...blank,
+  profile: { name: "", email: "", role: "Student" },
+  authenticated: false,
+  history: [],
+  progress: {},
+  xp: 0,
+  quizResults: {},
+  accounts: [],
+};
 
 import { createAccountId, createAuthActions, getStoredAccounts, getStudentSequence, createStudentId, getTeacherRegistrationCodes, saveAccountSnapshot, snapshotAccount } from "./demo/authDomain";
 import { createClassroomActions, getClassrooms } from "./demo/classroomDomain";
@@ -59,11 +69,15 @@ import { createAdminActions } from "./demo/adminDomain";
 import { createAnalyticsActions } from "./demo/analyticsDomain";
 import { hydrateWorkspaceRepositories, persistWorkspaceRepositories } from "../services/workspaceRepository";
 import { notificationRepository } from "../repositories/notificationRepository";
+import { IS_AWS_MODE } from "../config/appMode";
+import { useAuth } from "./AuthContext";
+import { workspaceMutations } from "../repositories/workspaceMutations";
 
 export { createAccountId, getStoredAccounts, saveAccountSnapshot, snapshotAccount };
 
 export function DemoProvider({ children }) {
-  const [state, setStateValue] = useState(blank);
+  const { session, profile: authoritativeProfile, authLoading } = useAuth();
+  const [state, setStateValue] = useState(() => IS_AWS_MODE ? awsEmptyState : blank);
   const [persistenceStatus, setPersistenceStatus] = useState("initializing");
   const [persistenceError, setPersistenceError] = useState(null);
   const persistenceStatusRef = useRef("initializing");
@@ -84,6 +98,38 @@ export function DemoProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    if (IS_AWS_MODE) {
+      if (authLoading) return undefined;
+      let active = true;
+      if (!session?.user || !authoritativeProfile) {
+        persistenceStatusRef.current = "ready";
+        setStateValue(awsEmptyState);
+        setPersistenceError(null);
+        setPersistenceStatus("ready");
+        return () => { active = false; };
+      }
+      persistenceStatusRef.current = "initializing";
+      setPersistenceStatus("initializing");
+      const initial = {
+        ...awsEmptyState,
+        profile: { id: authoritativeProfile.cognitoSub, name: authoritativeProfile.displayName, email: authoritativeProfile.email, role: authoritativeProfile.role, studentId: authoritativeProfile.studentId, ...authoritativeProfile },
+        authenticated: true,
+        accounts: [],
+      };
+      hydrateWorkspaceRepositories(initial).then((hydrated) => {
+        if (!active) return;
+        persistenceStatusRef.current = "ready";
+        setStateValue(hydrated);
+        setPersistenceError(null);
+        setPersistenceStatus("ready");
+      }).catch((error) => {
+        if (!active) return;
+        persistenceStatusRef.current = "blocked";
+        setPersistenceError({ code: error.code || "API_HYDRATION_FAILED", message: error.message || "Your AWS workspace could not be loaded." });
+        setPersistenceStatus("blocked");
+      });
+      return () => { active = false; };
+    }
     if (initializationStarted.current) return;
     initializationStarted.current = true;
     const result = readStudentData(blank);
@@ -122,9 +168,10 @@ export function DemoProvider({ children }) {
       setPersistenceError({ code: "REPOSITORY_READ_FAILED", message: error.message || "Learning repositories could not be loaded." });
       setPersistenceStatus("blocked");
     });
-  }, []);
+  }, [authLoading, session?.user?.id, authoritativeProfile]);
 
   useEffect(() => {
+    if (IS_AWS_MODE) return;
     if (persistenceStatus !== "ready") return;
     if (skipInitialWrite.current) {
       skipInitialWrite.current = false;
@@ -148,6 +195,7 @@ export function DemoProvider({ children }) {
   }, [persistenceStatus, state]);
 
   useEffect(() => {
+    if (IS_AWS_MODE) return;
     if (persistenceStatus !== "ready") return;
     if (state.authenticated === false) return;
     const accounts = getStoredAccounts(state);
@@ -160,6 +208,7 @@ export function DemoProvider({ children }) {
   }, [persistenceStatus, state]);
 
   useEffect(() => {
+    if (IS_AWS_MODE) return;
     if (persistenceStatus !== "ready") return;
     if (state.authenticated === false) return;
     const role = state.profile.role || "Student";
@@ -196,11 +245,52 @@ export function DemoProvider({ children }) {
     });
   }, [persistenceStatus, state, setState]);
 
-  const { hasDemoAdmin, bootstrapDemoAdmin, createTeacherRegistrationCode, revokeTeacherRegistrationCode, registerTeacherAccount: registerTeacherAccountAction } = createAuthActions({ state, setState, persistenceStatus });
+  const { hasDemoAdmin, bootstrapDemoAdmin, createTeacherRegistrationCode: createTeacherRegistrationCodeAction, revokeTeacherRegistrationCode: revokeTeacherRegistrationCodeAction, registerTeacherAccount: registerTeacherAccountAction } = createAuthActions({ state, setState, persistenceStatus });
   const { createClassroom, updateClassroom, archiveClassroom, inviteStudentToClass, requestClassroomMembership: requestClassroomMembershipAction, respondToClassJoinRequest, respondToClassInvitation: respondToClassInvitationAction } = createClassroomActions({ state, setState, persistenceStatus });
-  const { requestParentConnection: requestParentConnectionAction, respondToParentConnection: respondToParentConnectionAction, removeParentConnection, getParentConnectedStudents, getParentStudentOverview, getParentGoalsForStudent, saveParentGoal, deleteParentGoal } = createParentActions({ state, setState, persistenceStatus });
+  const { requestParentConnection: requestParentConnectionAction, respondToParentConnection: respondToParentConnectionAction, removeParentConnection, getParentConnectedStudents: getParentConnectedStudentsAction, getParentStudentOverview: getParentStudentOverviewAction, getParentGoalsForStudent: getParentGoalsForStudentAction, saveParentGoal, deleteParentGoal } = createParentActions({ state, setState, persistenceStatus });
+  const getParentConnectedStudents = () => IS_AWS_MODE
+    ? (state.parentChildren || []).map((child) => ({ email: child.studentSub, name: child.studentName, studentId: child.studentId }))
+    : getParentConnectedStudentsAction();
+  const getParentStudentOverview = (studentId) => {
+    if (!IS_AWS_MODE) return getParentStudentOverviewAction(studentId);
+    const source = state.parentOverviews?.[studentId];
+    if (!source) return null;
+    const progress = {};
+    for (const item of source.progress || []) {
+      if (!item.completed) continue;
+      progress[item.pathId] ||= [];
+      progress[item.pathId].push(item.lessonId);
+    }
+    const quizResults = Object.fromEntries((source.quizAttempts || []).map((attempt) => [attempt.quizId, { score: attempt.grade?.earned ?? 0, total: attempt.grade?.possible ?? 0, date: attempt.createdAt }]));
+    return { student: { name: source.student?.displayName || "Student", xp: source.student?.xp || 0 }, progress, quizResults, assignments: [], goals: source.goals || [] };
+  };
+  const getParentGoalsForStudent = (studentId) => IS_AWS_MODE
+    ? (state.parentOverviews?.[studentId]?.goals || [])
+    : getParentGoalsForStudentAction(studentId);
   const { createBankQuestion, updateBankQuestion, setBankQuestionArchived, getAssignmentsForCurrentUser, getAssignmentForCurrentUser, getStudentAssignmentSubmission, getTeacherAssignmentSubmissions, createAssignment, updateAssignment, publishAssignment: publishAssignmentAction, archiveAssignment, startStudentAssignment, saveStudentAssignmentProgress, submitStudentAssignment: submitStudentAssignmentAction, gradeAssignmentSubmission: gradeAssignmentSubmissionAction } = createAssessmentActions({ state, setState, persistenceStatus });
   const { setAdminAccountStatus, setAdminClassroomStatus, setAdminConnectionStatus, submitFeedback: submitFeedbackAction, updateFeedback, setAdminAssignmentArchived } = createAdminActions({ state, setState, persistenceStatus });
+  const createTeacherRegistrationCode = async (details) => {
+    if (IS_AWS_MODE) {
+      try {
+        const code = await workspaceMutations.createRegistrationCode({ role: "Teacher", expiresAt: new Date(`${details.expiresOn}T23:59:59`).toISOString(), maxUses: details.maxUses });
+        setState((current) => ({ ...current, teacherRegistrationCodes: [...current.teacherRegistrationCodes, { id: code.code, code: code.code, role: code.role, expiresOn: details.expiresOn, maxUses: code.maxUses, usageCount: 0, status: "active" }] }));
+        return { success: true, code: code.code };
+      } catch (error) { return { error: error.message }; }
+    }
+    return createTeacherRegistrationCodeAction(details);
+  };
+  const revokeTeacherRegistrationCode = async (codeId) => {
+    if (IS_AWS_MODE) {
+      const record = state.teacherRegistrationCodes.find((item) => item.id === codeId || item.code === codeId);
+      if (!record) return { error: "Registration code not found. Refresh the list and try again." };
+      try {
+        await workspaceMutations.revokeRegistrationCode(record.id);
+        setState((current) => ({ ...current, teacherRegistrationCodes: current.teacherRegistrationCodes.map((item) => item.id === record.id ? { ...item, status: "revoked" } : item) }));
+        return { success: true };
+      } catch (error) { return { error: error.message }; }
+    }
+    return revokeTeacherRegistrationCodeAction(codeId);
+  };
   const notify = (userId, role, type, title, body, route, entityId, action = null) => {
     if (!userId) return;
     notificationRepository.createNotification({ userId, role, type, title, body, route, entityId, targetId: entityId, action }).catch(() => {});
@@ -213,7 +303,14 @@ export function DemoProvider({ children }) {
     });
   };
   const notifyAdmins = (type, title, body, route, entityId) => notifyAccounts(getStoredAccounts(state).filter((account) => account.role === "Admin").map((account) => account.email), type, title, body, route, entityId);
-  const requestParentConnection = (studentId) => {
+  const requestParentConnection = async (studentId) => {
+    if (IS_AWS_MODE) {
+      try {
+        const connection = await workspaceMutations.requestParentConnection(studentId);
+        setState((current) => ({ ...current, parentStudentConnections: [...current.parentStudentConnections.filter((item) => item.id !== connection.id), { ...connection, parentEmail: state.profile.email, studentEmail: connection.studentSub, studentFirstName: connection.studentName, requestedAt: connection.createdAt }] }));
+        return { success: true, requestId: connection.id, connection };
+      } catch (error) { return { error: error.message }; }
+    }
     const result = requestParentConnectionAction(studentId);
     if (result.success) {
       const student = getStoredAccounts(state).find((account) => account.role === "Student" && account.profile.studentId?.toUpperCase() === studentId.trim().toUpperCase());
@@ -221,7 +318,14 @@ export function DemoProvider({ children }) {
     }
     return result;
   };
-  const respondToParentConnection = (requestId, status) => {
+  const respondToParentConnection = async (requestId, status) => {
+    if (IS_AWS_MODE) {
+      try {
+        const result = await workspaceMutations.respondToParentConnection(requestId, status);
+        setState((current) => ({ ...current, parentStudentConnections: current.parentStudentConnections.map((item) => item.id === requestId ? { ...item, status: result.status } : item) }));
+        return { success: true, ...result };
+      } catch (error) { return { error: error.message }; }
+    }
     const request = state.parentStudentConnections.find((item) => item.id === requestId);
     const result = respondToParentConnectionAction(requestId, status);
     if (result.success && status === "approved" && request) notify(request.parentEmail, "Parent", "approved", { en: "Connection approved", vi: "Đã duyệt kết nối" }, { en: `${state.profile.name} approved your connection request.`, vi: `${state.profile.name} đã duyệt yêu cầu kết nối.` }, "/parent/connections", requestId);
@@ -250,7 +354,15 @@ export function DemoProvider({ children }) {
     }
     return result;
   };
-  const submitStudentAssignment = (assignmentId, answers) => {
+  const submitStudentAssignment = async (assignmentId, answers) => {
+    if (IS_AWS_MODE) {
+      const assignment = state.assignments.find((item) => item.id === assignmentId);
+      try {
+        const submission = await workspaceMutations.submitAssignment(assignmentId, answers);
+        setState((current) => ({ ...current, assignmentSubmissions: [...current.assignmentSubmissions.filter((item) => item.assignmentId !== assignmentId), { ...submission, studentSub: state.profile.id, studentEmail: state.profile.email, questionSnapshots: assignment?.questions || [], totalPoints: assignment?.totalPoints || submission.autoGrade?.possible || 0, score: submission.grade?.earned ?? submission.autoGrade?.earned ?? null, feedback: submission.grade?.feedback || "" }] }));
+        return { success: true, submission };
+      } catch (error) { return { error: error.message }; }
+    }
     const assignment = state.assignments.find((item) => item.id === assignmentId);
     const result = submitStudentAssignmentAction(assignmentId, answers);
     if (result.success && assignment) {
@@ -260,7 +372,16 @@ export function DemoProvider({ children }) {
     }
     return result;
   };
-  const gradeAssignmentSubmission = (assignmentId, submissionId, grades, feedback) => {
+  const gradeAssignmentSubmission = async (assignmentId, submissionId, grades, feedback) => {
+    if (IS_AWS_MODE) {
+      const submission = state.assignmentSubmissions.find((item) => item.id === submissionId);
+      if (!submission?.studentSub) return { error: "The submission's Student identity is unavailable. Reload the submissions list and try again." };
+      try {
+        const result = await workspaceMutations.gradeAssignment(assignmentId, submission.studentSub, grades, feedback);
+        setState((current) => ({ ...current, assignmentSubmissions: current.assignmentSubmissions.map((item) => item.id === submissionId ? { ...item, grade: result.grade, status: result.status } : item) }));
+        return { success: true, ...result };
+      } catch (error) { return { error: error.message }; }
+    }
     const submission = state.assignmentSubmissions.find((item) => item.id === submissionId);
     const assignment = state.assignments.find((item) => item.id === assignmentId);
     const result = gradeAssignmentSubmissionAction(assignmentId, submissionId, grades, feedback);
@@ -322,7 +443,14 @@ export function DemoProvider({ children }) {
     });
     return { success: true };
   };
-  const completeLesson = (pathId, lessonId) => {
+  const completeLesson = async (pathId, lessonId) => {
+    if (IS_AWS_MODE) {
+      try {
+        const result = await workspaceMutations.completeLesson(lessonId);
+        setState((current) => ({ ...current, progress: { ...current.progress, [pathId]: [...new Set([...(current.progress[pathId] || []), lessonId])] }, xp: current.xp + (result.xpAwarded || 0) }));
+        return { success: true, ...result };
+      } catch (error) { return { error: error.message }; }
+    }
     const path = paths.find((item) => item.id === pathId);
     const currentDone = state.progress[pathId] || [];
     const completesPath = Boolean(path && !currentDone.includes(lessonId) && path.lessons.every((lesson) => lesson.id === lessonId || currentDone.includes(lesson.id)));
@@ -367,7 +495,16 @@ export function DemoProvider({ children }) {
       };
     });
   };
-  const saveQuiz = (quizId, score, total, answers = {}) => {
+  const saveQuiz = async (quizId, score, total, answers = {}) => {
+    if (IS_AWS_MODE) {
+      try {
+        const result = await workspaceMutations.submitQuiz(quizId, answers);
+        const earned = result.grade?.earned ?? score;
+        const possible = result.grade?.possible ?? total;
+        setState((current) => ({ ...current, quizResults: { ...current.quizResults, [quizId]: { score: earned, total: possible, date: result.createdAt || new Date().toISOString(), answers } }, xp: current.xp + Math.round((earned / Math.max(possible, 1)) * 40) }));
+        return { success: true, result };
+      } catch (error) { return { error: error.message }; }
+    }
     const date = new Date().toISOString();
     const historyActivity = {
       id: Date.now(),
@@ -445,6 +582,30 @@ export function DemoProvider({ children }) {
       requestParentConnection,
       respondToParentConnection,
       removeParentConnection,
+      removeClassroomMember: async (classroomId, studentSub) => {
+        if (!IS_AWS_MODE) {
+          if (!["Teacher", "Admin"].includes(state.profile.role)) return { error: "Only teaching staff can remove classroom members." };
+          const classroom = state.classrooms.find((item) => item.id === classroomId);
+          if (!classroom || (state.profile.role !== "Admin" && classroom.teacherEmail !== state.profile.email?.trim().toLowerCase())) return { error: "This classroom is not available to manage." };
+          const hasMember = (classroom.members || []).some((member) => member === studentSub || member?.studentSub === studentSub || member?.email === studentSub);
+          if (!hasMember) return { error: "This Student is not a member of the classroom." };
+          setState((current) => ({ ...current, classrooms: current.classrooms.map((item) => item.id === classroomId ? { ...item, members: (item.members || []).filter((member) => member !== studentSub && member?.studentSub !== studentSub && member?.email !== studentSub) } : item) }));
+          return { success: true };
+        }
+        try {
+          const result = await workspaceMutations.removeClassroomMember(classroomId, studentSub);
+          setState((current) => ({ ...current, classrooms: current.classrooms.map((item) => item.id === classroomId ? { ...item, members: (item.members || []).filter((member) => member.studentSub !== studentSub && member !== studentSub) } : item) }));
+          return { success: true, ...result };
+        } catch (error) { return { error: error.message }; }
+      },
+      joinClassroomByInviteCode: async (inviteCode) => {
+        if (!IS_AWS_MODE) return { error: "Invite-code classroom joining is available only in AWS mode." };
+        try {
+          const result = await workspaceMutations.joinClassroom(inviteCode);
+          setState((current) => ({ ...current, classrooms: [...current.classrooms.filter((item) => item.id !== result.classroomId), { id: result.classroomId, name: result.name, status: "active", members: [current.profile.email], role: "member" }] }));
+          return { success: true, ...result };
+        } catch (error) { return { error: error.message }; }
+      },
       createClassroom,
       updateClassroom,
       archiveClassroom,

@@ -186,8 +186,8 @@ function StudentConnections() {
     (connection) => connection.studentEmail === email,
   );
   const accounts = getStoredAccounts(state);
-  const respond = (id, status) => {
-    const result = respondToParentConnection(id, status);
+  const respond = async (id, status) => {
+    const result = await respondToParentConnection(id, status);
     const errorKeys = {
       "This connection response is not available.": "parentConnectionResponseUnavailable",
       "This request is no longer pending.": "parentConnectionNoLongerPending",
@@ -222,7 +222,7 @@ function StudentConnections() {
               <Card className="connection-record" key={connection.id} data-notification-target={connection.id}>
                 <div className="connection-record-heading">
                   <div>
-            <h3>{parent?.profile.name || t("parentAccount")}</h3>
+            <h3>{parent?.profile.name || connection.parentName || t("parentAccount")}</h3>
                     {parent?.profile.email && (
                       <p className="muted">{parent.profile.email}</p>
                     )}
