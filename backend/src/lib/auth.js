@@ -19,6 +19,7 @@ export function extractCognitoClaims(event) {
   return Object.freeze({
     sub: claims.sub,
     email: typeof claims.email === "string" ? claims.email.toLowerCase() : undefined,
+    name: typeof claims.name === "string" ? claims.name : undefined,
     emailVerified: claims.email_verified === true || claims.email_verified === "true",
     issuer: claims.iss,
     tokenUse: claims.token_use,

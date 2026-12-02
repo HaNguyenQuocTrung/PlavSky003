@@ -48,13 +48,13 @@ export function validateEmail(value) {
 
 export function validateStudentId(value) {
   if (typeof value !== "string" || !STUDENT_ID_PATTERN.test(value)) {
-    throw new ValidationError("studentId must match PPSEYYNNNN.", "studentId");
+    throw new ValidationError("studentId must match PPSE followed by six digits.", "studentId");
   }
   return value;
 }
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
-const SECRET_KEYS = /^(answerkey|answerindex|correctanswer|correctanswers|correctoption|correctoptionid|correctindex|expectedanswer|expectedanswers|iscorrect|solution|explanationkey)$/i;
+const SECRET_KEYS = /^(answer.*|correct.*|iscorrect|expected.*|solution.*|explanation.*)$/i;
 
 export function sanitizePayload(value, {
   maxDepth = 12,
