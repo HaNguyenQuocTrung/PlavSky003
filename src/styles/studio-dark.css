@@ -979,3 +979,18 @@ html[data-theme="dark"] input[type="date"], html[data-theme="dark"] input[type="
 .teacher-quick-actions a { color: var(--studio-cyan); font-size: 11px; font-weight: 700; }
 @media (max-width: 900px) { .teacher-overview-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .teacher-overview-grid { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .teacher-overview-kpis { gap: 8px; } .teacher-kpi-card { padding: 12px; column-gap: 8px; } .teacher-kpi-card > span { width: 30px; height: 30px; } .teacher-kpi-card strong { font-size: 21px; } .teacher-overview-panel { padding: 15px; } }
+
+/* Global Content Search groups and keyboard focus keep readable contrast in both themes. */
+.workspace-search-results { gap: 4px; }
+.workspace-search-group { display: grid; gap: 2px; }
+.workspace-search-group + .workspace-search-group { padding-top: 6px; border-top: 1px solid var(--studio-border); }
+.workspace-search-group h3 { margin: 4px 9px 3px; color: #4b5563; font: 700 10px var(--font-ui); letter-spacing: .055em; text-transform: uppercase; }
+.workspace-search-result-copy { display: grid; min-width: 0; gap: 2px; }
+.workspace-search-result-copy b { overflow: hidden; color: inherit; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-search-result-copy small { overflow: hidden; color: #4b5563; font-size: 10px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-search-results button.is-active,
+.workspace-search-results button[aria-selected="true"] { outline: 2px solid var(--studio-cyan); outline-offset: -2px; background: var(--studio-raised); color: var(--studio-text); }
+html[data-theme="dark"] .workspace-search-group h3,
+html[data-theme="dark"] .workspace-search-result-copy small { color: #d1d5db; }
+html[data-theme="light"] .workspace-search-results button > span:last-child { color: #4b5563; }
+html[data-theme="dark"] .workspace-search-results button > span:last-child { color: #d1d5db; }

@@ -16,6 +16,8 @@ import { useSettings, useUiText } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
 import { WorkspaceErrorBoundary } from "../components/WorkspaceErrorBoundary";
 import { NotificationBell } from "../components/NotificationBell";
+import { paths, quizzes, practiceQuestions } from "../data/learningData";
+import { useGoals } from "../context/GoalsContext";
 const navTranslationKeys = {
   Overview: "overview", Classrooms: "classrooms", Assignments: "assignments",
   "My Goals": "goals", "Learning paths": "learningPaths", "Mejin AI Tutor": "mejin",
@@ -162,6 +164,7 @@ export function PublicLayout() {
 }
 export function AppLayout() {
   const { state, persistenceStatus, logout } = useDemo();
+  const { goals = [] } = useGoals();
   const { signOut } = useAuth();
   const { t } = useSettings();
   const uiText = useUiText();
@@ -176,6 +179,7 @@ export function AppLayout() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const focusMode =
     /^\/learning-paths\/[^/]+\/lessons\/[^/]+\/?$/.test(location.pathname) ||
@@ -255,13 +259,57 @@ export function AppLayout() {
     if (searchOpen) workspaceSearchRef.current?.focus();
   }, [searchOpen]);
   const appNav = role === "Student" ? studentNav : roleNav[role] || [];
-  const searchItems = appNav.map(([to, label]) => {
-    const [english, vietnamese] = searchLabels[label] || [label, label];
-    return { to, label: uiText(english, vietnamese), searchText: `${english} ${vietnamese}`.toLocaleLowerCase() };
+  const searchCategories = {
+    pages: uiText("Pages & navigation", "Trang & điều hướng"),
+    learning: uiText("Learning paths & lessons", "Lộ trình & bài học"),
+    practice: uiText("Quizzes & practice", "Bài kiểm tra & luyện tập"),
+    assignments: uiText("Assignments", "Bài tập"),
+    classrooms: uiText("Classrooms", "Lớp học"),
+    role: role === "Student" ? uiText("Goals", "Mục tiêu") : role === "Teacher" ? uiText("Question bank & students", "Ngân hàng câu hỏi & học sinh") : role === "Parent" ? uiText("Linked children", "Con đã liên kết") : uiText("Management", "Quản lý"),
+  };
+  const makeSearchItem = (category, title, to, metadata = "", aliases = "") => ({
+    id: `${category}:${to}:${title}`, category, title, to, metadata,
+    searchText: `${title} ${metadata} ${aliases}`.toLocaleLowerCase(),
   });
-  const filteredSearchItems = searchItems.filter((item) =>
-    item.searchText.includes(searchQuery.trim().toLocaleLowerCase()),
-  );
+  const searchGroups = {
+    pages: [
+      ...appNav.map(([to, label]) => {
+        const [english, vietnamese] = searchLabels[label] || [label, label];
+        return makeSearchItem("pages", uiText(english, vietnamese), to, "", `${english} ${vietnamese}`);
+      }),
+      makeSearchItem("pages", uiText("Settings", "Cài đặt"), "/profile", "", "profile preferences"),
+    ],
+    learning: role === "Student" ? paths.flatMap((path) => [
+      makeSearchItem("learning", path.title, `/learning-paths/${path.id}`, path.domain, `${path.level} ${path.description}`),
+      ...path.lessons.map((lesson) => makeSearchItem("learning", lesson.title, `/learning-paths/${path.id}/lessons/${lesson.id}`, path.title, `${path.domain} ${lesson.content}`)),
+    ]) : [],
+    practice: role === "Student" ? [
+      ...quizzes.map((quiz) => makeSearchItem("practice", quiz.title, `/quizzes/${quiz.id}`, `${quiz.questions.length} ${uiText("questions", "câu hỏi")}`, quiz.pathId)),
+      ...practiceQuestions.slice(0, 30).map((question, index) => makeSearchItem("practice", question.topic || question.title || question.question || `${uiText("Practice topic", "Chủ đề luyện tập")} ${index + 1}`, "/practice", question.category || "", question.question || "")),
+    ] : [],
+    assignments: (state.assignments || []).filter((item) => role === "Admin" || (role === "Teacher" ? item.teacherEmail === state.profile.email : role === "Student" ? item.status === "published" : false)).map((item) => makeSearchItem("assignments", item.title, role === "Admin" ? "/admin/assignments" : role === "Teacher" ? `/assignments/${item.id}/submissions` : `/assignments/${item.id}`, `${item.className || state.classrooms?.find((room) => room.id === item.classId)?.name || ""} · ${item.status || ""}`, item.description || "")),
+    classrooms: (state.classrooms || []).filter((room) => role === "Admin" || role === "Teacher" ? role === "Admin" || room.teacherEmail === state.profile.email : role === "Student" ? (room.members || []).includes(state.profile.email) : false).map((room) => makeSearchItem("classrooms", room.name, role === "Admin" ? "/admin/classrooms" : "/classrooms", `${uiText("Code", "Mã")}: ${room.code || ""} · ${room.status || ""}`, room.code || "")),
+    role: role === "Student" ? goals.map((goal) => makeSearchItem("role", goal.title, "/goals", goal.type || "", goal.description || ""))
+      : role === "Teacher" ? [
+        ...(state.questionBank || []).filter((question) => !question.archived).map((question) => makeSearchItem("role", question.title || question.question, "/question-bank", question.topic || question.type || "", question.question || "")),
+        ...(state.accounts || []).filter((account) => account.role === "Student" && account.status !== "disabled").map((account) => makeSearchItem("role", account.name || account.profile?.name || account.email, "/teacher-analytics", account.profile?.studentId || account.email, "student learner")),
+      ] : role === "Parent" ? (state.parentStudentConnections || []).filter((connection) => connection.parentEmail === state.profile.email?.toLowerCase() && connection.status === "approved").map((connection) => {
+        const child = (state.accounts || []).find((account) => account.email === connection.studentEmail);
+        return child && makeSearchItem("role", child.name || child.profile?.name || child.email, "/parent/progress", child.profile?.studentId || child.email, "student child");
+      }).filter(Boolean) : [
+        ...(state.accounts || []).map((account) => makeSearchItem("role", account.name || account.profile?.name || account.email, "/admin/accounts", account.role || "", account.email)),
+        ...(state.parentStudentConnections || []).map((connection) => makeSearchItem("role", `${connection.parentEmail} ↔ ${connection.studentEmail}`, "/admin/connections", connection.status || "", "connection")),
+        ...(state.feedback || []).map((item) => makeSearchItem("role", item.subject || item.title || "Feedback", "/admin/feedback", item.status || "", item.message || "")),
+      ],
+  };
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  const filteredSearchGroups = Object.entries(searchGroups).map(([category, items]) => ({
+    category,
+    items: (items || []).filter((item) => item.searchText.includes(normalizedQuery)).slice(0, 5),
+  })).filter((group) => group.items.length);
+  const filteredSearchItems = filteredSearchGroups.flatMap((group) => group.items);
+  const activeItem = filteredSearchItems[Math.min(activeSearchIndex, Math.max(0, filteredSearchItems.length - 1))];
+  useEffect(() => { setActiveSearchIndex(0); }, [searchQuery, role]);
   const roleHome = { Student: "/dashboard", Teacher: "/dashboard", Parent: "/dashboard", Admin: "/dashboard" }[role] || "/dashboard";
   const studentOnlyRoute = studentRoutes.some(
     (route) =>
@@ -382,26 +430,26 @@ export function AppLayout() {
               onFocus={() => setSearchOpen(true)}
               onChange={(event) => { setSearchQuery(event.target.value); setSearchOpen(true); }}
               onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  setSearchOpen(false);
-                  return;
-                }
-                if (event.key === "Enter" && filteredSearchItems[0]) {
-                  navigate(filteredSearchItems[0].to);
-                  setSearchOpen(false);
-                  setSearchQuery("");
-                }
+                if (event.key === "Escape") { event.preventDefault(); setSearchOpen(false); setActiveSearchIndex(0); }
+                else if (event.key === "ArrowDown" && filteredSearchItems.length) { event.preventDefault(); setActiveSearchIndex((index) => (index + 1) % filteredSearchItems.length); }
+                else if (event.key === "ArrowUp" && filteredSearchItems.length) { event.preventDefault(); setActiveSearchIndex((index) => (index - 1 + filteredSearchItems.length) % filteredSearchItems.length); }
+                else if (event.key === "Enter" && activeItem) { event.preventDefault(); navigate(activeItem.to); setSearchOpen(false); setSearchQuery(""); setActiveSearchIndex(0); }
               }}
             />
             <kbd aria-hidden="true">⌘ / Ctrl K</kbd>
             {searchOpen && (
-              <div className="workspace-search-results" id="workspace-search-results" role="listbox" aria-label={uiText("Available pages", "Các trang khả dụng")}>
-                {filteredSearchItems.length ? filteredSearchItems.map((item) => (
-                  <button key={item.to} type="button" role="option" aria-selected="false" onClick={(event) => { event.stopPropagation(); navigate(item.to); setSearchOpen(false); setSearchQuery(""); }}>
-                    <span>{item.label}</span><span aria-hidden="true">↗</span>
-                  </button>
-                )) : <p>{uiText("No matching pages", "Không tìm thấy trang phù hợp")}</p>}
+              <div className="workspace-search-results" id="workspace-search-results" role="listbox" aria-label={uiText("Global content search results", "Kết quả tìm kiếm nội dung toàn hệ thống")}>
+                {filteredSearchItems.length ? <>
+                  {filteredSearchGroups.map((group) => <section className="workspace-search-group" role="group" aria-label={searchCategories[group.category]} key={group.category}>
+                    <h3>{searchCategories[group.category]}</h3>
+                    {group.items.map((item) => {
+                      const index = filteredSearchItems.findIndex((result) => result.id === item.id);
+                      return <button key={item.id} type="button" role="option" aria-selected={index === activeSearchIndex} className={index === activeSearchIndex ? "is-active" : ""} onMouseEnter={() => setActiveSearchIndex(index)} onClick={(event) => { event.stopPropagation(); navigate(item.to); setSearchOpen(false); setSearchQuery(""); setActiveSearchIndex(0); }}>
+                        <span className="workspace-search-result-copy"><b>{item.title}</b>{item.metadata && <small>{item.metadata}</small>}</span><span aria-hidden="true">↗</span>
+                      </button>;
+                    })}
+                  </section>)}
+                </> : <p>{uiText("No matching content found", "Không tìm thấy nội dung phù hợp")}</p>}
               </div>
             )}
           </div>

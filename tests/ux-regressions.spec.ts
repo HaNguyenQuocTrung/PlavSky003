@@ -60,13 +60,13 @@ for (const scenario of quickSearchScenarios) {
       const search = page.getByRole("searchbox", { name: language === "EN" ? "Search workspace" : "Tìm kiếm không gian làm việc" });
       await expect(search).toBeFocused();
       await expect(search).toHaveAttribute("aria-expanded", "true");
-      const results = page.getByRole("listbox", { name: language === "EN" ? "Available pages" : "Các trang khả dụng" });
+      const results = page.getByRole("listbox", { name: language === "EN" ? "Global content search results" : "Kết quả tìm kiếm nội dung toàn hệ thống" });
       await expect(results).toBeVisible();
       await search.fill(scenario.forbidden[language][0]);
       await expect(results.getByRole("option")).toHaveCount(0);
-      await expect(results).toContainText(language === "EN" ? "No matching pages" : "Không tìm thấy trang phù hợp");
+      await expect(results).toContainText(language === "EN" ? "No matching content found" : "Không tìm thấy nội dung phù hợp");
       await search.fill(scenario.query[language]);
-      await expect(results.getByRole("option")).toHaveCount(1);
+      await expect(results.getByRole("option")).not.toHaveCount(0);
       await expect(results.getByRole("option", { name: scenario.result[language], exact: true })).toBeVisible();
       for (const forbiddenLabel of scenario.forbidden[language])
         await expect(results.getByRole("option", { name: forbiddenLabel, exact: true })).toHaveCount(0);
@@ -76,7 +76,7 @@ for (const scenario of quickSearchScenarios) {
       await expect(search).toHaveAttribute("aria-expanded", "false");
       await page.keyboard.press(`${modifier}+k`);
       await expect(results).toBeVisible();
-      await page.locator("main h1").click();
+      await page.locator(".sidebar-header").click();
       await expect(results).toHaveCount(0);
       await expect(search).toHaveAttribute("aria-expanded", "false");
 

@@ -753,11 +753,11 @@ test.describe("PlavSky UI aesthetic audit", () => {
       const modifier = process.platform === "darwin" ? "Meta" : "Control";
       await page.keyboard.press(`${modifier}+k`);
       await expect(search).toBeFocused();
-      const results = page.getByRole("listbox", { name: locale === "VI" ? "Các trang khả dụng" : "Available pages" });
+      const results = page.getByRole("listbox", { name: locale === "VI" ? "Kết quả tìm kiếm nội dung toàn hệ thống" : "Global content search results" });
       for (const restricted of (locale === "VI" ? ["Luyện tập", "Ngân hàng câu hỏi", "Tổng quan học tập"] : ["Practice", "Question Bank", "Learning overview"])) {
         await search.fill(restricted);
         await expect(results.getByRole("option")).toHaveCount(0);
-        await expect(results).toContainText(locale === "VI" ? "Không tìm thấy trang phù hợp" : "No matching pages");
+        await expect(results).toContainText(locale === "VI" ? "Không tìm thấy nội dung phù hợp" : "No matching content found");
       }
       await search.fill(locale === "VI" ? "Tài khoản" : "Accounts");
       await expect(results.getByRole("option", { name: locale === "VI" ? "Tài khoản" : "Accounts", exact: true })).toBeVisible();

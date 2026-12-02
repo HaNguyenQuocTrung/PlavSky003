@@ -8,3 +8,6 @@ dist/
 playwright-report/
 test-results/
 playwright/.auth/
+server/data/*.sqlite
+server/data/*.sqlite-wal
+server/data/*.sqlite-shm

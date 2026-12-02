@@ -68,7 +68,7 @@ async function seedStudentAssignmentAndNotifications(page: import("@playwright/t
     questions: [{ ...question, questionId: question.id, points: 2 }],
     totalPoints: 2,
     startDate: "2026-11-01T00:00:00.000Z",
-    dueDate: "2026-12-01T00:00:00.000Z",
+    dueDate: "2026-12-31T00:00:00.000Z",
     allowLateSubmissions: false,
     status: "published",
     createdAt: "2026-11-01T00:00:00.000Z",
@@ -176,7 +176,7 @@ test("@student can open an assignment notification and mark it as read", async (
   await notification.click();
 
   await expect(page).toHaveURL(/\/assignments$/);
-  await expect(page.getByRole("heading", { name: "Assignments" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Assignments", exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => {
     const items = JSON.parse(localStorage.getItem("plavsky-notifications") || "[]");
     return items.find((item) => item.id === "student-flows-notification")?.readAt;

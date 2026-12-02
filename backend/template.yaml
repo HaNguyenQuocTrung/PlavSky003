@@ -1,0 +1,311 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: PlavSky serverless backend foundation (Cognito, HTTP API, Lambda, DynamoDB).
+
+Parameters:
+  GoogleClientId:
+    Type: String
+    Description: Google OAuth client ID. Leave empty to disable Google federation until configured.
+  GoogleClientSecret:
+    Type: String
+    NoEcho: true
+    Description: Google OAuth client secret; supplied as a deployment parameter, never committed.
+  FrontendBaseUrl:
+    Type: String
+    Default: http://localhost:5173
+    Description: Frontend origin used for Cognito OAuth callback and logout URLs.
+  CognitoDomainPrefix:
+    Type: String
+    Description: Globally unique Cognito hosted UI domain prefix.
+  AllowedOrigin:
+    Type: String
+    Default: http://localhost:5173
+    Description: Exact frontend origin allowed by API CORS.
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 15
+    Tracing: Active
+    Environment:
+      Variables:
+        ACCOUNTS_TABLE: !Ref PlavSkyAccounts
+        RECORDS_TABLE: !Ref PlavSkyRecords
+        COGNITO_USER_POOL_ID: !Ref PlavSkyUserPool
+        COGNITO_CLIENT_ID: !Ref PlavSkyUserPoolClient
+        AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1'
+
+Resources:
+  PlavSkyUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: PlavSkyUsers
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          TemporaryPasswordValidityDays: 7
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Mutable: true
+          Required: true
+        - Name: name
+          AttributeDataType: String
+          Mutable: true
+          Required: false
+
+  PlavSkyGoogleIdentityProvider:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Properties:
+      UserPoolId: !Ref PlavSkyUserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleClientId
+        client_secret: !Ref GoogleClientSecret
+        authorize_scopes: openid email profile
+      AttributeMapping:
+        email: email
+        name: name
+
+  PlavSkyUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: PlavSkyGoogleIdentityProvider
+    Properties:
+      ClientName: PlavSkyWeb
+      UserPoolId: !Ref PlavSkyUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      SupportedIdentityProviders: [COGNITO, Google]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      CallbackURLs:
+        - !Sub '${FrontendBaseUrl}/auth/callback'
+      LogoutURLs:
+        - !Ref FrontendBaseUrl
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      AccessTokenValidity: 15
+      IdTokenValidity: 15
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+
+  PlavSkyUserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref CognitoDomainPrefix
+      UserPoolId: !Ref PlavSkyUserPool
+
+  PlavSkyAccounts:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: PlavSkyAccounts
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: email
+          AttributeType: S
+        - AttributeName: studentId
+          AttributeType: S
+        - AttributeName: roleStatusPK
+          AttributeType: S
+        - AttributeName: roleStatusSK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: EmailIndex
+          KeySchema:
+            - AttributeName: email
+              KeyType: HASH
+          Projection: { ProjectionType: ALL }
+        - IndexName: StudentIdIndex
+          KeySchema:
+            - AttributeName: studentId
+              KeyType: HASH
+          Projection: { ProjectionType: ALL }
+        - IndexName: RoleStatusIndex
+          KeySchema:
+            - AttributeName: roleStatusPK
+              KeyType: HASH
+            - AttributeName: roleStatusSK
+              KeyType: RANGE
+          Projection: { ProjectionType: ALL }
+
+  PlavSkyRecords:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: PlavSkyRecords
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: userPK
+          AttributeType: S
+        - AttributeName: userSK
+          AttributeType: S
+        - AttributeName: classroomPK
+          AttributeType: S
+        - AttributeName: classroomSK
+          AttributeType: S
+        - AttributeName: statusPK
+          AttributeType: S
+        - AttributeName: statusSK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: UserRecordsIndex
+          KeySchema:
+            - AttributeName: userPK
+              KeyType: HASH
+            - AttributeName: userSK
+              KeyType: RANGE
+          Projection: { ProjectionType: ALL }
+        - IndexName: ClassroomRecordsIndex
+          KeySchema:
+            - AttributeName: classroomPK
+              KeyType: HASH
+            - AttributeName: classroomSK
+              KeyType: RANGE
+          Projection: { ProjectionType: ALL }
+        - IndexName: StatusRecordsIndex
+          KeySchema:
+            - AttributeName: statusPK
+              KeyType: HASH
+            - AttributeName: statusSK
+              KeyType: RANGE
+          Projection: { ProjectionType: ALL }
+
+  PlavSkyHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowHeaders: [authorization, content-type, x-request-id]
+        AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+        MaxAge: 600
+      Auth:
+        Authorizers:
+          CognitoJwtAuthorizer:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${PlavSkyUserPool}'
+              audience:
+                - !Ref PlavSkyUserPoolClient
+        DefaultAuthorizer: CognitoJwtAuthorizer
+
+  PlavSkyApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: src/handler.handler
+      Policies:
+        - Statement:
+            - Sid: AccountsDataAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                - dynamodb:BatchGetItem
+                - dynamodb:BatchWriteItem
+                - dynamodb:ConditionCheckItem
+                - dynamodb:TransactWriteItems
+                - dynamodb:TransactGetItems
+              Resource:
+                - !GetAtt PlavSkyAccounts.Arn
+                - !Sub '${PlavSkyAccounts.Arn}/index/*'
+            - Sid: RecordsDataAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+                - dynamodb:BatchGetItem
+                - dynamodb:BatchWriteItem
+                - dynamodb:ConditionCheckItem
+                - dynamodb:TransactWriteItems
+                - dynamodb:TransactGetItems
+              Resource:
+                - !GetAtt PlavSkyRecords.Arn
+                - !Sub '${PlavSkyRecords.Arn}/index/*'
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlavSkyHttpApi
+            Path: /api/v1/health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        ApiProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlavSkyHttpApi
+            Path: /api/v1/{proxy+}
+            Method: ANY
+
+  PlavSkyApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    DependsOn: PlavSkyApiFunction
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${PlavSkyApiFunction}'
+      RetentionInDays: 30
+
+Outputs:
+  UserPoolId:
+    Value: !Ref PlavSkyUserPool
+  UserPoolClientId:
+    Value: !Ref PlavSkyUserPoolClient
+  UserPoolDomain:
+    Value: !Sub '${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com'
+  HttpApiBaseUrl:
+    Value: !Sub 'https://${PlavSkyHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  AccountsTableName:
+    Value: !Ref PlavSkyAccounts
+  RecordsTableName:
+    Value: !Ref PlavSkyRecords
