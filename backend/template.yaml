@@ -5,31 +5,35 @@ Description: PlavSky serverless backend foundation (Cognito, HTTP API, Lambda, D
 Parameters:
   GoogleClientId:
     Type: String
+    Default: ''
     Description: Google OAuth client ID. Leave empty to disable Google federation until configured.
   GoogleClientSecret:
     Type: String
+    Default: ''
     NoEcho: true
     Description: Google OAuth client secret; supplied as a deployment parameter, never committed.
   FrontendBaseUrl:
     Type: String
-    Default: http://localhost:5173
-    Description: Frontend origin used for Cognito OAuth callback and logout URLs.
+    AllowedPattern: '^https://[^/]+$'
+    ConstraintDescription: Must be the HTTPS origin of the deployed frontend, without a trailing slash or path.
+    Description: HTTPS frontend origin; OAuth redirects use its /login route and API CORS uses this exact origin.
   CognitoDomainPrefix:
     Type: String
     Description: Globally unique Cognito hosted UI domain prefix.
-  AllowedOrigin:
-    Type: String
-    Default: http://localhost:5173
-    Description: Exact frontend origin allowed by API CORS.
   MejinApiKey:
     Type: String
     Default: ''
     NoEcho: true
     Description: Optional server-side Mejin provider API key. Leave empty to use the safe local/CI fallback.
 
+Conditions:
+  HasGoogleCredentials: !And
+    - !Not [!Equals [!Ref GoogleClientId, '']]
+    - !Not [!Equals [!Ref GoogleClientSecret, '']]
+
 Globals:
   Function:
-    Runtime: nodejs20.x
+    Runtime: nodejs22.x
     Architectures: [arm64]
     MemorySize: 256
     Timeout: 15
@@ -39,7 +43,7 @@ Globals:
         ACCOUNTS_TABLE: !Ref PlavSkyAccounts
         RECORDS_TABLE: !Ref PlavSkyRecords
         COGNITO_USER_POOL_ID: !Ref PlavSkyUserPool
-        COGNITO_CLIENT_ID: !Ref PlavSkyUserPoolClient
+        COGNITO_CLIENT_ID: !If [HasGoogleCredentials, !Ref PlavSkyGoogleUserPoolClient, !Ref PlavSkyUserPoolClient]
         MEJIN_API_KEY: !Ref MejinApiKey
         AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1'
 
@@ -74,6 +78,7 @@ Resources:
 
   PlavSkyGoogleIdentityProvider:
     Type: AWS::Cognito::UserPoolIdentityProvider
+    Condition: HasGoogleCredentials
     Properties:
       UserPoolId: !Ref PlavSkyUserPool
       ProviderName: Google
@@ -88,9 +93,38 @@ Resources:
 
   PlavSkyUserPoolClient:
     Type: AWS::Cognito::UserPoolClient
-    DependsOn: PlavSkyGoogleIdentityProvider
     Properties:
       ClientName: PlavSkyWeb
+      UserPoolId: !Ref PlavSkyUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      SupportedIdentityProviders: [COGNITO]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      CallbackURLs:
+        - !Sub '${FrontendBaseUrl}/login'
+      LogoutURLs:
+        - !Sub '${FrontendBaseUrl}/login'
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      AccessTokenValidity: 15
+      IdTokenValidity: 15
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+
+  PlavSkyGoogleUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Condition: HasGoogleCredentials
+    DependsOn: PlavSkyGoogleIdentityProvider
+    Properties:
+      ClientName: PlavSkyWebWithGoogle
       UserPoolId: !Ref PlavSkyUserPool
       GenerateSecret: false
       ExplicitAuthFlows:
@@ -102,9 +136,9 @@ Resources:
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email, profile]
       CallbackURLs:
-        - !Sub '${FrontendBaseUrl}/auth/callback'
+        - !Sub '${FrontendBaseUrl}/login'
       LogoutURLs:
-        - !Ref FrontendBaseUrl
+        - !Sub '${FrontendBaseUrl}/login'
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
       AccessTokenValidity: 15
@@ -226,7 +260,7 @@ Resources:
     Properties:
       StageName: '$default'
       CorsConfiguration:
-        AllowOrigins: [!Ref AllowedOrigin]
+        AllowOrigins: [!Ref FrontendBaseUrl]
         AllowHeaders: [authorization, content-type, x-request-id]
         AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
         MaxAge: 600
@@ -236,8 +270,7 @@ Resources:
             IdentitySource: '$request.header.Authorization'
             JwtConfiguration:
               issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${PlavSkyUserPool}'
-              audience:
-                - !Ref PlavSkyUserPoolClient
+              audience: !If [HasGoogleCredentials, [!Ref PlavSkyUserPoolClient, !Ref PlavSkyGoogleUserPoolClient], [!Ref PlavSkyUserPoolClient]]
         DefaultAuthorizer: CognitoJwtAuthorizer
 
   PlavSkyApiFunction:
@@ -290,6 +323,14 @@ Resources:
             Method: GET
             Auth:
               Authorizer: NONE
+        PublicFeedback:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlavSkyHttpApi
+            Path: /api/v1/feedback
+            Method: POST
+            Auth:
+              Authorizer: NONE
         ApiProxy:
           Type: HttpApi
           Properties:
@@ -299,7 +340,6 @@ Resources:
 
   PlavSkyApiLogGroup:
     Type: AWS::Logs::LogGroup
-    DependsOn: PlavSkyApiFunction
     Properties:
       LogGroupName: !Sub '/aws/lambda/${PlavSkyApiFunction}'
       RetentionInDays: 30
@@ -308,7 +348,7 @@ Outputs:
   UserPoolId:
     Value: !Ref PlavSkyUserPool
   UserPoolClientId:
-    Value: !Ref PlavSkyUserPoolClient
+    Value: !If [HasGoogleCredentials, !Ref PlavSkyGoogleUserPoolClient, !Ref PlavSkyUserPoolClient]
   UserPoolDomain:
     Value: !Sub '${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com'
   HttpApiBaseUrl:

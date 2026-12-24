@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import {
@@ -462,11 +462,18 @@ export function Lesson() {
   const [completing, setCompleting] = useState(false);
   const [checkResult, setCheckResult] = useState(null);
   const [checking, setChecking] = useState(false);
+  const submissionScrollY = useRef(null);
   const selected = answers[lessonId]?.selected ?? null;
   const submitted = answers[lessonId]?.submitted ?? false;
+  useLayoutEffect(() => {
+    if (!submitted || submissionScrollY.current === null) return;
+    window.scrollTo({ top: submissionScrollY.current, left: 0, behavior: "instant" });
+    submissionScrollY.current = null;
+  }, [submitted]);
   const selectAnswer = (i) =>
     setAnswers((a) => {
       if (a[lessonId]?.submitted) return a;
+      if (submissionScrollY.current === null) submissionScrollY.current = window.scrollY;
       return {
         ...a,
         [lessonId]: { ...a[lessonId], selected: i, submitted: false },
@@ -474,6 +481,7 @@ export function Lesson() {
     });
   const submitAnswer = async () => {
     if (selected === null || checking || submitted) return;
+    if (submissionScrollY.current === null) submissionScrollY.current = window.scrollY;
     setChecking(true);
     setCompletionError("");
     try {
@@ -517,6 +525,7 @@ export function Lesson() {
       const currentId = lessonIdRef.current;
       if (idx >= 0 && !submittedRef.current) {
         e.preventDefault();
+        if (submissionScrollY.current === null) submissionScrollY.current = window.scrollY;
         setAnswers((a) => ({ ...a, [currentId]: { ...a[currentId], selected: idx, submitted: false } }));
         return;
       }

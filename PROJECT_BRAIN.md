@@ -206,3 +206,38 @@
 - Added `npm run test:aws-bundle` and chained it into `npm test`; the script builds with `VITE_APP_DATA_MODE=aws` and fails if the demo answer-key/evaluator module or known private key payloads appear in JavaScript assets.
 - Latest validation: `npm test` passed **128 tests across 19 files**, including an isolated AWS-mode production build scan that confirmed neither `demoAnswerKeys` nor `demoCodeEvaluator` nor their private grading payloads were emitted. `npm run build` passed in default demo mode and emitted the two lazy demo-only chunks. `git diff --check` passed.
 - No Playwright E2E suite, live AWS smoke test, SAM deployment, commit, or push was performed.
+
+## 2026-12-02 — Targeted Playwright Regression Fixes (Iframe Preview & Lesson Scroll)
+
+### Fixes
+- **HTML/CSS preview sandbox:** `CodeExerciseWorkspace.jsx` now sanitizes learner HTML by removing script blocks, inline event handlers, script URLs, nested active-content frames/objects, base tags, and refresh redirects. The generated `srcdoc` includes a restrictive Content Security Policy (`script-src 'none'`, no network connections/frames/objects/forms, inline CSS only, and explicitly limited image/font sources). The iframe uses `sandbox="allow-scripts allow-same-origin"` only to support the isolated preview document and browser frame instrumentation; learner-supplied script execution remains denied by the CSP and sanitizer. `referrerPolicy="no-referrer"` is set.
+- **Lesson and Practice scroll retention:** answer selection records the current scroll position before the asynchronous grading request. When `.lesson-feedback` is rendered, a layout effect restores that position with instant scrolling, preventing the submit-button focus/layout update from shifting the page to the feedback section. Both pointer and keyboard answer-selection paths preserve the position.
+- **Mode invariant:** no app-mode configuration was changed; `VITE_APP_DATA_MODE=demo` remains the default. Demo grading and the AWS server-side grading paths are unchanged.
+
+### Files changed
+- `src/components/CodeExerciseWorkspace.jsx`
+- `src/pages/LearningPages.jsx`
+- `src/pages/ActivityPages.jsx`
+- `PROJECT_BRAIN.md`
+
+### Validation
+- Exact targeted Playwright command (`spec007`, `spec008`, and `ui-aesthetic-audit` with `legacy-e2e` and `student` projects): **29 passed, 6 skipped, 0 failed**. The spec-level console/page-error assertions passed; Student route-matrix findings: **0**.
+- `npx playwright test tests/e2e/spec007-ux-scroll-checkbox-deadline-sidebar.spec.js --project=legacy-e2e`: **4 passed**.
+- `npm run build`: passed (141 modules transformed; default demo chunks emitted).
+- `npm test`: **128 tests passed across 19 files**; AWS production bundle scan passed and confirmed demo answer-key modules/payloads are absent from AWS output.
+- `git diff --check`: passed. No AWS deployment, commit, or push was performed.
+
+## 2026-12-24 — UI Audit i18n False Positive & Demo E2E Server Hygiene
+
+### Fixes
+- Added `justify-content` to the `codeVocabulary` allowlist in `tests/ui-aesthetic-audit.spec.ts`. It is a legitimate CSS property rendered as curriculum/code vocabulary, not an untranslated i18n key; no curriculum or question content was modified. The existing allowlist entries (`align-items`, `flex-wrap`, `font-style`, and `text-color`) were retained.
+- Pinned the Playwright `webServer.command` to `VITE_APP_DATA_MODE=demo` and set `reuseExistingServer: false`. E2E runs therefore launch their own demo-mode Vite process instead of attaching to a potentially stale process started in another mode.
+- Confirmed the app-mode resolver and Vite configuration still default to `demo` when no mode is supplied. `npm run build` was run without overriding the mode and emitted the demo-only lazy chunks.
+
+### Verification (2026-12-24)
+- `npm test`: **134 passed / 0 failed across 20 test files**. The chained AWS bundle verification also passed: 18 JavaScript assets in `dist-aws/` contained no demo grading modules or markers.
+- `npm run build`: **passed**; Vite transformed 141 modules in default demo mode.
+- `npx playwright test tests/ui-aesthetic-audit.spec.ts --grep "Admin route matrix"`: **4 passed, 2 skipped, 0 failed** (3 setup projects passed; Admin route matrix ran once in the Student project). The Admin matrix reported **0 findings**, including no raw i18n keys, in the requested desktop/light/VI case.
+- `git diff --check`: **passed**.
+- Playwright emitted a non-fatal Node environment warning that `NO_COLOR` is ignored when `FORCE_COLOR` is set. No application/audit findings or test failures remain in this focused run.
+- No live AWS resources were deployed or modified; no Git commit or push was performed.

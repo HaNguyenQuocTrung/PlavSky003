@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Badge, Empty } from "../components/UI";
 import { StudentIdDisplay } from "../components/StudentIdDisplay";
@@ -48,6 +48,12 @@ export function Practice() {
   const { addActivity, completePractice } = useDemo();
   const uiText = useUiText();
   const recorded = useRef(false);
+  const submissionScrollY = useRef(null);
+  useLayoutEffect(() => {
+    if (!submitted || submissionScrollY.current === null) return;
+    window.scrollTo({ top: submissionScrollY.current, left: 0, behavior: "instant" });
+    submissionScrollY.current = null;
+  }, [submitted]);
   useEffect(() => {
     if (done && !recorded.current) {
       recorded.current = true;
@@ -86,7 +92,10 @@ export function Practice() {
       if (e.key === "Enter" && !isTypingTarget()) {
         e.preventDefault();
         if (submittedRef.current) next();
-        else if (selectedRef.current !== null) setSubmitted(true);
+        else if (selectedRef.current !== null) {
+          submissionScrollY.current = window.scrollY;
+          setSubmitted(true);
+        }
         return;
       }
       if (submittedRef.current) return;
@@ -94,6 +103,7 @@ export function Practice() {
       const idx = choiceIndexFromKey(e, choiceCount);
       if (idx >= 0) {
         e.preventDefault();
+        if (submissionScrollY.current === null) submissionScrollY.current = window.scrollY;
         setSelected(idx);
         return;
       }
@@ -200,7 +210,10 @@ export function Practice() {
                 className={`lesson-workspace__option ${submitted && i === checkResult?.correctAnswer ? "is-correct" : ""}`}
                 aria-pressed={selected === i}
                 disabled={submitted}
-                onClick={() => setSelected(i)}
+                onClick={() => {
+                  if (submissionScrollY.current === null) submissionScrollY.current = window.scrollY;
+                  setSelected(i);
+                }}
               >
                 <kbd>{i + 1}</kbd>
                 <span>{choice}</span>
@@ -226,6 +239,7 @@ export function Practice() {
             disabled={checking || (!submitted && selected === null)}
             onClick={submitted ? next : async () => {
               if (selected === null || checking) return;
+              if (submissionScrollY.current === null) submissionScrollY.current = window.scrollY;
               setChecking(true); setCheckError("");
               try {
                 const result = IS_AWS_MODE ? await workspaceMutations.checkPracticeQuestion(q.id, selected) : await checkDemoAnswer("practiceQuestions", q.id, selected);

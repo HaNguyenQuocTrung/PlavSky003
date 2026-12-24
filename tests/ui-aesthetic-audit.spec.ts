@@ -86,7 +86,7 @@ async function inspectRenderedPage(
     const brokenImages = Array.from(document.images)
       .filter((image) => image.currentSrc && (!image.complete || image.naturalWidth === 0))
       .map((image) => image.currentSrc);
-    const codeVocabulary = new Set(["align-items", "flex-wrap", "font-style", "text-color"]);
+    const codeVocabulary = new Set(["align-items", "flex-wrap", "font-style", "justify-content", "text-color"]);
     const rawKeys = document.body.innerText
       .split(/\n+/)
       .map((line) => line.trim())

@@ -1,6 +1,6 @@
 # PlavSky Serverless Backend
 
-Node.js 20+ ESM modules designed for AWS Lambda and the repository's Vitest runner. The backend deliberately has no HTTP framework dependency; API Gateway HTTP API events are handled directly.
+Node.js 22 ESM modules designed for the AWS Lambda `nodejs22.x` runtime and the repository's Vitest runner. The backend deliberately has no HTTP framework dependency; API Gateway HTTP API events are handled directly.
 
 ## Current scope
 
@@ -33,12 +33,16 @@ The frontend remains in demo mode by default. Do not change `VITE_APP_DATA_MODE=
 
 1. Install and configure AWS SAM CLI and AWS credentials for the intended account and `ap-southeast-1` region.
 2. Create a Google OAuth Web application and configure its Cognito hosted-UI callback/authorized domains. Supply `GoogleClientId` and `GoogleClientSecret` as deployment parameters; do not commit them.
-3. Supply a globally unique `CognitoDomainPrefix`, `FrontendBaseUrl`, and matching `AllowedOrigin` for the deployed frontend.
+3. Supply a globally unique `CognitoDomainPrefix` and the deployed frontend's HTTPS origin as `FrontendBaseUrl` (no path or trailing slash). The same origin is used for API CORS; Cognito callback and logout URLs are `${FrontendBaseUrl}/login`, matching `cognitoAuth.js`'s hosted-UI authorization and token-exchange redirect URI. Localhost is deliberately not a production default.
 4. Run `sam validate --lint --template-file backend/template.yaml`, then `sam build --template-file backend/template.yaml` and review the change set before any deployment.
-5. Configure the frontend `VITE_API_BASE_URL` as the API base URL plus `/api/v1`, and copy the deployed User Pool ID/client ID and region into the Vite Cognito variables.
+5. Configure the frontend `VITE_APP_DATA_MODE=aws`, `VITE_API_BASE_URL` as the API base URL plus `/api/v1`, and copy the deployed User Pool ID/client ID and region into the Vite Cognito variables. `npm run build` remains demo mode; `npm run build:aws` emits the separately scanned `dist-aws/` production bundle.
+
+Google federation is optional: both `GoogleClientId` and `GoogleClientSecret` must be supplied to create the Google identity provider; otherwise the User Pool client advertises Cognito-only sign-in. Keep the secret out of source control and pass it through a protected deployment parameter mechanism. `MejinApiKey` is also a NoEcho parameter and is only consumed by the Lambda backend.
+
+API Gateway explicitly exempts only `POST /api/v1/feedback` (public feedback submission) and `GET /api/v1/health` from the default Cognito JWT authorizer. All other routes, including feedback reads/moderation, use the JWT authorizer; backend role and ownership checks remain authoritative.
 
 The SAM stack creates named DynamoDB tables with `DeletionPolicy: Retain` and `UpdateReplacePolicy: Retain`. Review existing AWS resources and naming conflicts before deployment. No AWS resources are created by local tests or `npm run build`.
 
 ## Current production boundary
 
-Phase 1, Phase 2A, Phase 2B, Phase 4, and the requested AWS frontend mutation paths are implemented against the two-table DynamoDB design. Curriculum quizzes are graded from trusted Lambda-packaged definitions; question-bank/assignment snapshots are persisted in DynamoDB. Parent activation and connection requests use authoritative Cognito-subject identity and server-side eligibility/relationship checks. Configure `MejinApiKey` only for a live provider integration; leaving it empty enables the deterministic local/CI mock response. The frontend remains `VITE_APP_DATA_MODE=demo` by default; data migration/reconciliation, API rate limiting, alarms, production security review, SAM validation/build, and live AWS acceptance testing remain follow-up work. Unimplemented routes return `501 NOT_IMPLEMENTED`; they do not silently fall back to demo data. Local tests and builds do not create AWS resources.
+Phase 1, Phase 2A, Phase 2B, Phase 4, and the requested AWS frontend mutation paths are implemented against the two-table DynamoDB design. Curriculum quizzes are graded from trusted Lambda-packaged definitions; question-bank/assignment snapshots are persisted in DynamoDB. Parent activation and connection requests use authoritative Cognito-subject identity and server-side eligibility/relationship checks. Configure `MejinApiKey` only for a live provider integration; leaving it empty enables the deterministic local/CI mock response. The frontend remains `VITE_APP_DATA_MODE=demo` by default; data migration/reconciliation, API rate limiting, alarms, production security review, and live AWS acceptance testing remain follow-up work. Unimplemented routes return `501 NOT_IMPLEMENTED`; they do not silently fall back to demo data. Local tests and builds do not create AWS resources.

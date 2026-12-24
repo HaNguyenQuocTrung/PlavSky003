@@ -9,6 +9,23 @@ import { workspaceMutations } from "../repositories/workspaceMutations";
 
 const languageOptions = ["html", "css", "javascript", "python", "logic"];
 
+function sanitizePreviewHtml(value) {
+  return String(value || "")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+    .replace(/<\/?script\b[^>]*>/gi, "")
+    .replace(/<(iframe|frame|frameset|object|embed|applet|portal)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<(iframe|frame|object|embed|applet|portal)\b[^>]*\/?>/gi, "")
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/\s+(href|src|action|formaction|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript):[^"]*"|'\s*(?:javascript|vbscript):[^']*'|(?:javascript|vbscript):[^\s>]*)/gi, "")
+    .replace(/<base\b[^>]*>/gi, "")
+    .replace(/<meta\b[^>]*http-equiv\s*=\s*(?:"?refresh"?|'refresh')[^>]*>/gi, "");
+}
+
+function createPreviewDocument(html, css) {
+  const safeCss = String(css || "").replace(/<\/style/gi, "");
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data: blob: https:; font-src data: https:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"><style>body{font:16px system-ui;padding:16px}${safeCss}</style></head><body>${sanitizePreviewHtml(html)}</body></html>`;
+}
+
 export function CodeExerciseWorkspace({ exerciseId, prompt, initialCode, language: initialLanguage = "javascript", onComplete, context = {} }) {
   const t = useUiText();
   const { state } = useDemo();
@@ -81,7 +98,7 @@ export function CodeExerciseWorkspace({ exerciseId, prompt, initialCode, languag
     {language === "html" || language === "css" ? <div className="code-exercise__split">
       <label>{t("HTML", "HTML")}<textarea spellCheck="false" aria-label="HTML code" value={html} onChange={(event) => { setHtml(event.target.value); setChecked(false); setResult([]); }} /></label>
       <label>{t("CSS", "CSS")}<textarea spellCheck="false" aria-label="CSS code" value={css} onChange={(event) => { setCss(event.target.value); setChecked(false); setResult([]); }} /></label>
-      <div className="code-exercise__preview"><b>{t("Live preview", "Xem trước trực tiếp")}</b><iframe title={t("HTML and CSS preview", "Bản xem trước HTML và CSS")} sandbox="" srcDoc={`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px system-ui;padding:16px}${css.replace(/<\/style/gi, "")}</style></head><body>${html.replace(/<script[\s\S]*?<\/script>/gi, "")}</body></html>`} /></div>
+      <div className="code-exercise__preview"><b>{t("Live preview", "Xem trước trực tiếp")}</b><iframe title={t("HTML and CSS preview", "Bản xem trước HTML và CSS")} sandbox="allow-scripts allow-same-origin" referrerPolicy="no-referrer" srcDoc={createPreviewDocument(html, css)} /></div>
     </div> : <label className="code-exercise__editor">{t("Your code", "Mã nguồn của bạn")}<textarea spellCheck="false" value={code} onChange={(event) => { setCode(event.target.value); setChecked(false); setResult([]); }} /></label>}
     <div className="code-exercise__actions"><button type="button" onClick={runChecks} disabled={checking}>{checking ? t("Checking…", "Đang kiểm tra…") : t("Run checks", "Chạy kiểm thử")}</button><button type="button" className="secondary" onClick={() => setHintOpen((open) => !open)} aria-expanded={hintOpen}>{t("Hint", "Gợi ý")}</button><button type="button" className="secondary" onClick={askMejin} disabled={typing}>{t("Ask Mejin about my code", "Hỏi Mejin về mã nguồn")}</button></div>
     {!checked && completionError && <p className="form-error" role="alert">{completionError}</p>}
