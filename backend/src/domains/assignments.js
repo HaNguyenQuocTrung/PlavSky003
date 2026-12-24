@@ -5,7 +5,7 @@ import { successResponse } from "../lib/response.js";
 import { ValidationError, redactAnswerKeys } from "../lib/validation.js";
 import { clean, fail, isConflict, recordsTable, ownerGuard, timestamp } from "./shared.js";
 import { queryAllPages, queryPage, scanPage } from "../lib/dynamo.js";
-import { createNotificationRecord } from "./notificationRecords.js";
+import { createNotificationOutboxRecord } from "./notificationRecords.js";
 
 const metaKey = (id) => ({ PK: `ASSIGNMENT#${id}`, SK: "META" });
 async function getAssignment(client, id) { return (await client.send(new GetCommand({ TableName: recordsTable(), Key: metaKey(id), ConsistentRead: true }))).Item; }
@@ -36,18 +36,16 @@ function validateAssignment(body, partial = false) {
   if (body.status !== undefined && !["draft", "published", "closed", "archived"].includes(body.status)) throw new ValidationError("status must be draft, published, closed, or archived.", "status");
 }
 
-export async function handleAssignmentsRoute({ method, path, claims, account, documentClient, body }) {
+export async function handleAssignmentsRoute({ method, path, claims, account, documentClient, body, query = {} }) {
   if (!path?.startsWith("/api/v1/assignments")) return null;
   try {
     const id = path.match(/^\/api\/v1\/assignments\/([^/]+)$/)?.[1];
     if (method === "GET" && path === "/api/v1/assignments") {
       if (["Teacher", "Admin"].includes(account.role)) {
         const params = account.role === "Admin"
-          ? { TableName: recordsTable(), FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "ASSIGNMENT" } }
+          ? { TableName: recordsTable(), IndexName: "AdminAssignmentsIndex", KeyConditionExpression: "adminAssignmentPK = :pk", ExpressionAttributeValues: { ":pk": "ADMIN#ASSIGNMENTS" } }
           : { TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${claims.sub}`, ":prefix": "ASSIGNMENT#" } };
-        const page = account.role === "Admin"
-          ? await scanPage(documentClient, params, { limit: query.limit, cursor: query.cursor })
-          : await queryPage(documentClient, params, { limit: query.limit, cursor: query.cursor });
+        const page = await queryPage(documentClient, params, { limit: query.limit, cursor: query.cursor });
         return successResponse(page.items, { meta: { nextCursor: page.nextCursor ?? null } });
       }
       if (account.role !== "Student") return fail("FORBIDDEN", "Only Students and teaching staff can list assignments.", 403);
@@ -80,7 +78,7 @@ export async function handleAssignmentsRoute({ method, path, claims, account, do
         questions.push({ questionId, version: version.version, ...version.snapshot, points: value.questionPoints?.[questionId] ?? version.snapshot.points ?? 1 });
       }
       const assignmentId = randomUUID(); const now = timestamp(); const assignment = {
-        PK: `ASSIGNMENT#${assignmentId}`, SK: "META", entityType: "ASSIGNMENT", id: assignmentId,
+        PK: `ASSIGNMENT#${assignmentId}`, SK: "META", entityType: "ASSIGNMENT", adminAssignmentPK: "ADMIN#ASSIGNMENTS", adminAssignmentSK: `${now}#${assignmentId}`, id: assignmentId,
         ownerSub: claims.sub, classroomId: classroom.id, classroomName: classroom.name,
         title: value.title.trim(), instructions: value.instructions ?? "", questions,
         totalPoints: questions.reduce((sum, q) => sum + (q.points ?? 1), 0), dueAt: value.dueAt, opensAt: value.opensAt,
@@ -146,15 +144,11 @@ export async function handleAssignmentsRoute({ method, path, claims, account, do
       names["#updated"] = "updatedAt"; values[":updated"] = timestamp();
       const updatedAt = values[":updated"];
       const update = { Update: { TableName: recordsTable(), Key: metaKey(assignmentId), UpdateExpression: `SET ${Object.keys(editable).map((k) => `#${k} = :${k}`).concat("#updated = :updated").join(", ")}`, ConditionExpression: "attribute_exists(PK) AND ownerSub = :owner", ExpressionAttributeNames: names, ExpressionAttributeValues: { ...values, ":owner": assignment.ownerSub } } };
-      let notifications = [];
+      let notificationOutbox = null;
       if (value.status === "published" && assignment.status !== "published") {
-        const roster = await queryAllPages(documentClient, { TableName: recordsTable(), IndexName: "ClassroomRecordsIndex", KeyConditionExpression: "classroomPK = :pk AND begins_with(classroomSK, :prefix)", ExpressionAttributeValues: { ":pk": `CLASSROOM#${assignment.classroomId}`, ":prefix": "MEMBER#" } });
-        notifications = roster.items.map((member) => createNotificationRecord({ recipientSub: member.studentSub, recipientRole: "Student", type: "assignment", title: { en: "New assignment", vi: "Bài tập mới" }, body: { en: `${assignment.title} is ready in ${assignment.classroomName || "your classroom"}.`, vi: `Bài tập ${assignment.title} đã có trong lớp ${assignment.classroomName || "của bạn"}.` }, route: "/assignments", entityId: assignmentId, now: updatedAt }));
+        notificationOutbox = createNotificationOutboxRecord({ recipientSource: { type: "classroomMembers", classroomId: assignment.classroomId }, recipientRole: "Student", type: "assignment", title: { en: "New assignment", vi: "Bài tập mới" }, body: { en: `${assignment.title} is ready in ${assignment.classroomName || "your classroom"}.`, vi: `Bài tập ${assignment.title} đã có trong lớp ${assignment.classroomName || "của bạn"}.` }, route: "/assignments", entityId: assignmentId, now: updatedAt });
       }
-      await documentClient.send(new TransactWriteCommand({ TransactItems: [update, ...notifications.slice(0, 99).map((notification) => ({ Put: { TableName: recordsTable(), Item: notification, ConditionExpression: "attribute_not_exists(PK)" } }))] }));
-      for (let offset = 99; offset < notifications.length; offset += 100) {
-        await documentClient.send(new TransactWriteCommand({ TransactItems: notifications.slice(offset, offset + 100).map((notification) => ({ Put: { TableName: recordsTable(), Item: notification, ConditionExpression: "attribute_not_exists(PK)" } })) }));
-      }
+      await documentClient.send(new TransactWriteCommand({ TransactItems: [update, ...(notificationOutbox ? [{ Put: { TableName: recordsTable(), Item: notificationOutbox, ConditionExpression: "attribute_not_exists(PK)" } }] : [])] }));
       return successResponse({ ...assignment, ...editable, updatedAt });
     }
     if (method === "DELETE") {

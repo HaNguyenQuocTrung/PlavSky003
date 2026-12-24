@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleMejinRoute } from "../../backend/src/domains/mejin.js";
 
 const account = (id) => ({ role: "Student", cognitoSub: id });
-const request = (id, body) => handleMejinRoute({
-  method: "POST", path: "/api/v1/mejin/chat", claims: { sub: id }, account: account(id), body,
+const request = (id, body, documentClient = { send: vi.fn().mockResolvedValue({}) }) => handleMejinRoute({
+  method: "POST", path: "/api/v1/mejin/chat", claims: { sub: id }, account: account(id), body, documentClient,
 });
 const parse = (response) => JSON.parse(response.body);
 

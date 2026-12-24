@@ -383,3 +383,31 @@
 - `node --check` for every `backend/src/**/*.js`: **PASS**.
 - `git diff --check`: **PASS**.
 - Final modified paths: `PROJECT_BRAIN.md`, `backend/README.md`, `backend/template.yaml`, `tests/unit/aws-deployment-contract.test.js`. No Mejin runtime/handler, frontend Mejin context, or answer-key/evaluator boundary files changed. No AWS resources were deployed or mutated; no commit/push was performed.
+
+## 2026-12-24 — DynamoDB scale & reliability contracts
+
+### Architecture changes
+
+- **Admin global reads:** `PlavSkyRecords` now declares `AdminClassroomsIndex` (`adminClassroomPK` / `adminClassroomSK`), `AdminAssignmentsIndex` (`adminAssignmentPK` / `adminAssignmentSK`), and `AdminParentConnectionsIndex` (`adminParentConnectionPK` / `adminParentConnectionSK`). New classroom, assignment, and parent-connection records write sparse `ADMIN#...` partition keys. Admin classroom, assignment, and connection list routes now use `QueryCommand` + opaque `LastEvaluatedKey` cursors; Admin connection ID lookup also queries its dedicated GSI. These paths no longer use table scans.
+- **Notification outbox:** Assignment publication writes a single `NOTIFICATION_OUTBOX` event in the same DynamoDB transaction as the assignment status update. The event stores a classroom-member recipient source rather than a potentially oversized recipient array. `processPendingNotificationOutbox` reads bounded pending event pages; `processNotificationOutboxItem` queries at most 100 roster members per invocation, writes deterministic recipient notification IDs conditionally, and advances a persisted roster cursor. Replayed recipients are treated as successful duplicates. Failures persist attempt count, bounded error text, exponential `retryAt`, and transition to `dead` after the configured maximum attempts. A scheduled/queue worker trigger and DLQ/alerting still need to be provisioned before live delivery is operational.
+- **Distributed Mejin quota:** Replaced the warm-Lambda in-memory map with `consumeMejinQuota`, an atomic conditional DynamoDB `UpdateCommand` fixed-window counter keyed by user and window. The expression increments only while below the 12-request limit; `ConditionalCheckFailedException` is a clean rejection. `expiresAt` uses epoch seconds and `PlavSkyRecords` enables DynamoDB TTL. API Gateway's existing global and Mejin route throttles remain unchanged. Mejin API credentials remain server-side, and missing provider credentials still fail closed outside explicit mock mode; context allowlist and size validation are unchanged.
+- **Parent overview bounds:** Progress, goals, quiz attempts, classroom memberships, and activity now have independent bounded query pages and optional cursor inputs. Membership discovery is capped at 5 classrooms per request; nested assignment reads are capped at 5 per classroom and 20 hydrated assignment summaries total. Response metadata exposes stream cursors and the nested bounds. `/parent/children` also returns a cursor page rather than an unbounded Query result.
+- **Compatibility:** `VITE_APP_DATA_MODE=demo` remains the default; `npm run build` remains plain `vite build`. No live AWS resources or cloud state were changed. No destructive Git operations, commits, or pushes were performed.
+
+### Operational migration / live verification notes
+
+- Existing DynamoDB classroom, assignment, and parent-connection records do not acquire sparse GSI attributes automatically. Before enabling Admin GSI reads in an existing AWS environment, backfill these attributes for legacy records and wait for all three GSIs to become `ACTIVE`; verify index pagination and count parity in isolated staging.
+- Provision and invoke the outbox processor from an EventBridge schedule or SQS-driven worker, with bounded concurrency, retry/DLQ policy, alarms, and IAM scoped to the records table/indexes. Verify duplicate delivery and failure recovery under injected faults in staging.
+- Verify DynamoDB TTL is enabled on `expiresAt`, the 12-per-60-second fixed-window semantics under concurrent Lambda invocations, and quota behavior across cold starts. Confirm table write capacity/cost and hot-key behavior under expected peak usage.
+- Verify Parent cursor continuation across each independent stream and validate the five-classroom / twenty-assignment summary limits with realistic high-cardinality accounts. Consider per-classroom assignment cursors if the Parent UI later needs to browse beyond the bounded summary.
+
+### Local verification
+
+- `npm test`: **PASS — 164 tests across 24 files, 0 failures**. Chained AWS answer-key bundle verification passed: **18 JavaScript assets** scanned, with no demo grading modules/markers in `dist-aws/`.
+- `npm run build`: **PASS** in default Demo mode; **141 modules transformed**. The command and default `VITE_APP_DATA_MODE=demo` configuration were not changed.
+- `npm run build:aws`: **PASS**; **139 modules transformed**.
+- `sam validate --lint --template-file backend/template.yaml`: **PASS**; SAM reports a valid template.
+- `find backend/src -name '*.js' -exec node --check {} +`: **PASS** for all backend JavaScript files.
+- `git diff --check`: **PASS**.
+- Final `git status -s` contains exactly these 11 modified/untracked paths: `PROJECT_BRAIN.md`, `backend/src/domains/assignments.js`, `backend/src/domains/classrooms.js`, `backend/src/domains/mejin.js`, `backend/src/domains/notificationRecords.js`, `backend/src/domains/parent.js`, `backend/template.yaml`, `tests/unit/admin-data-integrity.test.js`, `tests/unit/aws-deployment-contract.test.js`, `tests/unit/mejin-production-hardening.test.js`, and `tests/unit/backend-scale-reliability.test.js`.
+- **Cloud boundary:** no SAM deploy, AWS CLI mutation, stack update, or live DynamoDB operation was performed.

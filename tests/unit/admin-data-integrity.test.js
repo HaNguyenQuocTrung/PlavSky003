@@ -16,7 +16,8 @@ describe("AWS Admin global governance and cursor contracts", () => {
     expect(response.statusCode).toBe(200);
     expect(body(response).data).toHaveLength(1);
     expect(body(response).meta.nextCursor).toBeTruthy();
-    expect(send.mock.calls[0][0].input.FilterExpression).toContain("entityType");
+    expect(send.mock.calls[0][0].input.IndexName).toBe("AdminClassroomsIndex");
+    expect(send.mock.calls[0][0].input.KeyConditionExpression).toContain("adminClassroomPK");
   });
 
   it("archives and restores an Admin classroom through the PATCH status endpoint", async () => {
@@ -48,7 +49,8 @@ describe("AWS Admin global governance and cursor contracts", () => {
     expect(response.statusCode).toBe(200);
     expect(body(response).data[0].id).toBe("connection-1");
     expect(body(response).meta.nextCursor).toBeTruthy();
-    expect(send.mock.calls[0][0].input.ExpressionAttributeValues[":type"]).toBe("PARENT_CONNECTION");
+    expect(send.mock.calls[0][0].input.IndexName).toBe("AdminParentConnectionsIndex");
+    expect(send.mock.calls[0][0].input.KeyConditionExpression).toContain("adminParentConnectionPK");
   });
 
   it("updates Admin relationship status conditionally with an immutable audit event", async () => {

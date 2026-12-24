@@ -5,7 +5,7 @@ import { successResponse } from "../lib/response.js";
 import { validateStudentId, ValidationError } from "../lib/validation.js";
 import { accountsTable, fail, isConflict, recordsTable, timestamp } from "./shared.js";
 import { createAdminAuditEvent } from "./audit.js";
-import { queryAllPages, queryPage, scanPage } from "../lib/dynamo.js";
+import { decodeCursor, encodeCursor, queryAllPages, queryPage } from "../lib/dynamo.js";
 import { createNotificationRecord } from "./notificationRecords.js";
 
 const connectionKey = (parentSub, id) => ({ PK: `PARENT#${parentSub}`, SK: `CONNECTION#${id}` });
@@ -28,7 +28,7 @@ async function requestConnection({ documentClient, claims, account, body }) {
   if (!student || student.role !== "Student" || student.status !== "active") return fail("NOT_FOUND", "Active Student not found.", 404);
   const existing = await queryAllPages(documentClient, { TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `PARENT#${claims.sub}`, ":prefix": "CONNECTION#" } });
   if (existing.items.some((item) => item.studentSub === student.cognitoSub && ["pending", "approved"].includes(item.status))) return fail("CONFLICT", "A connection request already exists.", 409);
-  const id = randomUUID(); const now = timestamp(); const item = { ...connectionKey(claims.sub, id), entityType: "PARENT_CONNECTION", id, parentSub: claims.sub, parentName: account.displayName ?? account.name, studentSub: student.cognitoSub, studentId, studentName: student.displayName, status: "pending", createdAt: now, updatedAt: now };
+  const id = randomUUID(); const now = timestamp(); const item = { ...connectionKey(claims.sub, id), entityType: "PARENT_CONNECTION", adminParentConnectionPK: "ADMIN#PARENT_CONNECTIONS", adminParentConnectionSK: id, id, parentSub: claims.sub, parentName: account.displayName ?? account.name, studentSub: student.cognitoSub, studentId, studentName: student.displayName, status: "pending", createdAt: now, updatedAt: now };
   const notification = createNotificationRecord({ recipientSub: student.cognitoSub, recipientRole: "Student", type: "connection", title: { en: "Parent connection request", vi: "Yêu cầu kết nối phụ huynh" }, body: { en: `${item.parentName || "A Parent"} wants to connect with you.`, vi: `${item.parentName || "Phụ huynh"} muốn kết nối với bạn.` }, route: "/parent/connections", entityId: id, action: "review-connection", now });
   await documentClient.send(new TransactWriteCommand({ TransactItems: [
     { Put: { TableName: recordsTable(), Item: item, ConditionExpression: "attribute_not_exists(PK)" } },
@@ -58,14 +58,8 @@ async function updateConnection({ documentClient, claims, account, id, approve }
 }
 
 async function findConnectionById(documentClient, id) {
-  let cursor;
-  for (let pageNumber = 0; pageNumber < 100; pageNumber += 1) {
-    const page = await scanPage(documentClient, { TableName: recordsTable(), FilterExpression: "entityType = :type AND id = :id", ExpressionAttributeValues: { ":type": "PARENT_CONNECTION", ":id": id } }, { limit: 100, cursor });
-    if (page.items[0]) return page.items[0];
-    cursor = page.nextCursor;
-    if (!cursor) return null;
-  }
-  throw new Error("Parent connection lookup exceeded its pagination safety limit.");
+  const result = await documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "AdminParentConnectionsIndex", KeyConditionExpression: "adminParentConnectionPK = :pk AND adminParentConnectionSK = :sk", ExpressionAttributeValues: { ":pk": "ADMIN#PARENT_CONNECTIONS", ":sk": id } }));
+  return result.Items?.[0] ?? null;
 }
 
 async function updateAdminConnection({ documentClient, claims, account, id, body }) {
@@ -97,7 +91,7 @@ export async function handleParentRoute({ method, path, claims, account, documen
     if (path === "/api/v1/parent/connections" && method === "GET") {
       requireRole(account, ["Parent", "Student", "Admin"]);
       if (account.role === "Admin") {
-        const page = await scanPage(documentClient, { TableName: recordsTable(), FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "PARENT_CONNECTION" } }, { limit: query.limit, cursor: query.cursor });
+        const page = await queryPage(documentClient, { TableName: recordsTable(), IndexName: "AdminParentConnectionsIndex", KeyConditionExpression: "adminParentConnectionPK = :pk", ExpressionAttributeValues: { ":pk": "ADMIN#PARENT_CONNECTIONS" } }, { limit: query.limit, cursor: query.cursor });
         return successResponse(page.items, { meta: { nextCursor: page.nextCursor ?? null } });
       }
       const pk = account.role === "Parent" ? `PARENT#${claims.sub}` : `STUDENT#${claims.sub}`;
@@ -110,31 +104,32 @@ export async function handleParentRoute({ method, path, claims, account, documen
     if (action && method === "POST") return await updateConnection({ documentClient, claims, account, id: decodeURIComponent(action[1]), approve: action[2] === "approve" });
     if (path === "/api/v1/parent/children" && method === "GET") {
       requireRole(account, ["Parent"]);
-      const result = await documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `PARENT#${claims.sub}`, ":prefix": "CONNECTION#" } }));
-      return successResponse((result.Items ?? []).filter((item) => item.status === "approved").map(({ studentSub, studentId, studentName, approvedAt }) => ({ studentSub, studentId, studentName, approvedAt })));
+      const page = await queryPage(documentClient, { TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `PARENT#${claims.sub}`, ":prefix": "CONNECTION#" } }, { limit: query.limit, cursor: query.cursor });
+      return successResponse(page.items.filter((item) => item.status === "approved").map(({ studentSub, studentId, studentName, approvedAt }) => ({ studentSub, studentId, studentName, approvedAt })), { meta: { nextCursor: page.nextCursor ?? null } });
     }
     const overview = path.match(/^\/api\/v1\/parent\/children\/([^/]+)\/overview$/);
     if (overview && method === "GET") {
       requireRole(account, ["Parent"]); const studentSub = decodeURIComponent(overview[1]);
       if (!await isApprovedParent(documentClient, claims.sub, studentSub)) return fail("FORBIDDEN", "An approved Parent–Student connection is required.", 403);
+      const pageLimit = Math.min(Math.max(Number.parseInt(query.limit, 10) || 20, 1), 25);
       const [profile, progress, goals, attempts, memberships, activity] = await Promise.all([
         documentClient.send(new GetCommand({ TableName: accountsTable(), Key: { PK: `ACCOUNT#${studentSub}`, SK: "PROFILE" }, ConsistentRead: true })),
-        documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "PROGRESS#" } })),
-        documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `STUDENT#${studentSub}`, ":prefix": "GOAL#" } })),
-        documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "QUIZATTEMPT#" }, ScanIndexForward: false })),
-        documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "CLASSROOM#" } })),
-        documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "ACTIVITY#" }, ScanIndexForward: false })),
+        documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "PROGRESS#" }, Limit: pageLimit, ...(query.progressCursor ? { ExclusiveStartKey: decodeCursor(query.progressCursor) } : {}) })),
+        documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `STUDENT#${studentSub}`, ":prefix": "GOAL#" }, Limit: pageLimit, ...(query.goalsCursor ? { ExclusiveStartKey: decodeCursor(query.goalsCursor) } : {}) })),
+        documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "QUIZATTEMPT#" }, ScanIndexForward: false, Limit: pageLimit, ...(query.attemptsCursor ? { ExclusiveStartKey: decodeCursor(query.attemptsCursor) } : {}) })),
+        documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "CLASSROOM#" }, Limit: 5, ...(query.membershipsCursor ? { ExclusiveStartKey: decodeCursor(query.membershipsCursor) } : {}) })),
+        documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "ACTIVITY#" }, ScanIndexForward: false, Limit: pageLimit, ...(query.activityCursor ? { ExclusiveStartKey: decodeCursor(query.activityCursor) } : {}) })),
       ]);
       if (!profile.Item || profile.Item.role !== "Student") return fail("NOT_FOUND", "Student not found.", 404);
       const assignmentGroups = await Promise.all(
-        (memberships.Items ?? []).map((membership) => documentClient.send(new QueryCommand({
+        (memberships.Items ?? []).slice(0, 5).map((membership) => documentClient.send(new QueryCommand({
           TableName: recordsTable(), IndexName: "ClassroomRecordsIndex",
           KeyConditionExpression: "classroomPK = :pk AND begins_with(classroomSK, :prefix)",
-          ExpressionAttributeValues: { ":pk": `CLASSROOM#${membership.classroomId}`, ":prefix": "ASSIGNMENT#" },
+          ExpressionAttributeValues: { ":pk": `CLASSROOM#${membership.classroomId}`, ":prefix": "ASSIGNMENT#" }, Limit: 5,
         }))),
       );
       const assignedRecords = assignmentGroups.flatMap((result) => result.Items ?? []);
-      const assignmentRecords = await Promise.all([...new Map(assignedRecords.map((record) => [record.id, record])).values()].map(async (record) => {
+      const assignmentRecords = await Promise.all([...new Map(assignedRecords.map((record) => [record.id, record])).values()].slice(0, 20).map(async (record) => {
         const assignmentId = record.assignmentId || record.id;
         if (!assignmentId) return null;
         const [assignment, submission] = await Promise.all([
@@ -145,7 +140,7 @@ export async function handleParentRoute({ method, path, claims, account, documen
         const item = assignment.Item; const submitted = submission.Item;
         return { id: item.id, title: item.title, className: item.classroomName || "", dueDate: item.dueAt || "", status: item.status, allowLateSubmissions: item.allowLateSubmissions === true, totalPoints: item.totalPoints ?? 0, submissionStatus: submitted?.status || "not_started", score: submitted?.grade?.earned ?? null, feedback: submitted?.grade?.feedback || "", submittedAt: submitted?.submittedAt || null, manualGrades: Object.fromEntries(Object.entries(submitted?.grade?.questionGrades || {}).map(([id, grade]) => [id, typeof grade === "number" ? { score: grade, feedback: "" } : grade])) };
       }));
-      return successResponse({ student: { studentId: profile.Item.studentId, displayName: profile.Item.displayName, xp: profile.Item.xp ?? 0 }, progress: progress.Items ?? [], goals: goals.Items ?? [], quizAttempts: (attempts.Items ?? []).map(({ answers, results, ...item }) => item), assignments: assignmentRecords.filter(Boolean), history: (activity.Items ?? []).map(({ PK, SK, userPK, userSK, ...item }) => ({ ...item, id: item.activityId || item.id, date: item.createdAt })) });
+      return successResponse({ student: { studentId: profile.Item.studentId, displayName: profile.Item.displayName, xp: profile.Item.xp ?? 0 }, progress: progress.Items ?? [], goals: goals.Items ?? [], quizAttempts: (attempts.Items ?? []).map(({ answers, results, ...item }) => item), assignments: assignmentRecords.filter(Boolean), history: (activity.Items ?? []).map(({ PK, SK, userPK, userSK, ...item }) => ({ ...item, id: item.activityId || item.id, date: item.createdAt })) }, { meta: { nextCursors: { progress: encodeCursor(progress.LastEvaluatedKey) ?? null, goals: encodeCursor(goals.LastEvaluatedKey) ?? null, attempts: encodeCursor(attempts.LastEvaluatedKey) ?? null, memberships: encodeCursor(memberships.LastEvaluatedKey) ?? null, activity: encodeCursor(activity.LastEvaluatedKey) ?? null }, assignmentLimit: 20, classroomLimit: 5 } });
     }
     return null;
   } catch (error) {

@@ -96,6 +96,13 @@ describe("AWS deployment contract", () => {
     expect(sam).not.toMatch(/PlavSkyApiLogGroup:[\s\S]*?DependsOn:/);
   });
 
+  it("declares sparse Admin global-read GSIs and DynamoDB TTL for quota/outbox records", () => {
+    expect(sam).toMatch(/IndexName: AdminClassroomsIndex[\s\S]*?AttributeName: adminClassroomPK[\s\S]*?AttributeName: adminClassroomSK/);
+    expect(sam).toMatch(/IndexName: AdminAssignmentsIndex[\s\S]*?AttributeName: adminAssignmentPK[\s\S]*?AttributeName: adminAssignmentSK/);
+    expect(sam).toMatch(/IndexName: AdminParentConnectionsIndex[\s\S]*?AttributeName: adminParentConnectionPK[\s\S]*?AttributeName: adminParentConnectionSK/);
+    expect(sam).toMatch(/PlavSkyRecords:[\s\S]*?TimeToLiveSpecification:[\s\S]*?AttributeName: expiresAt[\s\S]*?Enabled: true/);
+  });
+
   it("scans the actual AWS output for demo assessment and grading markers", () => {
     const verifier = read("scripts/verify-aws-answer-key-bundle.mjs");
     expect(verifier).toContain('join(root, "dist-aws")');

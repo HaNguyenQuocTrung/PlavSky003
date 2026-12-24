@@ -1,3 +1,4 @@
+import { UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { ValidationError } from "../lib/validation.js";
 import { successResponse } from "../lib/response.js";
 import { fail } from "./shared.js";
@@ -9,7 +10,6 @@ const MAX_TOTAL_CHARS = 18000;
 const MAX_ESTIMATED_TOKENS = 5000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 12;
-const userRateWindows = new Map();
 
 export function canAccessMejin(role, placement = "standalone") {
   if (placement === "embedded" || placement === "compact") return role === "Student";
@@ -47,21 +47,27 @@ function allowMock() {
   return process.env.APP_DATA_MODE === "demo" || process.env.MEJIN_ALLOW_MOCK === "true" || process.env.NODE_ENV === "test";
 }
 
-function consumeUserRateLimit(userId, now = Date.now()) {
-  const current = userRateWindows.get(userId);
-  if (!current || now - current.startedAt >= RATE_WINDOW_MS) {
-    userRateWindows.set(userId, { startedAt: now, count: 1 });
-    if (userRateWindows.size > 10_000) {
-      for (const [key, value] of userRateWindows) if (now - value.startedAt >= RATE_WINDOW_MS) userRateWindows.delete(key);
-    }
+/** Atomic fixed-window quota shared by every Lambda execution environment. */
+export async function consumeMejinQuota(documentClient, userId, { now = Date.now(), limit = RATE_LIMIT, windowMs = RATE_WINDOW_MS, tableName = process.env.RECORDS_TABLE ?? "PlavSkyRecords" } = {}) {
+  if (!documentClient?.send || typeof userId !== "string" || !userId) throw new TypeError("A DynamoDB document client and user ID are required for Mejin quota enforcement.");
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  try {
+    await documentClient.send(new UpdateCommand({
+      TableName: tableName,
+      Key: { PK: `MEJIN_QUOTA#${userId}`, SK: `WINDOW#${windowStart}` },
+      UpdateExpression: "SET #count = if_not_exists(#count, :zero) + :one, expiresAt = :expiresAt",
+      ConditionExpression: "attribute_not_exists(#count) OR #count < :limit",
+      ExpressionAttributeNames: { "#count": "requestCount" },
+      ExpressionAttributeValues: { ":zero": 0, ":one": 1, ":limit": limit, ":expiresAt": Math.ceil((windowStart + windowMs * 2) / 1000) },
+    }));
     return true;
+  } catch (error) {
+    if (error?.name === "ConditionalCheckFailedException") return false;
+    throw error;
   }
-  if (current.count >= RATE_LIMIT) return false;
-  current.count += 1;
-  return true;
 }
 
-export async function handleMejinRoute({ method, path, claims, account, body }) {
+export async function handleMejinRoute({ method, path, claims, account, body, documentClient }) {
   if (path !== "/api/v1/mejin/chat" || method !== "POST") return null;
   try {
     const value = body ?? {};
@@ -84,7 +90,10 @@ export async function handleMejinRoute({ method, path, claims, account, body }) 
       throw new ValidationError(`Conversation exceeds the ${MAX_TOTAL_CHARS}-character / ${MAX_ESTIMATED_TOKENS}-token input budget.`, "messages");
     }
     const userId = account.cognitoSub ?? claims?.sub;
-    if (!userId || !consumeUserRateLimit(userId)) {
+    // The test-only mock path remains usable without a DynamoDB fixture; AWS always requires the shared store.
+    if (!documentClient && process.env.NODE_ENV !== "test") return fail("MEJIN_UNAVAILABLE", "Mejin quota storage is unavailable. Please try again later.", 503);
+    const allowed = documentClient ? await consumeMejinQuota(documentClient, userId) : Boolean(userId);
+    if (!userId || !allowed) {
       return fail("MEJIN_RATE_LIMITED", "Mejin request limit reached. Please wait a minute before trying again.", 429);
     }
 

@@ -3,7 +3,7 @@ import { GetCommand, PutCommand, TransactWriteCommand, UpdateCommand } from "@aw
 import { requireRole, requireOwnership } from "../lib/auth.js";
 import { successResponse, errorResponse } from "../lib/response.js";
 import { sanitizePayload } from "../lib/validation.js";
-import { queryAllPages, queryPage, scanPage } from "../lib/dynamo.js";
+import { queryAllPages, queryPage } from "../lib/dynamo.js";
 
 const TABLE = () => process.env.RECORDS_TABLE ?? "PlavSkyRecords";
 const clean = (value) => sanitizePayload(value ?? {});
@@ -43,7 +43,7 @@ export async function handleClassroomsRoute({ method, path, claims, account, doc
   try {
     if (method === "GET" && path === "/api/v1/classrooms") {
       if (account.role === "Admin") {
-        const page = await scanPage(documentClient, { TableName: TABLE(), FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "CLASSROOM" } }, { limit: query.limit, cursor: query.cursor });
+        const page = await queryPage(documentClient, { TableName: TABLE(), IndexName: "AdminClassroomsIndex", KeyConditionExpression: "adminClassroomPK = :pk", ExpressionAttributeValues: { ":pk": "ADMIN#CLASSROOMS" } }, { limit: query.limit, cursor: query.cursor });
         return successResponse(page.items, { meta: { nextCursor: page.nextCursor ?? null } });
       }
       const page = await queryPage(documentClient, { TableName: TABLE(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :user AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":user": `USER#${claims.sub}`, ":prefix": "CLASSROOM#" } }, { limit: query.limit, cursor: query.cursor });
@@ -57,7 +57,7 @@ export async function handleClassroomsRoute({ method, path, claims, account, doc
       const inviteCode = randomBytes(5).toString("hex").toUpperCase();
       const now = new Date().toISOString();
       const classroom = {
-        ...classroomKey(classroomId), id: classroomId, entityType: "CLASSROOM", name: payload.name.trim().slice(0, 120),
+        ...classroomKey(classroomId), id: classroomId, entityType: "CLASSROOM", adminClassroomPK: "ADMIN#CLASSROOMS", adminClassroomSK: `${now}#${classroomId}`, name: payload.name.trim().slice(0, 120),
         description: typeof payload.description === "string" ? payload.description.trim().slice(0, 1000) : "",
         subject: typeof payload.subject === "string" ? payload.subject.trim().slice(0, 80) : "",
         gradeLevel: typeof payload.gradeLevel === "string" ? payload.gradeLevel.trim().slice(0, 80) : "",

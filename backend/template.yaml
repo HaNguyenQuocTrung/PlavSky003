@@ -340,6 +340,9 @@ Resources:
     Properties:
       TableName: PlavSkyRecords
       BillingMode: PAY_PER_REQUEST
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
       PointInTimeRecoverySpecification:
         PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
@@ -358,6 +361,18 @@ Resources:
         - AttributeName: statusPK
           AttributeType: S
         - AttributeName: statusSK
+          AttributeType: S
+        - AttributeName: adminClassroomPK
+          AttributeType: S
+        - AttributeName: adminClassroomSK
+          AttributeType: S
+        - AttributeName: adminAssignmentPK
+          AttributeType: S
+        - AttributeName: adminAssignmentSK
+          AttributeType: S
+        - AttributeName: adminParentConnectionPK
+          AttributeType: S
+        - AttributeName: adminParentConnectionSK
           AttributeType: S
       KeySchema:
         - AttributeName: PK
@@ -384,6 +399,27 @@ Resources:
             - AttributeName: statusPK
               KeyType: HASH
             - AttributeName: statusSK
+              KeyType: RANGE
+          Projection: { ProjectionType: ALL }
+        - IndexName: AdminClassroomsIndex
+          KeySchema:
+            - AttributeName: adminClassroomPK
+              KeyType: HASH
+            - AttributeName: adminClassroomSK
+              KeyType: RANGE
+          Projection: { ProjectionType: ALL }
+        - IndexName: AdminAssignmentsIndex
+          KeySchema:
+            - AttributeName: adminAssignmentPK
+              KeyType: HASH
+            - AttributeName: adminAssignmentSK
+              KeyType: RANGE
+          Projection: { ProjectionType: ALL }
+        - IndexName: AdminParentConnectionsIndex
+          KeySchema:
+            - AttributeName: adminParentConnectionPK
+              KeyType: HASH
+            - AttributeName: adminParentConnectionSK
               KeyType: RANGE
           Projection: { ProjectionType: ALL }
 
