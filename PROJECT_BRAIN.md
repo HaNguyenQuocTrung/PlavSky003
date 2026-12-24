@@ -419,3 +419,39 @@
 - Added `scripts/backfill-admin-gsis.mjs`. Default execution is read-only `--dry-run`; explicit `--apply` conditionally sets only missing sparse index keys for legacy `CLASSROOM`, `ASSIGNMENT`, and `PARENT_CONNECTION` records. Scans are paginated and bounded by `--page-size` / `--max-pages`; conditional conflicts are treated as already completed. It prints a JSON summary and never deploys or mutates AWS infrastructure.
 - Added unit coverage for worker summaries/retries, GSI attribute computation, zero-write dry-run, conditional apply/idempotency, and deployment-contract resources. Usage and staging sequencing are documented in `backend/README.md`.
 - Demo mode, default `npm run build`, Mejin key isolation/fail-closed behavior, and bundle isolation are unchanged. No live AWS deployment/cloud mutation, destructive Git operation, commit, or push was performed.
+
+## 2026-12-24 — Post-scale full Playwright E2E & four-role audit
+
+### Confirmed fixes and audit handling
+
+- **Demo submission-history identity:** The Teacher submission-detail E2E exposed that `loadAssignmentSubmissionHistory` checked for AWS `studentSub` identity before taking its local-demo branch. Demo submissions only require the assignment identity and may not carry `studentSub`; the premature check caused the UI to show an identity error instead of the local history/empty state. Reordered the checks in `src/context/DemoContext.jsx`: demo mode now resolves local history first; AWS mode still requires the immutable Student identity and retains the existing recoverable error. Added an EN/VI assertion to the Teacher detail/grade flow. Both focused cases pass.
+- **Code preview isolation:** `CodeExerciseWorkspace` preview iframe now uses an empty `sandbox` attribute. This preserves the opaque-origin boundary and blocks script execution; CSP remains in place. Added an E2E assertion that the lesson's HTML/CSS preview has `sandbox=""`. No evaluator, answer-key, Mejin runtime, or Mejin context code was changed.
+- **Expected browser sandbox diagnostics:** An opaque `about:srcdoc` sandbox predictably emits browser diagnostics when scripts/localStorage are blocked. Narrow filters now exclude only those two exact sandbox-specific messages from generic page-error audits in `spec007`, `spec008`, and the UI route audit; all other console/page errors remain reportable. Focused reproduction passed **6 tests, 2 role-filtered skips, 0 failures**.
+
+### Full demo-mode E2E results
+
+- Command: `VITE_APP_DATA_MODE=demo npx playwright test --reporter=list`.
+- **325 discovered / 203 passed / 122 skipped / 0 failed** across 29 spec files; final run completed in approximately 4 minutes. Skips are the configured role-project exclusions (Student-only, Teacher-only, Parent-only, and once-only audit cases), not unverified failures. No flaky/retried result was reported in the final run.
+- Student, Teacher, Parent, and Admin route matrices each completed across desktop/mobile, Light/Dark, and VI/EN with **0 findings**. Findings artifacts: `playwright-report/ui-audit/{student,teacher,parent,admin}-route-matrix-findings.json` (each an empty array).
+- Global Content Search passed for Student, Teacher, and Parent in EN/VI; Admin Quick Search remained role-filtered and navigated correctly. Student Goals corrupt-data recovery/Retry passed. Teacher submission details/history empty state passed in EN/VI; repository unit tests continue to verify lazy fetch, in-flight deduplication, cache invalidation, and retry after a history API failure. `CodeExerciseWorkspace` preview sandbox assertion passed.
+- The full E2E suite also covered role route access, cross-role assignment submit/grade/progress/Parent flow, notification delivery UI, Mejin offline/fallback behavior, and theme/localization/responsive audits. No Mejin runtime/handler or answer-key/evaluator files were edited.
+
+### Final local verification
+
+- `npm test`: **PASS — 173 tests across 26 files**; chained AWS bundle check passed (**18 JS assets**, no demo grading markers/modules in `dist-aws/`).
+- `npm run build`: **PASS — 141 modules**, default demo mode unchanged. `npm run build:aws`: **PASS — 139 modules**.
+- `sam validate --lint --template-file backend/template.yaml`: **PASS**. `git diff --check`: **PASS**.
+- Final `git status -s`:
+
+```text
+ M PROJECT_BRAIN.md
+ M src/components/CodeExerciseWorkspace.jsx
+ M src/context/DemoContext.jsx
+ M tests/e2e/spec007-ux-scroll-checkbox-deadline-sidebar.spec.js
+ M tests/e2e/spec008-global-role-theme-audit.spec.js
+ M tests/student-flows.spec.ts
+ M tests/teacher-flows.spec.ts
+ M tests/ui-aesthetic-audit.spec.ts
+```
+
+- Demo default, Mejin API-key isolation/fail-closed behavior, and bundle isolation remain intact. Protected Mejin runtime/context and answer-key/evaluator files are unchanged. No AWS deployment/cloud-state mutation, destructive Git command, commit, or push was performed.

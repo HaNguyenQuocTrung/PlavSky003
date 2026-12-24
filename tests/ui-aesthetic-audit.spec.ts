@@ -16,6 +16,12 @@ type Theme = (typeof themes)[number];
 type Locale = (typeof locales)[number];
 type Viewport = (typeof viewports)[number];
 
+function isExpectedSandboxedPreviewNoise(message: string) {
+  // The opaque srcDoc sandbox intentionally blocks script execution and localStorage access.
+  return message.startsWith("Failed to read the 'localStorage' property from 'Window': The document is sandboxed") ||
+    message.startsWith("Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed");
+}
+
 type Finding = {
   page: string;
   viewport: string;
@@ -50,17 +56,19 @@ function monitorPage(page: Page, label: string, config: {
   locale: Locale;
 }, findings: Finding[]) {
   page.on("console", (message) => {
-    if (message.type() === "error") {
+    if (message.type() === "error" && !isExpectedSandboxedPreviewNoise(message.text())) {
       findings.push({
         page: label, viewport: config.viewport.name, theme: config.theme,
         locale: config.locale, issue: `console error: ${message.text()}`,
       });
     }
   });
-  page.on("pageerror", (error) => findings.push({
-    page: label, viewport: config.viewport.name, theme: config.theme,
-    locale: config.locale, issue: `page error: ${error.message}`,
-  }));
+  page.on("pageerror", (error) => {
+    if (!isExpectedSandboxedPreviewNoise(error.message)) findings.push({
+      page: label, viewport: config.viewport.name, theme: config.theme,
+      locale: config.locale, issue: `page error: ${error.message}`,
+    });
+  });
   page.on("requestfailed", (request) => {
     if (request.url().startsWith("http") && request.failure()?.errorText !== "net::ERR_ABORTED") {
       findings.push({

@@ -615,12 +615,13 @@ export function DemoProvider({ children }) {
   };
   const loadAssignmentSubmissionHistory = async (submissionId) => {
     const submission = state.assignmentSubmissions.find((item) => item.id === submissionId);
-    if (!submission?.assignmentId || !submission?.studentSub) return { error: "Submission history is unavailable because its identity is incomplete." };
+    if (!submission?.assignmentId) return { error: "Submission history is unavailable because its assignment identity is incomplete." };
     if (!IS_AWS_MODE) {
       const history = submission.history || [];
       setState((current) => ({ ...current, assignmentSubmissions: current.assignmentSubmissions.map((item) => item.id === submissionId ? { ...item, history, historyStatus: "ready" } : item) }));
       return { success: true, history };
     }
+    if (!submission.studentSub) return { error: "The submission's Student identity is unavailable. Reload the submissions list and try again." };
     try {
       const history = await fetchSubmissionHistory(submission.assignmentId, submission.studentSub);
       setState((current) => ({ ...current, assignmentSubmissions: current.assignmentSubmissions.map((item) => item.id === submissionId ? { ...item, history, historyStatus: "ready" } : item) }));

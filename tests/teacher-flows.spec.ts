@@ -341,6 +341,7 @@ for (const language of ["EN", "VI"] as const) {
     await expect(details).toContainText("Explain programming concept 1.");
     await expect(details).toContainText("The student explains the concept with a concrete example.");
     await expect(details).toContainText(language === "VI" ? "Câu trả lời đã nộp" : "Submitted answers");
+    await expect(details).toContainText(language === "VI" ? "Chưa có lịch sử bài nộp." : "No submission history yet.");
 
     await details.getByRole("link", { name: language === "VI" ? /Tiếp tục chấm điểm/ : /Continue to Grade & Feedback/ }).click();
     const grading = submissionCard.locator(".submission-grade-section");

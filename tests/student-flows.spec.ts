@@ -135,6 +135,9 @@ test("@student can browse programming courses and open a rendered lesson with co
   await expect(page.getByRole("heading", { name: "Which element represents the main content of a page?" })).toBeVisible();
   await expect(page.locator(".lesson-workspace__option").first()).toBeVisible();
   await expect(page.locator(".lesson-page pre, .lesson-page code").filter({ hasText: "<main>" }).first()).toBeVisible();
+  const codeExercise = page.getByRole("region", { name: "Code exercise workspace" });
+  await expect(codeExercise).toBeVisible();
+  await expect(codeExercise.getByTitle("HTML and CSS preview")).toHaveAttribute("sandbox", "");
 
   await page.locator(".lesson-workspace__option").first().click();
   await expect(page.locator(".lesson-workspace__option").first()).toHaveAttribute("aria-pressed", "true");
