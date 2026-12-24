@@ -299,3 +299,66 @@
 ### Remaining caveats
 - AWS-mode history retrieval was verified through unit-level mocked hydration/cache tests and successful AWS production build, not a live AWS integration test. Confirm API authorization, pagination and post-grade history freshness in a non-production AWS environment before release.
 - The targeted Playwright runs cover requested regressions and role/theme routes, but do not replace a complete cross-browser/full-suite run.
+
+## 2026-12-24 — Full Regression Gate & AWS Staging Readiness Handoff
+
+### Local regression gate (2026-12-24)
+
+- **Mode invariant:** `VITE_APP_DATA_MODE=demo` remains the default. `npm run build` was run without a mode override; `vite.config.js` and `src/config/appMode.js` continue to resolve an unset mode to `demo`. No source configuration was changed for this verification.
+- **`npm test`: PASS** — Vitest **156 passed / 0 failed across 23 test files**. The chained AWS bundle check passed: **18 JavaScript assets** in `dist-aws/` were scanned and contained no demo answer-key/evaluator modules or markers.
+- **`npm run build`: PASS** — default demo build; **141 modules transformed** and demo-only lazy grading chunks were emitted as expected.
+- **`npm run build:aws`: PASS** — AWS build; **139 modules transformed**.
+- **`sam validate --lint --template-file backend/template.yaml`: PASS** — SAM reported a valid template.
+- **Backend syntax: PASS** — `node --check` succeeded for every `backend/src/**/*.js` file.
+- **Full Playwright E2E: PASS** — command `VITE_APP_DATA_MODE=demo npx playwright test`; **203 passed / 122 skipped / 0 failed (325 total)** across the configured setup, legacy, Student, Teacher, and Parent projects; duration approximately **4.2 minutes**. Skips are role/project-gated tests intentionally not applicable to the active role project, not failed specs. No flaky or retried failures were reported. Student, Teacher, Parent, and Admin UI route-matrix audits each reported **0 findings**. Browser processes emitted the existing non-fatal Node `NO_COLOR` / `FORCE_COLOR` warning.
+- **`git diff --check`: PASS**.
+- No application source, Mejin runtime/handler, answer-key/evaluator boundary, or deployment configuration was modified during this verification. No AWS deployment, cloud-state mutation, Git commit, or push was performed.
+
+### Remaining staging and data-scale audit (read-only)
+
+| Area | Verified current state | Staging / scale implication |
+|---|---|---|
+| Mejin per-user rate limiting | `backend/src/domains/mejin.js` uses a process-local `Map` with a 12-request / 60-second user window. SAM HTTP API default throttling is 10 rps / burst 20; Mejin route is 2 rps / burst 5. | Per-user quota is not globally consistent across concurrent Lambda environments and resets with cold starts. API Gateway is a shared edge guard, not a distributed per-user quota. Add DynamoDB atomic counters or Redis if strict per-user enforcement/abuse accounting is required. Do not treat the warm-Lambda map as production-grade global limiting.
+| Admin global classrooms | `GET /api/v1/classrooms` for Admin uses paginated `Scan` + `entityType` filter. | Pagination bounds each response but does not avoid scanning the table; add an entity-type GSI (or a dedicated Admin index) and query it before substantial record growth.
+| Admin global Parent connections | `GET /api/v1/parent/connections` for Admin uses paginated `Scan` + `entityType` filter. Admin update lookup `findConnectionById` also scans up to 100 pages. | Add a dedicated Parent-connection GSI keyed by entity type/status and an ID lookup key/index. Scan cost and lookup latency grow with the shared records table.
+| Admin assignments | Admin assignment listing in `backend/src/domains/assignments.js` scans assignment records and filters the caller's visible classroom set. | Consider a dedicated assignment entity/status GSI; current bounded scans are not a high-scale query plan.
+| Notification fan-out | Assignment publish queries the full roster, writes the assignment plus up to 99 notifications in one transaction, then writes further batches of up to 100 notifications in separate transactions. Goal events fan out to at most 99 recipients in the same transaction as the goal mutation. | DynamoDB transaction limit is respected, but assignment fan-out can partially complete after the assignment has already been published if a later batch fails. Goal fan-out silently caps recipients at 99. Introduce a transactional outbox + DynamoDB Streams/SQS worker, idempotent delivery, retry/DLQ, and fan-out progress tracking for durable large-classroom delivery.
+| Parent overview | `/api/v1/parent/children/:studentSub/overview` uses single-page Query calls for progress, goals, quiz attempts, memberships, and activity; then queries assignments per membership and performs two Gets per assignment. It returns these collections without cursors or aggregate limits. | Results can truncate at DynamoDB's 1 MB Query boundary; assignment work grows with membership × assignments and is an N+1 pattern. Add independent bounded pagination/cursors or server-side summary aggregates, explicit limits, and an indexed/batched assignment/submission read strategy.
+| S3 + CloudFront | No S3 bucket, CloudFront distribution, OAC, frontend hosting template, or deployment config was found in this repository. `backend/template.yaml` provisions Cognito, HTTP API, Lambda, DynamoDB, and logs only. | Frontend hosting is an external staging prerequisite and is not validated by SAM. Provision a private S3 origin + CloudFront OAC/distribution in a separate IaC stack and verify SPA routing/cache/security headers before claiming full end-to-end staging readiness.
+
+### AWS staging smoke-test checklist (execute only against an isolated staging stack)
+
+1. **Cognito Hosted UI / OAuth PKCE**
+   - Confirm the User Pool domain, app client ID, and exact HTTPS frontend origin are configured; callback and logout URLs must both match `https://<staging-host>/login` exactly.
+   - For Google sign-in, confirm both Google credentials are supplied securely and the conditional Google identity provider/client are present; otherwise verify Cognito-only login.
+   - Start Hosted UI sign-in and inspect that the authorize request uses `response_type=code`, `code_challenge_method=S256`, a fresh challenge, and a fresh state. Complete sign-in and confirm the `/oauth2/token` exchange uses the saved verifier and same redirect URI.
+   - Negative cases: altered/missing state, missing PKCE session, reused/expired code, and mismatched redirect must fail without creating a session. Verify refresh-token rotation/refresh and global sign-out behavior.
+2. **Public `POST /api/v1/feedback`**
+   - Submit without an Authorization header; expect `201`, `userSub: null`, and role `Unauthenticated`.
+   - Verify empty/invalid JSON and empty message return `400`; message over 5,000 characters returns `400`; accepted fields are persisted without trusting caller-supplied identity/role.
+   - Verify the Admin feedback list/review routes still require a valid Admin JWT. Exercise API Gateway throttling / abuse controls; consider a stricter feedback-specific rate limit or CAPTCHA before public exposure.
+3. **JWT-protected routes and RBAC**
+   - With a valid Cognito JWT, call `/api/v1/users/me` and representative Student, Teacher, Parent, and Admin routes; confirm identity and role are loaded from the canonical account profile, not client metadata.
+   - No token, malformed token, expired token, wrong issuer, and wrong audience must be rejected at API Gateway (`401`). Valid token with insufficient role/ownership must return `403`; disabled accounts must not access protected data.
+   - Verify the correct token type is accepted by the configured HTTP API JWT authorizer and the frontend's `Authorization: Bearer` header reaches it. Confirm refresh/retry after `401` does not duplicate mutations.
+4. **CORS and preflight**
+   - From the exact staging frontend origin, send `OPTIONS` preflights for GET/POST/PATCH/DELETE with `Authorization`, `Content-Type`, and `X-Request-Id`; confirm allowed origin, methods, headers, and max-age.
+   - Repeat from an unapproved origin; browser access must be denied. Ensure the configured `FrontendBaseUrl` is an origin only (HTTPS, no path/trailing slash) and does not contain wildcard production CORS.
+5. **S3 + CloudFront frontend**
+   - Verify S3 Block Public Access is enabled and the bucket is private; CloudFront OAC is the only read path. Confirm ACM certificate (in `us-east-1` for CloudFront), HTTPS redirect, DNS, and origin access policy.
+   - Load `/`, `/login`, and a nested client-side route directly and after refresh; configure SPA fallback for missing object paths without masking missing asset errors where possible.
+   - Confirm hashed assets have long-lived immutable caching while `index.html` is revalidated/no-cache; deploy a new build and verify invalidation/roll-forward behavior.
+   - Check security headers (at minimum CSP appropriate to Cognito/API origins, HSTS, frame protections, MIME sniffing protection, and referrer policy), compression, and that no secrets or private answer-key/evaluator modules exist in the deployed AWS bundle.
+6. **Operational/data checks before wider staging sign-off**
+   - Verify actual DynamoDB GSIs match `backend/template.yaml`, Lambda IAM covers only required table/index actions, PITR is enabled, CloudWatch logs/alarms exist, and API/Lambda throttles and error alarms are observable.
+   - Exercise Mejin with missing provider key (production must fail closed), provider timeout, per-route API throttling, and concurrent-user bursts. Decide whether to add a distributed per-user limiter before inviting real users.
+   - Test large classroom publish with injected failure in a later notification batch; document/reconcile partial delivery until an outbox worker exists. Test more than one page of Admin records and Parent activity/attempts to expose scan and overview truncation.
+
+### Staging gate decision
+
+**BLOCKED for complete end-to-end AWS staging sign-off at this point.** All local code/build/test gates pass, but no S3/CloudFront staging hosting configuration or deployed staging environment was available to validate Cognito redirects, real API Gateway JWT/CORS behavior, DynamoDB indexes/IAM, or browser delivery. The API/backend is ready for an isolated integration smoke once staging infrastructure and test identities are provisioned; that smoke is not evidence of scale readiness. Before broader pilot/production use, prioritize: (1) S3/CloudFront staging IaC and end-to-end smoke, (2) durable notification outbox/fan-out retries, (3) Parent overview pagination/aggregation, (4) Admin entity GSIs, and (5) distributed Mejin per-user quota if a strict global limit is required.
+
+### Final repository state
+
+- `git status -s` was clean before verification. Recheck after this documentation-only handoff; generated build/test outputs are ignored by Git.
+- No destructive Git commands, source reversions, commits, pushes, or cloud mutations were performed.
