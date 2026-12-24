@@ -21,7 +21,9 @@ test("@student Global Content Search indexes lessons, quizzes, assignments and c
   for (const language of ["EN", "VI"] as const) {
     await seedSearchFixtures(page, language, "Student");
     await page.goto("/dashboard");
-    const search = page.getByRole("searchbox", { name: language === "VI" ? "Tìm kiếm không gian làm việc" : "Search workspace" });
+    await expect(page.locator(".demo-chip")).toContainText(language === "VI" ? "Không gian bản demo" : "Demo workspace");
+    const search = page.getByRole("combobox", { name: language === "VI" ? "Tìm kiếm không gian làm việc" : "Search workspace" });
+    await expect(search).toHaveAttribute("aria-controls", "workspace-search-results");
     await search.fill("Flexbox");
     await expect(page.getByRole("option", { name: /Layouts with Flexbox/ })).toBeVisible();
     await expect(page.getByRole("group", { name: language === "VI" ? "Lộ trình & bài học" : "Learning paths & lessons" })).toBeVisible();
@@ -46,7 +48,7 @@ test("@teacher Global Content Search indexes Question Bank, assignments, classro
   for (const language of ["EN", "VI"] as const) {
     await seedSearchFixtures(page, language, "Teacher");
     await page.goto("/dashboard");
-    const search = page.getByRole("searchbox", { name: language === "VI" ? "Tìm kiếm không gian làm việc" : "Search workspace" });
+    const search = page.getByRole("combobox", { name: language === "VI" ? "Tìm kiếm không gian làm việc" : "Search workspace" });
     await search.fill("CSS Layout Principles");
     await expect(page.getByRole("option", { name: /CSS Layout Principles/ })).toBeVisible();
     await search.fill("Build a Responsive Portfolio");
@@ -65,7 +67,7 @@ test("@parent Global Content Search indexes approved linked children in EN/VI", 
   for (const language of ["EN", "VI"] as const) {
     await seedSearchFixtures(page, language, "Parent");
     await page.goto("/dashboard");
-    const search = page.getByRole("searchbox", { name: language === "VI" ? "Tìm kiếm không gian làm việc" : "Search workspace" });
+    const search = page.getByRole("combobox", { name: language === "VI" ? "Tìm kiếm không gian làm việc" : "Search workspace" });
     await search.fill("Sam Learner");
     await expect(page.locator("#workspace-search-results").getByRole("option", { name: /Sam Learner/ })).toBeVisible();
     await search.fill("learning goals");

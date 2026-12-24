@@ -275,3 +275,27 @@
 - **Boundary:** Demo remains the frontend default (`VITE_APP_DATA_MODE=demo`); no live AWS resources were changed, and no Git commit or push was performed.
 - **Final verification / handover:** `npm test` passed **153 tests across 22 files** (including the AWS answer-key bundle check: 18 JS assets scanned); `npm run build` and `npm run build:aws` passed; `sam validate --lint --template-file backend/template.yaml`, `node --check backend/src/domains/mejin.js`, and `git diff --check` passed. Final implementation paths: `backend/src/domains/mejin.js`, `backend/template.yaml`, `src/context/MejinContext.jsx`, `src/components/CodeExerciseWorkspace.jsx`, and `tests/unit/mejin-production-hardening.test.js`.
 - **Known limitation:** the in-memory per-user limiter is best-effort per warm Lambda execution environment and is not a globally consistent distributed quota. API Gateway throttling supplies the shared edge-level guard; use a DynamoDB/Redis-backed quota if strict cross-instance per-user enforcement is required.
+
+## 2026-12-24 — Runtime Smoothness, Accessibility & Retry UX
+
+### Implementation
+- **Lazy assignment history:** AWS workspace hydration no longer requests `/assignments/:assignmentId/submissions/:studentSub/history` for every submission. Submission records start with `historyStatus: "not_loaded"`; Student and Teacher detail views request history only when opened. `fetchSubmissionHistory` deduplicates concurrent requests, caches successful results for five minutes (bounded to 200 entries), retries failed requests, and prevents invalidated in-flight responses from repopulating the cache after grading. Demo-mode submission history remains available through the same detail action.
+- **Failure/retry states:** AppLayout now blocks incomplete workspace rendering with a localized error and Retry action when hydration fails. History and Goals surfaces expose explicit errors and retry controls; GoalsProvider can restart a failed read without reloading the app. NotificationBell retains its existing loading/error/retry behavior. Code Exercise failures use an assertive alert with improved light/dark contrast and `aria-busy`; iframe sandbox/CSP and scroll behavior were not changed.
+- **Global Search:** Search now follows the combobox/listbox contract (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, `aria-autocomplete`) and supports ArrowUp/ArrowDown/Enter/Escape in EN/VI. The listbox remains mounted for the `aria-controls` reference, but its result options are only rendered while open and hidden state is explicitly respected by CSS.
+- **Mode-aware workspace header:** The account label and topbar chip now distinguish AWS from Demo mode; loading copy no longer hardcodes Demo. `VITE_APP_DATA_MODE=demo` remains the default.
+
+### Files changed
+- Frontend: `src/services/workspaceRepository.js`, `src/context/DemoContext.jsx`, `src/context/GoalsContext.jsx`, `src/layouts/Layouts.jsx`, `src/pages/AssignmentPages.jsx`, `src/pages/ActivityPages.jsx`, `src/pages/GoalsPage.jsx`, `src/components/CodeExerciseWorkspace.jsx`, `src/styles/studio-dark.css`.
+- Tests: `tests/unit/repositories.test.js`, `tests/unit/workspace-lazy-history.test.js`, `tests/workspace-search.spec.ts`, `tests/ux-regressions.spec.ts`, `tests/ui-aesthetic-audit.spec.ts`.
+- Handover: `PROJECT_BRAIN.md`.
+
+### Verification (2026-12-24)
+- `npm test`: **156 passed / 0 failed across 23 files**. The chained AWS answer-key bundle check passed (18 JavaScript assets scanned; no demo grading modules/markers in AWS output).
+- `npm run build`: passed in default Demo mode (141 modules transformed). `npm run build:aws`: passed (139 modules transformed).
+- `git diff --check`: passed.
+- Playwright targeted checks: **spec007 + spec008 global role/theme audit: 16 passed**; **spec008 Parent dedicated routes: 2 passed**; **Global Search keyboard navigation, Student/Teacher/Parent search and Admin Quick Search/route matrix: 16 passed**; **UI-aesthetic interactive-state checks: 7 passed**; **Goals failure/retry: 1 passed** (plus setup). Role route matrices were exercised for Student, Teacher, Parent and Admin; the Admin UI audit reported **0 findings**. The browser emitted only the existing non-fatal `NO_COLOR` / `FORCE_COLOR` environment warning.
+- No full Playwright suite was run. No live AWS resources were deployed or modified; no Git commit or push was performed. Protected Mejin runtime/handler and answer-key/evaluator boundary files were not modified.
+
+### Remaining caveats
+- AWS-mode history retrieval was verified through unit-level mocked hydration/cache tests and successful AWS production build, not a live AWS integration test. Confirm API authorization, pagination and post-grade history freshness in a non-production AWS environment before release.
+- The targeted Playwright runs cover requested regressions and role/theme routes, but do not replace a complete cross-browser/full-suite run.

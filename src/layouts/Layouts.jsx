@@ -18,6 +18,7 @@ import { WorkspaceErrorBoundary } from "../components/WorkspaceErrorBoundary";
 import { NotificationBell } from "../components/NotificationBell";
 import { paths, quizzes, practiceQuestions } from "../data/learningData";
 import { useGoals } from "../context/GoalsContext";
+import { IS_AWS_MODE } from "../config/appMode";
 const navTranslationKeys = {
   Overview: "overview", Classrooms: "classrooms", Assignments: "assignments",
   "My Goals": "goals", "Learning paths": "learningPaths", "Mejin AI Tutor": "mejin",
@@ -163,7 +164,7 @@ export function PublicLayout() {
   );
 }
 export function AppLayout() {
-  const { state, persistenceStatus, logout } = useDemo();
+  const { state, persistenceStatus, persistenceError, retryWorkspaceLoad, logout } = useDemo();
   const { goals = [] } = useGoals();
   const { signOut } = useAuth();
   const { t } = useSettings();
@@ -335,7 +336,9 @@ export function AppLayout() {
       location.pathname === route || location.pathname.startsWith(`${route}/`),
   );
   if (persistenceStatus === "initializing")
-    return <main className="app-main">Loading your demo workspace…</main>;
+    return <main className="app-main">{uiText("Loading your workspace…", "Đang tải không gian làm việc…")}</main>;
+  if (persistenceStatus === "blocked")
+    return <main className="app-main" role="alert"><section className="card" style={{ maxWidth: 680, margin: "48px auto", padding: 24 }}><h1>{uiText("Workspace data unavailable", "Không thể tải dữ liệu không gian làm việc")}</h1><p>{persistenceError?.message || uiText("Your workspace could not be loaded. Please retry.", "Không thể tải không gian làm việc. Vui lòng thử lại.")}</p><button className="button primary" type="button" onClick={retryWorkspaceLoad}>{uiText("Retry", "Thử lại")}</button></section></main>;
   if (!state.authenticated) return <Navigate to="/login" replace />;
   if (!knownRoles.includes(role)) return <Navigate to="/login" replace />;
   if (role !== "Student" && studentOnlyRoute)
@@ -405,7 +408,7 @@ export function AppLayout() {
           <div className="settings-profile-card">
             <NavLink to="/profile" aria-label={state.profile.name} data-label={state.profile.name}>
               <span className="avatar">{initials}</span>
-              <span><b>{state.profile.name}</b><small>{role} {t("demoAccount")}</small></span>
+              <span><b>{state.profile.name}</b><small>{role} · {IS_AWS_MODE ? uiText("AWS account", "Tài khoản AWS") : t("demoAccount")}</small></span>
             </NavLink>
             <button type="button" className="settings-profile-trigger" onClick={() => setSettingsOpen(true)} aria-label={t("settings")} title={t("settings")}>⚙</button>
           </div>
@@ -416,42 +419,43 @@ export function AppLayout() {
           <div className="mobile-brand">
             <Logo variant="compact" to={roleHome} />
           </div>
-          <span className="demo-chip">● {t("demoWorkspace")}</span>
+          <span className="demo-chip">● {IS_AWS_MODE ? uiText("AWS workspace", "Không gian AWS") : t("demoWorkspace")}</span>
           <div className={`workspace-search ${searchOpen ? "is-open" : ""}`} onClick={() => setSearchOpen(true)}>
             <span aria-hidden="true" className="workspace-search-icon">⌕</span>
             <input
               ref={workspaceSearchRef}
               type="search"
               value={searchQuery}
+              role="combobox"
+              aria-autocomplete="list"
               aria-label={uiText("Search workspace", "Tìm kiếm không gian làm việc")}
               aria-expanded={searchOpen}
               aria-controls="workspace-search-results"
+              aria-activedescendant={searchOpen && activeItem ? `workspace-search-option-${activeSearchIndex}` : undefined}
               placeholder={uiText("Quick Search…", "Tìm nhanh…")}
               onFocus={() => setSearchOpen(true)}
               onChange={(event) => { setSearchQuery(event.target.value); setSearchOpen(true); }}
               onKeyDown={(event) => {
-                if (event.key === "Escape") { event.preventDefault(); setSearchOpen(false); setActiveSearchIndex(0); }
+                if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setSearchOpen(false); setActiveSearchIndex(0); }
                 else if (event.key === "ArrowDown" && filteredSearchItems.length) { event.preventDefault(); setActiveSearchIndex((index) => (index + 1) % filteredSearchItems.length); }
                 else if (event.key === "ArrowUp" && filteredSearchItems.length) { event.preventDefault(); setActiveSearchIndex((index) => (index - 1 + filteredSearchItems.length) % filteredSearchItems.length); }
                 else if (event.key === "Enter" && activeItem) { event.preventDefault(); navigate(activeItem.to); setSearchOpen(false); setSearchQuery(""); setActiveSearchIndex(0); }
               }}
             />
             <kbd aria-hidden="true">⌘ / Ctrl K</kbd>
-            {searchOpen && (
-              <div className="workspace-search-results" id="workspace-search-results" role="listbox" aria-label={uiText("Global content search results", "Kết quả tìm kiếm nội dung toàn hệ thống")}>
-                {filteredSearchItems.length ? <>
+            <div className="workspace-search-results" id="workspace-search-results" role="listbox" aria-label={uiText("Global content search results", "Kết quả tìm kiếm nội dung toàn hệ thống")} hidden={!searchOpen}>
+                {searchOpen && (filteredSearchItems.length ? <>
                   {filteredSearchGroups.map((group) => <section className="workspace-search-group" role="group" aria-label={searchCategories[group.category]} key={group.category}>
                     <h3>{searchCategories[group.category]}</h3>
                     {group.items.map((item) => {
                       const index = filteredSearchItems.findIndex((result) => result.id === item.id);
-                      return <button key={item.id} type="button" role="option" aria-selected={index === activeSearchIndex} className={index === activeSearchIndex ? "is-active" : ""} onMouseEnter={() => setActiveSearchIndex(index)} onClick={(event) => { event.stopPropagation(); navigate(item.to); setSearchOpen(false); setSearchQuery(""); setActiveSearchIndex(0); }}>
+                      return <button id={`workspace-search-option-${index}`} key={item.id} type="button" role="option" aria-selected={index === activeSearchIndex} className={index === activeSearchIndex ? "is-active" : ""} onMouseEnter={() => setActiveSearchIndex(index)} onClick={(event) => { event.stopPropagation(); navigate(item.to); setSearchOpen(false); setSearchQuery(""); setActiveSearchIndex(0); }}>
                         <span className="workspace-search-result-copy"><b>{item.title}</b>{item.metadata && <small>{item.metadata}</small>}</span><span aria-hidden="true">↗</span>
                       </button>;
                     })}
                   </section>)}
-                </> : <p>{uiText("No matching content found", "Không tìm thấy nội dung phù hợp")}</p>}
-              </div>
-            )}
+                </> : <p>{uiText("No matching content found", "Không tìm thấy nội dung phù hợp")}</p>)}
+            </div>
           </div>
           <div className="topbar-tools" ref={topbarToolsRef}>
             <NotificationBell userEmail={state.profile.email} role={role} />

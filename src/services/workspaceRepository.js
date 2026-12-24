@@ -34,6 +34,41 @@ export async function fetchAllPages(resourcePath, client = apiClient) {
   return records;
 }
 
+const submissionHistoryCache = new Map();
+const submissionHistoryInFlight = new Map();
+const submissionHistoryVersions = new Map();
+const SUBMISSION_HISTORY_TTL_MS = 5 * 60 * 1000;
+const SUBMISSION_HISTORY_CACHE_LIMIT = 200;
+
+export function fetchSubmissionHistory(assignmentId, studentSub, client = apiClient) {
+  const path = `/api/v1/assignments/${encodeURIComponent(assignmentId)}/submissions/${encodeURIComponent(studentSub)}/history`;
+  const cached = submissionHistoryCache.get(path);
+  if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.value);
+  if (cached) submissionHistoryCache.delete(path);
+  if (submissionHistoryInFlight.has(path)) return submissionHistoryInFlight.get(path);
+  const version = submissionHistoryVersions.get(path) || 0;
+  let request;
+  request = fetchAllPages(path, client).then((history) => {
+    if ((submissionHistoryVersions.get(path) || 0) !== version) return history;
+    while (submissionHistoryCache.size >= SUBMISSION_HISTORY_CACHE_LIMIT) {
+      submissionHistoryCache.delete(submissionHistoryCache.keys().next().value);
+    }
+    submissionHistoryCache.set(path, { value: history, expiresAt: Date.now() + SUBMISSION_HISTORY_TTL_MS });
+    return history;
+  }).finally(() => {
+    if (submissionHistoryInFlight.get(path) === request) submissionHistoryInFlight.delete(path);
+  });
+  submissionHistoryInFlight.set(path, request);
+  return request;
+}
+
+export function invalidateSubmissionHistory(assignmentId, studentSub) {
+  const path = `/api/v1/assignments/${encodeURIComponent(assignmentId)}/submissions/${encodeURIComponent(studentSub)}/history`;
+  submissionHistoryVersions.set(path, (submissionHistoryVersions.get(path) || 0) + 1);
+  submissionHistoryCache.delete(path);
+  submissionHistoryInFlight.delete(path);
+}
+
 function accountLearningRecords(state) {
   const accounts = getStoredAccounts(state);
   const currentId = state.profile?.id;
@@ -189,10 +224,7 @@ export async function hydrateWorkspaceRepositories(legacyState) {
         feedback: item.feedback || item.grade?.feedback || "",
       };
     });
-    const submissionsWithHistory = ["Teacher", "Student"].includes(role) ? await Promise.all(assignmentSubmissions.map(async (submission) => {
-      const history = await fetchAllPages(`/api/v1/assignments/${encodeURIComponent(submission.assignmentId)}/submissions/${encodeURIComponent(submission.studentSub)}/history`);
-      return { ...submission, history };
-    })) : assignmentSubmissions;
+    const submissionsWithHistory = assignmentSubmissions.map((submission) => ({ ...submission, history: undefined, historyStatus: "not_loaded" }));
     const parentOverviews = role === "Parent" ? Object.fromEntries(await Promise.all(parentChildren.map(async (child) => {
       const response = await apiClient.get(`/api/v1/parent/children/${encodeURIComponent(child.studentSub)}/overview`);
       return [child.studentSub, response.data];

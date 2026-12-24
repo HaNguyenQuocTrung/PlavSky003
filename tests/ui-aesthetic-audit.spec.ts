@@ -749,7 +749,7 @@ test.describe("PlavSky UI aesthetic audit", () => {
       await page.goto("/dashboard");
       await expect(page.locator(".app-shell")).toBeVisible();
 
-      const search = page.getByRole("searchbox", { name: locale === "VI" ? "Tìm kiếm không gian làm việc" : "Search workspace" });
+      const search = page.getByRole("combobox", { name: locale === "VI" ? "Tìm kiếm không gian làm việc" : "Search workspace" });
       const modifier = process.platform === "darwin" ? "Meta" : "Control";
       await page.keyboard.press(`${modifier}+k`);
       await expect(search).toBeFocused();

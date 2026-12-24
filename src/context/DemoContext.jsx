@@ -72,7 +72,7 @@ import { createParentActions, getParentStudentConnections, getParentGoals } from
 import { createAssessmentActions, getQuestionBank, getAssignments, getAssignmentSubmissions } from "./demo/assessmentDomain";
 import { createAdminActions } from "./demo/adminDomain";
 import { createAnalyticsActions } from "./demo/analyticsDomain";
-import { fetchAllPages, hydrateWorkspaceRepositories, persistWorkspaceRepositories } from "../services/workspaceRepository";
+import { fetchAllPages, fetchSubmissionHistory, hydrateWorkspaceRepositories, invalidateSubmissionHistory, persistWorkspaceRepositories } from "../services/workspaceRepository";
 import { notificationRepository } from "../repositories/notificationRepository";
 import { IS_AWS_MODE } from "../config/appMode";
 import { useAuth } from "./AuthContext";
@@ -602,8 +602,8 @@ export function DemoProvider({ children }) {
       if (!submission?.studentSub) return { error: "The submission's Student identity is unavailable. Reload the submissions list and try again." };
       try {
         const result = await workspaceMutations.gradeAssignment(assignmentId, submission.studentSub, grades, feedback);
-        const history = await fetchAllPages(`/api/v1/assignments/${encodeURIComponent(assignmentId)}/submissions/${encodeURIComponent(submission.studentSub)}/history`);
-      setState((current) => ({ ...current, assignmentSubmissions: current.assignmentSubmissions.map((item) => item.id === submissionId ? { ...item, grade: result.grade, status: result.status, score: result.grade?.earned ?? null, totalPoints: result.grade?.possible ?? item.totalPoints, feedback: result.grade?.feedback || "", manualGrades: Object.fromEntries(Object.entries(result.grade?.questionGrades || {}).map(([id, grade]) => [id, { score: typeof grade === "number" ? grade : grade.score, feedback: typeof grade === "object" ? grade.feedback || "" : "" }])), history } : item) }));
+        invalidateSubmissionHistory(assignmentId, submission.studentSub);
+        setState((current) => ({ ...current, assignmentSubmissions: current.assignmentSubmissions.map((item) => item.id === submissionId ? { ...item, grade: result.grade, status: result.status, score: result.grade?.earned ?? null, totalPoints: result.grade?.possible ?? item.totalPoints, feedback: result.grade?.feedback || "", manualGrades: Object.fromEntries(Object.entries(result.grade?.questionGrades || {}).map(([id, grade]) => [id, { score: typeof grade === "number" ? grade : grade.score, feedback: typeof grade === "object" ? grade.feedback || "" : "" }])), history: undefined, historyStatus: "not_loaded" } : item) }));
         return { success: true, ...result };
       } catch (error) { return { error: error.message }; }
     }
@@ -612,6 +612,23 @@ export function DemoProvider({ children }) {
     const result = gradeAssignmentSubmissionAction(assignmentId, submissionId, grades, feedback);
     if (result.success && submission) notify(submission.studentEmail, "Student", "graded", { en: "Assignment reviewed", vi: "Bài tập đã được nhận xét" }, { en: `${assignment?.title || "Your assignment"} has been reviewed by ${state.profile.name}.`, vi: `${assignment?.title || "Bài tập của bạn"} đã được ${state.profile.name} nhận xét.` }, "/assignments", assignmentId);
     return result;
+  };
+  const loadAssignmentSubmissionHistory = async (submissionId) => {
+    const submission = state.assignmentSubmissions.find((item) => item.id === submissionId);
+    if (!submission?.assignmentId || !submission?.studentSub) return { error: "Submission history is unavailable because its identity is incomplete." };
+    if (!IS_AWS_MODE) {
+      const history = submission.history || [];
+      setState((current) => ({ ...current, assignmentSubmissions: current.assignmentSubmissions.map((item) => item.id === submissionId ? { ...item, history, historyStatus: "ready" } : item) }));
+      return { success: true, history };
+    }
+    try {
+      const history = await fetchSubmissionHistory(submission.assignmentId, submission.studentSub);
+      setState((current) => ({ ...current, assignmentSubmissions: current.assignmentSubmissions.map((item) => item.id === submissionId ? { ...item, history, historyStatus: "ready" } : item) }));
+      return { success: true, history };
+    } catch (error) {
+      setState((current) => ({ ...current, assignmentSubmissions: current.assignmentSubmissions.map((item) => item.id === submissionId ? { ...item, historyStatus: "error" } : item) }));
+      return { error: error.message || "Submission history could not be loaded." };
+    }
   };
   const submitFeedback = async (details) => {
     if (IS_AWS_MODE) {
@@ -932,6 +949,7 @@ export function DemoProvider({ children }) {
       saveStudentAssignmentProgress: saveStudentAssignmentProgressWorkspace,
       submitStudentAssignment,
       gradeAssignmentSubmission,
+      loadAssignmentSubmissionHistory,
       getParentConnectedStudents,
       getParentStudentOverview,
       getParentGoalsForStudent,

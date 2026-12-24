@@ -835,7 +835,7 @@ export function Progress() {
   );
 }
 export function History() {
-  const { state, deleteActivities, persistenceStatus } = useDemo();
+  const { state, deleteActivities, persistenceStatus, persistenceError, retryWorkspaceLoad } = useDemo();
   const t = useUiText();
   const [nameFilter, setNameFilter] = useState("");
   const [topicFilter, setTopicFilter] = useState("");
@@ -942,7 +942,7 @@ export function History() {
           )}
         </Empty>
       ) : persistenceStatus === "blocked" ? (
-        <Empty title={t("History is unavailable", "Lịch sử hiện không khả dụng")}>{t("Your learning history could not be loaded. Please check your connection and try again.", "Không thể tải lịch sử học tập. Vui lòng kiểm tra kết nối và thử lại.")}</Empty>
+        <div className="form-error" role="alert"><h2>{t("History is unavailable", "Lịch sử hiện không khả dụng")}</h2><p>{persistenceError?.message || t("Your learning history could not be loaded. Please check your connection and try again.", "Không thể tải lịch sử học tập. Vui lòng kiểm tra kết nối và thử lại.")}</p><button type="button" className="button secondary" onClick={retryWorkspaceLoad}>{t("Retry", "Thử lại")}</button></div>
       ) : state.history.length ? (
         <>
           <div className="history-filters">

@@ -735,7 +735,11 @@ export function StudentAssignmentAttempt() {
     startStudentAssignment,
     saveStudentAssignmentProgress,
     submitStudentAssignment,
+    loadAssignmentSubmissionHistory,
   } = useDemo();
+  const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const assignment = getAssignmentForCurrentUser(assignmentId);
   const submission = getStudentAssignmentSubmission(assignmentId);
   const [answers, setAnswers] = useState(() => submission?.answers || {});
@@ -848,19 +852,18 @@ export function StudentAssignmentAttempt() {
               <p>{submission.feedback}</p>
             </Card>
           )}
-          {submission.history?.length > 0 && (
-            <Card className="assignment-teacher-feedback">
-              <h2>{t("Submission and grading history", "Lịch sử nộp bài và chấm điểm")}</h2>
-              {submission.history.map((entry, index) => (
-                <p key={`${entry.createdAt || entry.gradedAt || index}:${entry.event || entry.type || index}`}>
-                  <b>{entry.event === "manual_grade" || entry.type === "manual_override" ? t("Teacher grading", "Giáo viên chấm điểm") : t("Submission update", "Cập nhật bài nộp")}</b>
-                  {entry.createdAt && ` · ${new Date(entry.createdAt).toLocaleString()}`}
-                  {entry.grade && ` · ${entry.grade.earned}/${entry.grade.possible}`}
-                  {entry.grade?.feedback && ` · ${entry.grade.feedback}`}
-                </p>
-              ))}
-            </Card>
-          )}
+          {submission.status === "submitted" || submission.status === "graded" ? <div className="submission-history-panel">
+            <Button variant="secondary" onClick={async () => {
+              const next = !historyExpanded;
+              setHistoryExpanded(next);
+              if (!next || submission.historyStatus === "ready") return;
+              setHistoryLoading(true); setHistoryError("");
+              const result = await loadAssignmentSubmissionHistory(submission.id);
+              if (result?.error) setHistoryError(result.error);
+              setHistoryLoading(false);
+            }}>{historyExpanded ? t("Hide submission history", "Ẩn lịch sử bài nộp") : t("View submission history", "Xem lịch sử bài nộp")}</Button>
+            {historyExpanded && (historyLoading ? <p role="status">{t("Loading history…", "Đang tải lịch sử…")}</p> : historyError ? <p className="form-error" role="alert">{historyError} <Button variant="secondary" onClick={async () => { setHistoryLoading(true); setHistoryError(""); const result = await loadAssignmentSubmissionHistory(submission.id); if (result?.error) setHistoryError(result.error); setHistoryLoading(false); }}>{t("Retry", "Thử lại")}</Button></p> : submission.historyStatus === "ready" ? submission.history?.length ? <Card className="assignment-teacher-feedback"><h2>{t("Submission and grading history", "Lịch sử nộp bài và chấm điểm")}</h2>{submission.history.map((entry, index) => <p key={`${entry.createdAt || entry.gradedAt || index}:${entry.event || entry.type || index}`}>{entry.event === "manual_grade" || entry.type === "manual_override" ? t("Teacher grading", "Giáo viên chấm điểm") : t("Submission update", "Cập nhật bài nộp")}{entry.createdAt && ` · ${new Date(entry.createdAt).toLocaleString()}`}{entry.grade && ` · ${entry.grade.earned}/${entry.grade.possible}`}</p>)}</Card> : <p>{t("No submission history yet.", "Chưa có lịch sử bài nộp.")}</p> : null)}
+          </div> : null}
           {error && <p className="form-error" role="alert">{error}</p>}
           {message && <p className="form-success" role="status">{message}</p>}
           {!submitted && (
@@ -908,11 +911,14 @@ export function TeacherAssignmentReview() {
     getAssignmentForCurrentUser,
     getTeacherAssignmentSubmissions,
     gradeAssignmentSubmission,
+    loadAssignmentSubmissionHistory,
   } = useDemo();
   const [gradesBySubmission, setGradesBySubmission] = useState({});
   const [feedbackBySubmission, setFeedbackBySubmission] = useState({});
   const [messages, setMessages] = useState({});
   const [expandedSubmissionId, setExpandedSubmissionId] = useState(null);
+  const [historyLoadingId, setHistoryLoadingId] = useState(null);
+  const [historyErrors, setHistoryErrors] = useState({});
   const assignment = getAssignmentForCurrentUser(assignmentId);
   if (!state.authenticated || state.profile.role !== "Teacher")
     return <Navigate to="/dashboard" replace />;
@@ -941,6 +947,15 @@ export function TeacherAssignmentReview() {
       return;
     }
     navigate("/assignments", { replace: true, state: { gradingSaved: true } });
+  };
+  const toggleSubmissionDetails = async (submission, isExpanded) => {
+    setExpandedSubmissionId(isExpanded ? null : submission.id);
+    if (isExpanded || submission.historyStatus === "ready") return;
+    setHistoryLoadingId(submission.id);
+    setHistoryErrors((current) => ({ ...current, [submission.id]: "" }));
+    const result = await loadAssignmentSubmissionHistory(submission.id);
+    if (result?.error) setHistoryErrors((current) => ({ ...current, [submission.id]: result.error }));
+    setHistoryLoadingId(null);
   };
   return (
     <>
@@ -979,7 +994,7 @@ export function TeacherAssignmentReview() {
                 </b>
               </div>
               <p>{t("Submitted", "Đã nộp")}: {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : t("Time unavailable", "Không có thời gian nộp")}</p>
-              {submission.history?.length > 0 && (
+              {submission.historyStatus === "ready" && submission.history?.length > 0 && (
                 <details className="submission-history">
                   <summary>{t("Submission and grading history", "Lịch sử nộp bài và chấm điểm")}</summary>
                   {submission.history.map((entry, index) => (
@@ -997,13 +1012,16 @@ export function TeacherAssignmentReview() {
                   type="button"
                   className="button secondary submission-detail-toggle"
                   aria-expanded={showDetails}
-                  onClick={() => setExpandedSubmissionId(showDetails ? null : submission.id)}
+                  onClick={() => toggleSubmissionDetails(submission, showDetails)}
                 >
                   {showDetails ? t("Hide submission details", "Ẩn chi tiết bài nộp") : t("View submission details", "Xem chi tiết bài nộp")}
                 </button>
               </div>
               {showDetails && (
                 <section className="submission-detail" aria-label={t("Submission details", "Chi tiết bài nộp")}>
+                  {historyLoadingId === submission.id && <p role="status">{t("Loading submission history…", "Đang tải lịch sử bài nộp…")}</p>}
+                  {historyErrors[submission.id] && <p className="form-error" role="alert">{historyErrors[submission.id]} <button type="button" className="button secondary" onClick={() => toggleSubmissionDetails(submission, false)}>{t("Retry", "Thử lại")}</button></p>}
+                  {submission.historyStatus === "ready" && !submission.history?.length && <p>{t("No submission history yet.", "Chưa có lịch sử bài nộp.")}</p>}
                   <div className="submission-detail-overview">
                     <article>
                       <h3>{t("Student information", "Thông tin học sinh")}</h3>

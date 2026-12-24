@@ -57,9 +57,10 @@ for (const scenario of quickSearchScenarios) {
       const modifier = process.platform === "darwin" ? "Meta" : "Control";
       await page.keyboard.press(`${modifier}+k`);
 
-      const search = page.getByRole("searchbox", { name: language === "EN" ? "Search workspace" : "Tìm kiếm không gian làm việc" });
+      const search = page.getByRole("combobox", { name: language === "EN" ? "Search workspace" : "Tìm kiếm không gian làm việc" });
       await expect(search).toBeFocused();
       await expect(search).toHaveAttribute("aria-expanded", "true");
+      await expect(search).toHaveAttribute("aria-controls", "workspace-search-results");
       const results = page.getByRole("listbox", { name: language === "EN" ? "Global content search results" : "Kết quả tìm kiếm nội dung toàn hệ thống" });
       await expect(results).toBeVisible();
       await search.fill(scenario.forbidden[language][0]);
@@ -68,16 +69,18 @@ for (const scenario of quickSearchScenarios) {
       await search.fill(scenario.query[language]);
       await expect(results.getByRole("option")).not.toHaveCount(0);
       await expect(results.getByRole("option", { name: scenario.result[language], exact: true })).toBeVisible();
+      await search.press("ArrowDown");
+      await expect(search).toHaveAttribute("aria-activedescendant", /workspace-search-option-/);
       for (const forbiddenLabel of scenario.forbidden[language])
         await expect(results.getByRole("option", { name: forbiddenLabel, exact: true })).toHaveCount(0);
 
       await page.keyboard.press("Escape");
-      await expect(results).toHaveCount(0);
+      await expect(results).toBeHidden();
       await expect(search).toHaveAttribute("aria-expanded", "false");
       await page.keyboard.press(`${modifier}+k`);
       await expect(results).toBeVisible();
       await page.locator(".sidebar-header").click();
-      await expect(results).toHaveCount(0);
+      await expect(results).toBeHidden();
       await expect(search).toHaveAttribute("aria-expanded", "false");
 
       await page.keyboard.press(`${modifier}+k`);
@@ -86,10 +89,30 @@ for (const scenario of quickSearchScenarios) {
       else await search.press("Enter");
       await expect(page).toHaveURL(new RegExp(`${scenario.route.replaceAll("/", "\\/")}$`));
       await expect(search).toHaveAttribute("aria-expanded", "false");
-      await expect(results).toHaveCount(0);
+      await expect(results).toBeHidden();
     });
   }
 }
+
+test("@student Goals load failures show a recoverable error and Retry action", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "student", "Goals retry coverage uses the pre-authenticated Student project");
+  await page.addInitScript(() => {
+    const profile = JSON.parse(localStorage.getItem("plavsky-demo") || "{}").profile || {};
+    const accountKey = String(profile.id || profile.email || "anonymous").trim().toLowerCase();
+    localStorage.setItem(`plavsky-goals:${accountKey}`, "{");
+  });
+  await page.goto("/goals");
+  await expect(page.getByRole("alert")).toContainText("Stored data is not valid JSON.");
+  const retry = page.getByRole("button", { name: "Retry" });
+  await expect(retry).toBeVisible();
+  await page.evaluate(() => {
+    const profile = JSON.parse(localStorage.getItem("plavsky-demo") || "{}").profile || {};
+    const accountKey = String(profile.id || profile.email || "anonymous").trim().toLowerCase();
+    localStorage.setItem(`plavsky-goals:${accountKey}`, "[]");
+  });
+  await retry.click();
+  await expect(page.getByText("No goals yet", { exact: true })).toBeVisible();
+});
 
 for (const theme of ["light", "dark"] as const) {
   test(`Mejin quick chat popover remains readable in ${theme} mode`, async ({ page }) => {

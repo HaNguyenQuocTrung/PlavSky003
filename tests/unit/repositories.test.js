@@ -7,7 +7,7 @@ import { createProgressRepository } from "../../src/repositories/progressReposit
 import { createConnectionRepository } from "../../src/repositories/connectionRepository";
 import { createFeedbackRepository } from "../../src/repositories/feedbackRepository";
 import { createNotificationRepository } from "../../src/repositories/notificationRepository";
-import { fetchAllPages, hydrateWorkspaceRepositories, persistWorkspaceRepositories } from "../../src/services/workspaceRepository";
+import { fetchAllPages, fetchSubmissionHistory, hydrateWorkspaceRepositories, invalidateSubmissionHistory, persistWorkspaceRepositories } from "../../src/services/workspaceRepository";
 
 function memoryStorage() {
   const values = new Map();
@@ -22,6 +22,38 @@ describe("cursor hydration failures", () => {
   it("propagates history-fetch failures instead of converting them to empty arrays", async () => {
     const client = { get: vi.fn().mockRejectedValue(new Error("History service unavailable")) };
     await expect(fetchAllPages("/api/v1/assignments/a1/submissions/s1/history", client)).rejects.toThrow("History service unavailable");
+  });
+
+  it("loads submission history lazily, deduplicates in-flight requests, caches success and retries failures", async () => {
+    const client = { get: vi.fn().mockResolvedValue({ data: [{ id: "event-1" }], meta: { nextCursor: null } }) };
+    const first = fetchSubmissionHistory("assignment/a", "student-1", client);
+    const duplicate = fetchSubmissionHistory("assignment/a", "student-1", client);
+    expect(first).toBe(duplicate);
+    await expect(first).resolves.toEqual([{ id: "event-1" }]);
+    await expect(fetchSubmissionHistory("assignment/a", "student-1", client)).resolves.toEqual([{ id: "event-1" }]);
+    expect(client.get).toHaveBeenCalledTimes(1);
+    invalidateSubmissionHistory("assignment/a", "student-1");
+    await fetchSubmissionHistory("assignment/a", "student-1", client);
+    expect(client.get).toHaveBeenCalledTimes(2);
+
+    const failing = { get: vi.fn().mockRejectedValueOnce(new Error("temporary outage")).mockResolvedValue({ data: [], meta: {} }) };
+    await expect(fetchSubmissionHistory("assignment-b", "student-2", failing)).rejects.toThrow("temporary outage");
+    await expect(fetchSubmissionHistory("assignment-b", "student-2", failing)).resolves.toEqual([]);
+    expect(failing.get).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not let an invalidated in-flight history response repopulate the cache", async () => {
+    let resolveOld;
+    const client = { get: vi.fn()
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }))
+      .mockResolvedValue({ data: [{ id: "new-history" }], meta: {} }) };
+    const oldRequest = fetchSubmissionHistory("assignment-version", "student-version", client);
+    invalidateSubmissionHistory("assignment-version", "student-version");
+    await expect(fetchSubmissionHistory("assignment-version", "student-version", client)).resolves.toEqual([{ id: "new-history" }]);
+    resolveOld({ data: [{ id: "stale-history" }], meta: {} });
+    await expect(oldRequest).resolves.toEqual([{ id: "stale-history" }]);
+    await expect(fetchSubmissionHistory("assignment-version", "student-version", client)).resolves.toEqual([{ id: "new-history" }]);
+    expect(client.get).toHaveBeenCalledTimes(2);
   });
 });
 

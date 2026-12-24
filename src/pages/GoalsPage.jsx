@@ -361,7 +361,7 @@ function GoalCard({ goal, progress, status, onEdit, onDelete }) {
 
 export default function GoalsPage() {
   const t = useUiText();
-  const { goals, addGoal, updateGoal, deleteGoal, persistenceStatus, persistenceError } = useGoals();
+  const { goals, addGoal, updateGoal, deleteGoal, persistenceStatus, persistenceError, retryGoalsLoad } = useGoals();
   const { state: demoState } = useDemo();
   const [showForm, setShowForm] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);
@@ -414,7 +414,7 @@ export default function GoalsPage() {
       </div>
 
       {persistenceStatus === "initializing" && <Empty title={t("Loading your goals", "Đang tải mục tiêu")}>{t("Please wait while your goals load.", "Vui lòng chờ trong khi mục tiêu được tải.")}</Empty>}
-      {persistenceError && <p className="form-error" role="alert">{persistenceError.message || t("Goals could not be loaded or saved. Please try again.", "Không thể tải hoặc lưu mục tiêu. Vui lòng thử lại.")}</p>}
+      {persistenceError && <div className="form-error" role="alert"><p>{persistenceError.message || t("Goals could not be loaded or saved. Please try again.", "Không thể tải hoặc lưu mục tiêu. Vui lòng thử lại.")}</p><Button variant="secondary" onClick={retryGoalsLoad}>{t("Retry", "Thử lại")}</Button></div>}
 
       {/* Summary row */}
       {persistenceStatus === "ready" && goals.length > 0 && (

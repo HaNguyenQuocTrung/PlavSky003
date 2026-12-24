@@ -26,7 +26,8 @@ export function GoalsProvider({ children }) {
     ? String(demoState.profile.id || demoState.profile.email || "anonymous").trim().toLowerCase()
     : "signed-out";
   const storageKey = `plavsky-goals:${accountKey}`;
-  const initializationKey = `${storageKey}:${IS_AWS_MODE ? demoState.profile.role || "unknown" : "demo"}`;
+  const [retryKey, setRetryKey] = useState(0);
+  const initializationKey = `${storageKey}:${IS_AWS_MODE ? demoState.profile.role || "unknown" : "demo"}:${retryKey}`;
   const [goals, setGoalsValue] = useState(blank);
   const [persistenceStatus, setPersistenceStatus] = useState("initializing");
   const [persistenceError, setPersistenceError] = useState(null);
@@ -213,6 +214,14 @@ export function GoalsProvider({ children }) {
     setGoalsValue([]);
   }, []);
 
+  const retryGoalsLoad = useCallback(() => {
+    initializedStorageKey.current = null;
+    persistenceStatusRef.current = "initializing";
+    setPersistenceError(null);
+    setPersistenceStatus("initializing");
+    setRetryKey((value) => value + 1);
+  }, []);
+
   const value = useMemo(
     () => ({
       goals,
@@ -222,8 +231,9 @@ export function GoalsProvider({ children }) {
       clearGoals,
       persistenceStatus,
       persistenceError,
+      retryGoalsLoad,
     }),
-    [goals, persistenceStatus, persistenceError, clearGoals],
+    [goals, persistenceStatus, persistenceError, clearGoals, retryGoalsLoad],
   );
 
   return (
