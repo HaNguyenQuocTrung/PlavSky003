@@ -103,6 +103,27 @@ describe("AWS deployment contract", () => {
     expect(sam).toMatch(/PlavSkyRecords:[\s\S]*?TimeToLiveSpecification:[\s\S]*?AttributeName: expiresAt[\s\S]*?Enabled: true/);
   });
 
+  it("wires the notification outbox worker through a disabled-by-default schedule, SQS retry/DLQ, alarm, and scoped DynamoDB access", () => {
+    expect(sam).toMatch(/EnableNotificationOutboxSchedule:[\s\S]*?Default: 'false'[\s\S]*?AllowedValues: \['true', 'false'\]/);
+    expect(sam).toMatch(/NotificationOutboxSchedule:[\s\S]*?Type: AWS::Events::Rule[\s\S]*?ScheduleExpression: rate\(1 minute\)[\s\S]*?State: !If \[NotificationOutboxScheduleEnabled, ENABLED, DISABLED\]/);
+    expect(sam).toMatch(/NotificationOutboxQueue:[\s\S]*?Type: AWS::SQS::Queue[\s\S]*?VisibilityTimeout: 180[\s\S]*?RedrivePolicy:[\s\S]*?deadLetterTargetArn: !GetAtt NotificationOutboxDeadLetterQueue.Arn[\s\S]*?maxReceiveCount: 5/);
+    expect(sam).toMatch(/NotificationOutboxDeadLetterQueue:[\s\S]*?MessageRetentionPeriod: 1209600/);
+    expect(sam).toMatch(/NotificationOutboxWorkerFunction:[\s\S]*?Handler: src\/notificationOutboxWorker.handler[\s\S]*?dynamodb:Query[\s\S]*?dynamodb:PutItem[\s\S]*?dynamodb:UpdateItem[\s\S]*?\$\{PlavSkyRecords.Arn\}\/index\/ClassroomRecordsIndex[\s\S]*?Type: SQS/);
+    expect(sam).toMatch(/NotificationOutboxDeadLetterAlarm:[\s\S]*?Type: AWS::CloudWatch::Alarm[\s\S]*?ApproximateNumberOfMessagesVisible[\s\S]*?Threshold: 0/);
+    expect(read("backend/src/notificationOutboxWorker.js")).toContain("processPendingNotificationOutbox");
+  });
+
+  it("provides a read-only-by-default Admin GSI backfill with explicit apply mode", () => {
+    const script = read("scripts/backfill-admin-gsis.mjs");
+    expect(script).toContain("dryRun: true");
+    expect(script).toContain('arg === "--apply"');
+    expect(script).toContain('arg === "--dry-run"');
+    expect(script).toContain('index: "AdminClassroomsIndex"');
+    expect(script).toContain('index: "AdminAssignmentsIndex"');
+    expect(script).toContain('index: "AdminParentConnectionsIndex"');
+    expect(script).toContain("ConditionExpression: absent");
+  });
+
   it("scans the actual AWS output for demo assessment and grading markers", () => {
     const verifier = read("scripts/verify-aws-answer-key-bundle.mjs");
     expect(verifier).toContain('join(root, "dist-aws")');

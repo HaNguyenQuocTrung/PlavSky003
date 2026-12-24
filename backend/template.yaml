@@ -40,6 +40,11 @@ Parameters:
     Default: ''
     NoEcho: true
     Description: Required for live Mejin tutoring. Leave empty only for explicit local/demo use; production requests fail closed.
+  EnableNotificationOutboxSchedule:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Enable the one-minute EventBridge outbox poller. Keep disabled until staging is ready for notification delivery.
 
 Conditions:
   HasFrontendBaseUrl: !Not [!Equals [!Ref FrontendBaseUrl, '']]
@@ -52,6 +57,7 @@ Conditions:
   HasGoogleCredentials: !And
     - !Not [!Equals [!Ref GoogleClientId, '']]
     - !Not [!Equals [!Ref GoogleClientSecret, '']]
+  NotificationOutboxScheduleEnabled: !Equals [!Ref EnableNotificationOutboxSchedule, 'true']
 
 Rules:
   FrontendCustomDomainRequiresCertificate:
@@ -520,6 +526,110 @@ Resources:
             ApiId: !Ref PlavSkyHttpApi
             Path: /api/v1/{proxy+}
             Method: ANY
+
+  NotificationOutboxDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  NotificationOutboxQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 86400
+      VisibilityTimeout: 180
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt NotificationOutboxDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
+  NotificationOutboxSchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Enqueue a bounded notification outbox poll every minute.
+      ScheduleExpression: rate(1 minute)
+      State: !If [NotificationOutboxScheduleEnabled, ENABLED, DISABLED]
+      Targets:
+        - Id: NotificationOutboxQueueTarget
+          Arn: !GetAtt NotificationOutboxQueue.Arn
+          Input: '{}'
+
+  NotificationOutboxScheduleQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref NotificationOutboxQueue]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowScheduledRuleToEnqueue
+            Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt NotificationOutboxQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !GetAtt NotificationOutboxSchedule.Arn
+
+  NotificationOutboxWorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: src/notificationOutboxWorker.handler
+      Timeout: 60
+      MemorySize: 256
+      Environment:
+        Variables:
+          RECORDS_TABLE: !Ref PlavSkyRecords
+      Policies:
+        - Statement:
+            - Sid: NotificationOutboxRecordsAccess
+              Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource:
+                - !GetAtt PlavSkyRecords.Arn
+                - !Sub '${PlavSkyRecords.Arn}/index/ClassroomRecordsIndex'
+            - Sid: NotificationOutboxQueueConsumption
+              Effect: Allow
+              Action:
+                - sqs:ReceiveMessage
+                - sqs:DeleteMessage
+                - sqs:GetQueueAttributes
+              Resource: !GetAtt NotificationOutboxQueue.Arn
+      Events:
+        NotificationOutboxQueueEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt NotificationOutboxQueue.Arn
+            BatchSize: 1
+            MaximumBatchingWindowInSeconds: 0
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
+  NotificationOutboxWorkerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${NotificationOutboxWorkerFunction}'
+      RetentionInDays: 30
+
+  NotificationOutboxDeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Notification outbox messages reached the DLQ; inspect worker failures before redrive.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt NotificationOutboxDeadLetterQueue.QueueName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
 
   PlavSkyApiLogGroup:
     Type: AWS::Logs::LogGroup

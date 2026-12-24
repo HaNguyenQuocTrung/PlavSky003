@@ -10,6 +10,8 @@ import {
 } from "@aws-sdk/lib-dynamodb";
 import { validatePaginationLimit } from "./validation.js";
 
+export { ScanCommand, UpdateCommand };
+
 let sharedClient;
 export function createDocumentClient({ region = process.env.AWS_REGION, endpoint, clientConfig = {} } = {}) {
   const client = new DynamoDBClient({ ...clientConfig, ...(region ? { region } : {}), ...(endpoint ? { endpoint } : {}) });

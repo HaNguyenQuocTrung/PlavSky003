@@ -22,6 +22,7 @@ Node.js 22 ESM modules designed for the AWS Lambda `nodejs22.x` runtime and the 
 - `src/domains/audit.js`: immutable Admin audit events for account role/status changes and registration-code creation/revocation.
 - `src/data/learningData.js`: backend-packaged curriculum snapshot copied from `src/data/learningData.js`; keep these two curriculum files synchronized when lessons change.
 - `src/handler.js`: API Gateway route dispatch, first-auth account provisioning, shared error mapping, and 501 responses only for routes not yet implemented.
+- `src/notificationOutboxWorker.js`: bounded SQS-triggered notification outbox processor; it delegates idempotent fan-out/retry state to `domains/notificationRecords.js` and emits structured batch summaries.
 
 ## Local development and tests
 
@@ -37,6 +38,24 @@ The frontend remains in demo mode by default. Do not change `VITE_APP_DATA_MODE=
 4. For a custom hostname, supply both `FrontendDomainName` and `FrontendCertificateArn`; the certificate must be in `us-east-1`. Configure DNS to the CloudFront distribution after stack creation. Leave both parameters empty for the default CloudFront hostname.
 5. Run `sam validate --lint --template-file backend/template.yaml`, then `sam build --template-file backend/template.yaml` and review the change set before any deployment. This task does not deploy or mutate AWS resources.
 6. Configure the frontend `VITE_APP_DATA_MODE=aws`, `VITE_API_BASE_URL` as the API base URL plus `/api/v1`, and copy the deployed User Pool ID/client ID and region into the Vite Cognito variables. `npm run build` remains demo mode; `npm run build:aws` emits the separately scanned `dist-aws/` production bundle.
+
+## Notification outbox worker and Admin GSI backfill
+
+The SAM template provisions an encrypted SQS work queue (one-day retention, 180-second visibility timeout), a 14-day DLQ, a DLQ depth alarm, and an SQS-triggered `NotificationOutboxWorkerFunction`. An EventBridge `rate(1 minute)` rule enqueues a poll request; it is **disabled by default** through `EnableNotificationOutboxSchedule=false`. Enable it only in an isolated staging stack after validating notification delivery and the destination table. Each SQS invocation processes one trigger record and at most 10 pending outbox events; each event's classroom roster page is capped at 100 recipients and recipient writes use bounded concurrency. SQS retries failed invocations and moves poison messages to the DLQ after five receives. Inspect the worker's structured `notification_outbox_batch_complete` / `notification_outbox_batch_failed` logs and the DLQ alarm before any manual redrive. The worker's IAM grants only `Query` on the records table and classroom-members GSI plus `PutItem`/`UpdateItem` on the records table.
+
+Legacy records need sparse Admin GSI keys before Admin indexed reads can see them. First run a read-only inventory (no writes):
+
+```bash
+node scripts/backfill-admin-gsis.mjs --dry-run --page-size 100 --max-pages 1000
+```
+
+Review the printed counts and ensure the AWS profile/region and `RECORDS_TABLE` identify the intended isolated staging table. Then explicitly apply conditional updates:
+
+```bash
+RECORDS_TABLE=PlavSkyRecords node scripts/backfill-admin-gsis.mjs --apply --page-size 100 --max-pages 1000
+```
+
+The script scans bounded pages for `CLASSROOM`, `ASSIGNMENT`, and `PARENT_CONNECTION`, adds only absent GSI key attributes, and uses `attribute_not_exists` conditions so concurrent/repeated runs do not overwrite existing keys. `--apply` is the only write mode; default behavior is `--dry-run`. The page ceiling stops safely with an error rather than silently declaring a partial backfill complete. Rerun after review to continue scanning from the beginning; already-populated records are skipped. After applying in staging, wait for all three GSIs to become `ACTIVE` and compare indexed results/counts with the source entity records. No script or local test automatically deploys or contacts a cloud resource unless the operator explicitly runs the script with configured AWS credentials; dry-run performs scans only.
 
 ## Staging frontend hosting (S3 + CloudFront)
 
