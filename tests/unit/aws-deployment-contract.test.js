@@ -15,7 +15,7 @@ describe("AWS deployment contract", () => {
     expect(cognito).toContain('params.get("state") !== saved.state');
     expect(cognito).toContain('code_challenge_method: "S256"');
     expect(cognito).toContain('code_verifier: saved.verifier');
-    expect(sam).toContain("AllowedPattern: '^https://[^/]+$'");
+    expect(sam).toContain("AllowedPattern: '^$|^https://[^/]+$'");
     expect(sam).toContain("!Sub '${FrontendBaseUrl}/login'");
     expect(sam).not.toContain("/auth/callback");
     expect(authContext).toContain("completeHostedUiCallback()");
@@ -29,13 +29,46 @@ describe("AWS deployment contract", () => {
     expect(read("backend/src/domains/feedback.js")).toMatch(/Admin|admin/);
   });
 
-  it("requires an HTTPS production origin and keeps AWS mode fail-closed", () => {
-    expect(sam).not.toMatch(/FrontendBaseUrl:[\s\S]{0,100}Default:.*localhost/);
-    expect(sam).not.toMatch(/AllowedOrigin:[\s\S]{0,100}Default:/);
+  it("supports a two-pass CloudFront origin bootstrap and keeps API CORS exact-origin", () => {
+    expect(sam).toMatch(/FrontendBaseUrl:[\s\S]*?Default: ''[\s\S]*?AllowedPattern: '\^\$\|\^https:\/\/\[\^\/\]\+\$'/);
+    expect(sam).toMatch(/AllowedOrigin:[\s\S]*?Default: ''[\s\S]*?AllowedPattern: '\^\$\|\^https:\/\/\[\^\/\]\+\$'/);
+    expect(sam).toContain("AllowOrigins: [!Ref AllowedOrigin]");
     expect(sam).toContain("AllowOrigins: [!Ref FrontendBaseUrl]");
+    expect(sam).toContain("HasFrontendBaseUrl: !Not [!Equals [!Ref FrontendBaseUrl, '']]");
+    expect(sam).toContain("CallbackURLs: !If [HasFrontendBaseUrl, [!Sub '${FrontendBaseUrl}/login'], !Ref AWS::NoValue]");
     expect(appMode).toContain('resolveAppMode(env.VITE_APP_DATA_MODE)');
     expect(appMode).toContain('if (config.dataMode !== "aws") return [];');
     expect(appMode).toContain("AWS mode configuration is incomplete");
+  });
+
+  it("provisions a private retained S3 origin protected by CloudFront OAC", () => {
+    expect(sam).toMatch(/PlavSkyFrontendBucket:[\s\S]*?Type: AWS::S3::Bucket[\s\S]*?DeletionPolicy: Retain[\s\S]*?UpdateReplacePolicy: Retain/);
+    expect(sam).toContain("BlockPublicAcls: true");
+    expect(sam).toContain("BlockPublicPolicy: true");
+    expect(sam).toContain("IgnorePublicAcls: true");
+    expect(sam).toContain("RestrictPublicBuckets: true");
+    expect(sam).toContain("SSEAlgorithm: AES256");
+    expect(sam).toContain("Status: Enabled");
+    expect(sam).toMatch(/PlavSkyFrontendOriginAccessControl:[\s\S]*?Type: AWS::CloudFront::OriginAccessControl[\s\S]*?OriginAccessControlOriginType: s3[\s\S]*?SigningBehavior: always[\s\S]*?SigningProtocol: sigv4/);
+    expect(sam).toContain("OriginAccessControlId: !Ref PlavSkyFrontendOriginAccessControl");
+    expect(sam).toMatch(/PlavSkyFrontendBucketPolicy:[\s\S]*?Principal:[\s\S]*?Service: cloudfront.amazonaws.com[\s\S]*?Action: s3:GetObject[\s\S]*?AWS:SourceArn: !Sub 'arn:\$\{AWS::Partition\}:cloudfront::\$\{AWS::AccountId\}:distribution\/\$\{PlavSkyFrontendDistribution\}'/);
+  });
+
+  it("configures CloudFront SPA fallback, cache policies, optional TLS domain and hosting outputs", () => {
+    expect(sam).toMatch(/PlavSkyFrontendDistribution:[\s\S]*?Type: AWS::CloudFront::Distribution/);
+    expect(sam).toContain("DefaultRootObject: index.html");
+    expect(sam).toContain("ViewerProtocolPolicy: redirect-to-https");
+    expect(sam).toContain("PathPattern: /assets/*");
+    expect(sam).toContain("CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6");
+    expect(sam).toContain("CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad");
+    expect(sam).toMatch(/ErrorCode: 403[\s\S]*?ResponseCode: 200[\s\S]*?ResponsePagePath: \/index\.html/);
+    expect(sam).toMatch(/ErrorCode: 404[\s\S]*?ResponseCode: 200[\s\S]*?ResponsePagePath: \/index\.html/);
+    expect(sam).toContain("Aliases: !If [HasCustomFrontendDomain, [!Ref FrontendDomainName], !Ref AWS::NoValue]");
+    expect(sam).toContain("CloudFrontDefaultCertificate: true");
+    expect(sam).toContain("FrontendBucketName:");
+    expect(sam).toContain("FrontendDistributionId:");
+    expect(sam).toContain("FrontendDistributionDomain:");
+    expect(sam).toContain("FrontendCustomDomainRequiresCertificate:");
   });
 
   it("keeps the default build in demo mode and provides an isolated AWS build", () => {

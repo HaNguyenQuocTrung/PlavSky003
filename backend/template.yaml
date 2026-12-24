@@ -14,9 +14,24 @@ Parameters:
     Description: Google OAuth client secret; supplied as a deployment parameter, never committed.
   FrontendBaseUrl:
     Type: String
-    AllowedPattern: '^https://[^/]+$'
-    ConstraintDescription: Must be the HTTPS origin of the deployed frontend, without a trailing slash or path.
-    Description: HTTPS frontend origin; OAuth redirects use its /login route and API CORS uses this exact origin.
+    Default: ''
+    AllowedPattern: '^$|^https://[^/]+$'
+    ConstraintDescription: Leave empty for the first hosting bootstrap, or use the HTTPS frontend origin without a trailing slash or path.
+    Description: HTTPS frontend origin. Leave empty for the first stack creation, then set to the FrontendDistributionDomain output and update the stack so Cognito OAuth callbacks use /login.
+  AllowedOrigin:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^https://[^/]+$'
+    ConstraintDescription: Must be empty or an HTTPS origin without a trailing slash or path.
+    Description: Optional API CORS origin override. When empty, FrontendBaseUrl is used; set this to the same CloudFront/custom-domain origin for staging.
+  FrontendDomainName:
+    Type: String
+    Default: ''
+    Description: Optional frontend custom hostname. Leave empty to use the default CloudFront domain.
+  FrontendCertificateArn:
+    Type: String
+    Default: ''
+    Description: Optional ACM certificate ARN in us-east-1; required together with FrontendDomainName.
   CognitoDomainPrefix:
     Type: String
     Description: Globally unique Cognito hosted UI domain prefix.
@@ -27,9 +42,28 @@ Parameters:
     Description: Required for live Mejin tutoring. Leave empty only for explicit local/demo use; production requests fail closed.
 
 Conditions:
+  HasFrontendBaseUrl: !Not [!Equals [!Ref FrontendBaseUrl, '']]
+  HasAllowedOrigin: !Not [!Equals [!Ref AllowedOrigin, '']]
+  HasFrontendDomainName: !Not [!Equals [!Ref FrontendDomainName, '']]
+  HasFrontendCertificate: !Not [!Equals [!Ref FrontendCertificateArn, '']]
+  HasCustomFrontendDomain: !And
+    - !Condition HasFrontendDomainName
+    - !Condition HasFrontendCertificate
   HasGoogleCredentials: !And
     - !Not [!Equals [!Ref GoogleClientId, '']]
     - !Not [!Equals [!Ref GoogleClientSecret, '']]
+
+Rules:
+  FrontendCustomDomainRequiresCertificate:
+    Assertions:
+      - Assert: !Or
+          - !And
+            - !Equals [!Ref FrontendDomainName, '']
+            - !Equals [!Ref FrontendCertificateArn, '']
+          - !And
+            - !Not [!Equals [!Ref FrontendDomainName, '']]
+            - !Not [!Equals [!Ref FrontendCertificateArn, '']]
+        AssertDescription: FrontendDomainName and FrontendCertificateArn must either both be empty or both be supplied.
 
 Globals:
   Function:
@@ -49,6 +83,107 @@ Globals:
         AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1'
 
 Resources:
+  PlavSkyFrontendBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+
+  PlavSkyFrontendOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-frontend-oac'
+        Description: Private S3 access for the PlavSky frontend distribution.
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  PlavSkyFrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: PlavSky staging frontend
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100
+        Aliases: !If [HasCustomFrontendDomain, [!Ref FrontendDomainName], !Ref AWS::NoValue]
+        Origins:
+          - Id: PlavSkyPrivateS3Origin
+            DomainName: !GetAtt PlavSkyFrontendBucket.RegionalDomainName
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+            OriginAccessControlId: !Ref PlavSkyFrontendOriginAccessControl
+        DefaultCacheBehavior:
+          TargetOriginId: PlavSkyPrivateS3Origin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+        CacheBehaviors:
+          - PathPattern: /assets/*
+            TargetOriginId: PlavSkyPrivateS3Origin
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          - PathPattern: /index.html
+            TargetOriginId: PlavSkyPrivateS3Origin
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+        ViewerCertificate: !If
+          - HasCustomFrontendDomain
+          - AcmCertificateArn: !Ref FrontendCertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
+
+  PlavSkyFrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PlavSkyFrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontOACReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${PlavSkyFrontendBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${PlavSkyFrontendDistribution}'
+
   PlavSkyUserPool:
     Type: AWS::Cognito::UserPool
     Properties:
@@ -106,10 +241,8 @@ Resources:
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email, profile]
-      CallbackURLs:
-        - !Sub '${FrontendBaseUrl}/login'
-      LogoutURLs:
-        - !Sub '${FrontendBaseUrl}/login'
+      CallbackURLs: !If [HasFrontendBaseUrl, [!Sub '${FrontendBaseUrl}/login'], !Ref AWS::NoValue]
+      LogoutURLs: !If [HasFrontendBaseUrl, [!Sub '${FrontendBaseUrl}/login'], !Ref AWS::NoValue]
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
       AccessTokenValidity: 15
@@ -136,10 +269,8 @@ Resources:
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email, profile]
-      CallbackURLs:
-        - !Sub '${FrontendBaseUrl}/login'
-      LogoutURLs:
-        - !Sub '${FrontendBaseUrl}/login'
+      CallbackURLs: !If [HasFrontendBaseUrl, [!Sub '${FrontendBaseUrl}/login'], !Ref AWS::NoValue]
+      LogoutURLs: !If [HasFrontendBaseUrl, [!Sub '${FrontendBaseUrl}/login'], !Ref AWS::NoValue]
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
       AccessTokenValidity: 15
@@ -267,11 +398,19 @@ Resources:
         'POST /api/v1/mejin/chat':
           ThrottlingBurstLimit: 5
           ThrottlingRateLimit: 2
-      CorsConfiguration:
-        AllowOrigins: [!Ref FrontendBaseUrl]
-        AllowHeaders: [authorization, content-type, x-request-id]
-        AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
-        MaxAge: 600
+      CorsConfiguration: !If
+        - HasAllowedOrigin
+        - AllowOrigins: [!Ref AllowedOrigin]
+          AllowHeaders: [authorization, content-type, x-request-id]
+          AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+          MaxAge: 600
+        - !If
+          - HasFrontendBaseUrl
+          - AllowOrigins: [!Ref FrontendBaseUrl]
+            AllowHeaders: [authorization, content-type, x-request-id]
+            AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+            MaxAge: 600
+          - !Ref AWS::NoValue
       Auth:
         Authorizers:
           CognitoJwtAuthorizer:
@@ -353,6 +492,15 @@ Resources:
       RetentionInDays: 30
 
 Outputs:
+  FrontendBucketName:
+    Description: Private S3 bucket containing the separately built AWS frontend.
+    Value: !Ref PlavSkyFrontendBucket
+  FrontendDistributionId:
+    Description: CloudFront distribution ID for deploy invalidations.
+    Value: !Ref PlavSkyFrontendDistribution
+  FrontendDistributionDomain:
+    Description: Default CloudFront HTTPS hostname (or configured custom domain alias).
+    Value: !GetAtt PlavSkyFrontendDistribution.DomainName
   UserPoolId:
     Value: !Ref PlavSkyUserPool
   UserPoolClientId:

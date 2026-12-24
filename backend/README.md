@@ -33,9 +33,47 @@ The frontend remains in demo mode by default. Do not change `VITE_APP_DATA_MODE=
 
 1. Install and configure AWS SAM CLI and AWS credentials for the intended account and `ap-southeast-1` region.
 2. Create a Google OAuth Web application and configure its Cognito hosted-UI callback/authorized domains. Supply `GoogleClientId` and `GoogleClientSecret` as deployment parameters; do not commit them.
-3. Supply a globally unique `CognitoDomainPrefix` and the deployed frontend's HTTPS origin as `FrontendBaseUrl` (no path or trailing slash). The same origin is used for API CORS; Cognito callback and logout URLs are `${FrontendBaseUrl}/login`, matching `cognitoAuth.js`'s hosted-UI authorization and token-exchange redirect URI. Localhost is deliberately not a production default.
-4. Run `sam validate --lint --template-file backend/template.yaml`, then `sam build --template-file backend/template.yaml` and review the change set before any deployment.
-5. Configure the frontend `VITE_APP_DATA_MODE=aws`, `VITE_API_BASE_URL` as the API base URL plus `/api/v1`, and copy the deployed User Pool ID/client ID and region into the Vite Cognito variables. `npm run build` remains demo mode; `npm run build:aws` emits the separately scanned `dist-aws/` production bundle.
+3. Supply a globally unique `CognitoDomainPrefix`. The template creates a private S3 bucket and a CloudFront distribution with the default `*.cloudfront.net` hostname without requiring a domain or certificate. For the first stack creation, leave `FrontendBaseUrl` and `AllowedOrigin` empty; the OAuth callback/logout properties and API CORS configuration are omitted until the distribution hostname is known. After creation, read `FrontendDistributionDomain`, then update the same stack with `FrontendBaseUrl=https://<FrontendDistributionDomain>`. `AllowedOrigin` is optional and defaults operationally to `FrontendBaseUrl`; set it only when API CORS must use a different exact HTTPS origin. Both values must be origins only (no path or trailing slash). Cognito callback/logout URLs become `${FrontendBaseUrl}/login`, matching `cognitoAuth.js`'s hosted-UI authorization and token-exchange redirect URI.
+4. For a custom hostname, supply both `FrontendDomainName` and `FrontendCertificateArn`; the certificate must be in `us-east-1`. Configure DNS to the CloudFront distribution after stack creation. Leave both parameters empty for the default CloudFront hostname.
+5. Run `sam validate --lint --template-file backend/template.yaml`, then `sam build --template-file backend/template.yaml` and review the change set before any deployment. This task does not deploy or mutate AWS resources.
+6. Configure the frontend `VITE_APP_DATA_MODE=aws`, `VITE_API_BASE_URL` as the API base URL plus `/api/v1`, and copy the deployed User Pool ID/client ID and region into the Vite Cognito variables. `npm run build` remains demo mode; `npm run build:aws` emits the separately scanned `dist-aws/` production bundle.
+
+## Staging frontend hosting (S3 + CloudFront)
+
+`PlavSkyFrontendBucket` is private (all four S3 Block Public Access settings enabled, bucket-owner-enforced ownership, SSE-S3, versioning enabled) and retained on stack deletion/replacement. CloudFront uses SigV4 Origin Access Control (OAC); the bucket policy grants `s3:GetObject` only to that distribution. The distribution redirects HTTP to HTTPS, serves `index.html` as its root, uses the managed CachingDisabled policy for default/index responses and CachingOptimized for `/assets/*`, and maps S3 403/404 responses to `/index.html` with status 200 for client-side routes. Keep Vite's hashed assets under `assets/` so long-lived immutable caching is safe. Because the error mapping is distribution-wide, a genuinely missing asset can also receive the SPA document; verify asset URLs in the smoke test and redeploy the matching build if one is missing.
+
+### Two-pass staging bootstrap
+
+1. Build and validate locally. `npm run build` must remain the normal demo build; use `npm run build:aws` for `dist-aws/`. Deploy the SAM stack to the isolated staging account/region only after reviewing its change set. During initial creation leave `FrontendBaseUrl` and `AllowedOrigin` blank. Keep OAuth/provider secrets in a protected deployment parameter mechanism; do not put them in source control or shell history.
+2. Read stack outputs `FrontendBucketName`, `FrontendDistributionId`, and `FrontendDistributionDomain`. Set `FrontendBaseUrl` to `https://<FrontendDistributionDomain>` and leave `AllowedOrigin` blank (it falls back to `FrontendBaseUrl`), then update the same stack with the same existing parameter values. If a custom domain is configured, use `https://<FrontendDomainName>` for both origins instead. This second update registers the exact Cognito callback/logout origin and API CORS origin.
+3. Upload the AWS-only bundle. The first sync keeps non-hashed files short-lived and excludes `/assets` from deletion; the explicit asset copy refreshes cache metadata while retaining old hashed files for already-open clients. `index.html` is explicitly non-cacheable:
+
+   ```bash
+   npm run build:aws
+   BUCKET='<FrontendBucketName>'
+   DISTRIBUTION_ID='<FrontendDistributionId>'
+   aws s3 sync dist-aws/ "s3://${BUCKET}/" --delete \
+     --exclude 'assets/*' \
+     --cache-control 'public,max-age=300,s-maxage=300'
+   aws s3 cp dist-aws/assets/ "s3://${BUCKET}/assets/" --recursive \
+     --cache-control 'public,max-age=31536000,immutable'
+   aws s3 cp dist-aws/index.html "s3://${BUCKET}/index.html" \
+     --cache-control 'no-cache,no-store,must-revalidate'
+   aws cloudfront create-invalidation --distribution-id "${DISTRIBUTION_ID}" \
+     --paths '/' '/index.html'
+   ```
+
+   Hashed assets are immutable and do not need invalidation. The sync deliberately does not delete old `/assets/*` objects, avoiding breakage for tabs still using an earlier HTML document; add a separately reviewed retention policy only after confirming the desired rollback window.
+4. Confirm the stack outputs and frontend build correspond to the same staging stack. Do not point the demo build or a production domain at this staging distribution.
+
+### Staging smoke-test checklist
+
+- **Static hosting / SPA:** `curl -I https://<origin>/` and direct-load/refresh `/login` plus representative nested routes. Confirm HTTPS redirect, successful HTML response, correct MIME types, compressed JS/CSS, and that hashed `/assets/*` responses carry `max-age=31536000, immutable` while `/index.html` is not cached. Confirm an unknown extensionless route resolves to the SPA; check every referenced asset exists because the configured 403/404 fallback can otherwise mask a missing object.
+- **Cognito OAuth / PKCE:** confirm the deployed app client callback and logout URLs exactly equal `https://<origin>/login`. Sign in through Hosted UI and verify authorization-code flow, `state`, `code_challenge_method=S256`, and verifier-backed `/oauth2/token` exchange; test state mismatch and expired/reused code failures. Test Google only when both Google credentials are configured.
+- **Public feedback:** send `POST /api/v1/feedback` without an Authorization header and confirm valid feedback is accepted; invalid/empty payloads are rejected. Verify caller-supplied identity/role is not trusted and feedback read/moderation endpoints remain Admin-JWT protected.
+- **JWT routes:** call `/api/v1/users/me` and representative role-protected endpoints with a valid Cognito JWT. Confirm missing, malformed, expired, wrong-issuer/audience tokens are rejected and role/ownership violations return forbidden responses.
+- **CORS:** from the exact deployed origin, test OPTIONS preflight for GET/POST/PATCH/DELETE with `Authorization`, `Content-Type`, and `X-Request-Id`. Confirm only the configured `AllowedOrigin` (or fallback `FrontendBaseUrl`) is allowed; repeat from an unrelated origin and confirm the browser cannot read the response.
+- **Private origin:** confirm S3 public access is blocked, anonymous S3 object reads fail, CloudFront can read via OAC, and no public bucket policy or public ACL exists. For custom domains, verify DNS and the `us-east-1` ACM certificate.
 
 Google federation is optional: both `GoogleClientId` and `GoogleClientSecret` must be supplied to create the Google identity provider; otherwise the User Pool client advertises Cognito-only sign-in. Keep the secret out of source control and pass it through a protected deployment parameter mechanism. `MejinApiKey` is also a NoEcho parameter and is only consumed by the Lambda backend.
 

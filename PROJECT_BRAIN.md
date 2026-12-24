@@ -324,7 +324,7 @@
 | Admin assignments | Admin assignment listing in `backend/src/domains/assignments.js` scans assignment records and filters the caller's visible classroom set. | Consider a dedicated assignment entity/status GSI; current bounded scans are not a high-scale query plan.
 | Notification fan-out | Assignment publish queries the full roster, writes the assignment plus up to 99 notifications in one transaction, then writes further batches of up to 100 notifications in separate transactions. Goal events fan out to at most 99 recipients in the same transaction as the goal mutation. | DynamoDB transaction limit is respected, but assignment fan-out can partially complete after the assignment has already been published if a later batch fails. Goal fan-out silently caps recipients at 99. Introduce a transactional outbox + DynamoDB Streams/SQS worker, idempotent delivery, retry/DLQ, and fan-out progress tracking for durable large-classroom delivery.
 | Parent overview | `/api/v1/parent/children/:studentSub/overview` uses single-page Query calls for progress, goals, quiz attempts, memberships, and activity; then queries assignments per membership and performs two Gets per assignment. It returns these collections without cursors or aggregate limits. | Results can truncate at DynamoDB's 1 MB Query boundary; assignment work grows with membership × assignments and is an N+1 pattern. Add independent bounded pagination/cursors or server-side summary aggregates, explicit limits, and an indexed/batched assignment/submission read strategy.
-| S3 + CloudFront | No S3 bucket, CloudFront distribution, OAC, frontend hosting template, or deployment config was found in this repository. `backend/template.yaml` provisions Cognito, HTTP API, Lambda, DynamoDB, and logs only. | Frontend hosting is an external staging prerequisite and is not validated by SAM. Provision a private S3 origin + CloudFront OAC/distribution in a separate IaC stack and verify SPA routing/cache/security headers before claiming full end-to-end staging readiness.
+| S3 + CloudFront | The SAM template now declares a retained private S3 frontend bucket, SSE-S3/versioning/public-access blocking, CloudFront OAC and source-restricted bucket policy, HTTPS distribution, SPA error fallback, and separate cache policies for `/assets/*` and `index.html`. | Hosting infrastructure is defined but not deployed. Upload `dist-aws/` and verify private-origin access, cache metadata, OAuth/CORS origins, and SPA routes in isolated staging before claiming end-to-end readiness.
 
 ### AWS staging smoke-test checklist (execute only against an isolated staging stack)
 
@@ -362,3 +362,24 @@
 
 - `git status -s` was clean before verification. Recheck after this documentation-only handoff; generated build/test outputs are ignored by Git.
 - No destructive Git commands, source reversions, commits, pushes, or cloud mutations were performed.
+
+
+## 2026-12-24 — S3 + CloudFront staging hosting configuration
+
+- Added `PlavSkyFrontendBucket` to `backend/template.yaml`: private bucket with all S3 Block Public Access flags enabled, bucket-owner-enforced ownership, SSE-S3 encryption, versioning, and `DeletionPolicy` / `UpdateReplacePolicy` set to `Retain` (no automatic object-expiration lifecycle).
+- Added CloudFront `PlavSkyFrontendOriginAccessControl` (SigV4, always-sign) and `PlavSkyFrontendDistribution`. The distribution uses the S3 regional origin, HTTPS redirect, default root object, managed CachingDisabled policy for default/index responses, managed CachingOptimized policy for `/assets/*`, and 403/404-to-`/index.html` status-200 SPA fallback. The bucket policy grants read access only to the exact distribution ARN through `cloudfront.amazonaws.com`.
+- Added optional custom hostname + `us-east-1` ACM certificate parameters, conditional aliases/viewer certificate, and a CloudFormation rule requiring both custom-domain parameters together. The default `*.cloudfront.net` certificate remains available when both are blank.
+- Added outputs `FrontendBucketName`, `FrontendDistributionId`, and `FrontendDistributionDomain`. `FrontendBaseUrl` is optional for the first stack bootstrap; update the stack with the distribution HTTPS origin after the hostname output is known. `AllowedOrigin` optionally overrides API CORS; when blank, API CORS falls back to `FrontendBaseUrl`. Cognito callback/logout URLs are populated after `FrontendBaseUrl` is supplied.
+- Documented two-pass stack bootstrap, AWS-only `dist-aws/` upload commands, per-object cache-control metadata, CloudFront invalidation, and staging smoke tests for OAuth/PKCE, public feedback POST, JWT authorization, CORS, SPA routing, and private S3/OAC access in `backend/README.md`.
+- Demo-mode contract remains unchanged: `npm run build` still invokes plain `vite build`; AWS hosting upload consumes only `npm run build:aws` output. No Mejin runtime/handler, Auth/answer-key/evaluator boundary, or application runtime files were edited. No AWS deployment or cloud-state mutation was performed.
+- Validation for this change is recorded in the handoff below after local tests/build/SAM checks; staging behavior remains unverified until deployed in an isolated AWS account.
+
+### S3 + CloudFront change — local validation results
+
+- `npm test`: **PASS**, 158 tests across 23 files; chained AWS bundle verification passed (18 JavaScript assets scanned).
+- `npm run build`: **PASS** in default demo mode (141 modules transformed); `npm run build:aws`: **PASS** (139 modules transformed).
+- `sam validate --lint --template-file backend/template.yaml`: **PASS**; SAM reported a valid template.
+- `sam build --template-file backend/template.yaml`: **PASS**; Lambda package built successfully. Generated `.aws-sam/` output was removed after verification (it was absent before this task).
+- `node --check` for every `backend/src/**/*.js`: **PASS**.
+- `git diff --check`: **PASS**.
+- Final modified paths: `PROJECT_BRAIN.md`, `backend/README.md`, `backend/template.yaml`, `tests/unit/aws-deployment-contract.test.js`. No Mejin runtime/handler, frontend Mejin context, or answer-key/evaluator boundary files changed. No AWS resources were deployed or mutated; no commit/push was performed.
