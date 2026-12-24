@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { GetCommand, QueryCommand, ScanCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { requireRole } from "../lib/auth.js";
 import { successResponse } from "../lib/response.js";
 import { ValidationError, redactAnswerKeys } from "../lib/validation.js";
 import { clean, fail, isConflict, recordsTable, ownerGuard, timestamp } from "./shared.js";
+import { queryAllPages, queryPage, scanPage } from "../lib/dynamo.js";
+import { createNotificationRecord } from "./notificationRecords.js";
 
 const metaKey = (id) => ({ PK: `ASSIGNMENT#${id}`, SK: "META" });
 async function getAssignment(client, id) { return (await client.send(new GetCommand({ TableName: recordsTable(), Key: metaKey(id), ConsistentRead: true }))).Item; }
@@ -40,25 +42,30 @@ export async function handleAssignmentsRoute({ method, path, claims, account, do
     const id = path.match(/^\/api\/v1\/assignments\/([^/]+)$/)?.[1];
     if (method === "GET" && path === "/api/v1/assignments") {
       if (["Teacher", "Admin"].includes(account.role)) {
-        const result = account.role === "Admin"
-          ? await documentClient.send(new ScanCommand({ TableName: recordsTable(), FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "ASSIGNMENT" } }))
-          : await documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${claims.sub}`, ":prefix": "ASSIGNMENT#" } }));
-        return successResponse(result.Items ?? []);
+        const params = account.role === "Admin"
+          ? { TableName: recordsTable(), FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "ASSIGNMENT" } }
+          : { TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${claims.sub}`, ":prefix": "ASSIGNMENT#" } };
+        const page = account.role === "Admin"
+          ? await scanPage(documentClient, params, { limit: query.limit, cursor: query.cursor })
+          : await queryPage(documentClient, params, { limit: query.limit, cursor: query.cursor });
+        return successResponse(page.items, { meta: { nextCursor: page.nextCursor ?? null } });
       }
       if (account.role !== "Student") return fail("FORBIDDEN", "Only Students and teaching staff can list assignments.", 403);
-      const memberships = await documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${claims.sub}`, ":prefix": "CLASSROOM#" } }));
-      const all = [];
-      for (const membership of memberships.Items ?? []) {
-        const assigned = await documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "ClassroomRecordsIndex", KeyConditionExpression: "classroomPK = :pk AND begins_with(classroomSK, :prefix)", ExpressionAttributeValues: { ":pk": `CLASSROOM#${membership.classroomId}`, ":prefix": "ASSIGNMENT#" } }));
-        for (const item of assigned.Items ?? []) {
-          if (item.status === "published") all.push(redactAnswerKeys(item));
-          else if (["archived", "closed"].includes(item.status)) {
-            const submission = await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `ASSIGNMENT#${item.id}`, SK: `SUBMISSION#${claims.sub}` } }));
-            if (submission.Item) all.push(redactAnswerKeys(item));
-          }
+      const memberships = await queryAllPages(documentClient, { TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${claims.sub}`, ":prefix": "CLASSROOM#" } });
+      const classroomIds = memberships.items.map((membership) => membership.classroomId).filter(Boolean);
+      if (!classroomIds.length) return successResponse([], { meta: { nextCursor: null } });
+      const classroomSet = new Set(classroomIds);
+      const page = await scanPage(documentClient, { TableName: recordsTable(), FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "ASSIGNMENT" } }, { limit: query.limit, cursor: query.cursor });
+      const visible = [];
+      for (const item of page.items) {
+        if (!classroomSet.has(item.classroomId)) continue;
+        if (item.status === "published") visible.push(redactAnswerKeys(item));
+        else if (["archived", "closed"].includes(item.status)) {
+          const submission = await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `ASSIGNMENT#${item.id}`, SK: `SUBMISSION#${claims.sub}` } }));
+          if (submission.Item) visible.push(redactAnswerKeys(item));
         }
       }
-      return successResponse(all);
+      return successResponse(visible, { meta: { nextCursor: page.nextCursor ?? null } });
     }
     if (method === "POST" && path === "/api/v1/assignments") {
       requireRole(account, ["Teacher", "Admin"]); const value = clean(body); validateAssignment(value);
@@ -106,6 +113,8 @@ export async function handleAssignmentsRoute({ method, path, claims, account, do
       let nextClassroom = null;
       if (value.classroomId && value.classroomId !== assignment.classroomId) nextClassroom = await verifyClassroom(documentClient, value.classroomId, account, claims.sub);
       const editable = Object.fromEntries(Object.entries(value).filter(([k]) => ["title", "instructions", "dueAt", "opensAt", "allowLateSubmissions", "status"].includes(k)));
+      if (value.status === "archived" && assignment.status !== "archived") editable.archivedFromStatus = assignment.status;
+      if (["draft", "published"].includes(value.status) && assignment.status === "archived") editable.archivedFromStatus = null;
       if (value.questionIds) {
         const existingSubmissions = await documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `ASSIGNMENT#${assignmentId}`, ":prefix": "SUBMISSION#" }, Limit: 1 }));
         if ((existingSubmissions.Items ?? []).length) return fail("CONFLICT", "Question selection is locked after a Student starts this assignment.", 409);
@@ -135,8 +144,18 @@ export async function handleAssignmentsRoute({ method, path, claims, account, do
       if (!Object.keys(editable).length) throw new ValidationError("No editable assignment fields were provided.");
       const names = Object.fromEntries(Object.keys(editable).map((k) => [`#${k}`, k])); const values = Object.fromEntries(Object.entries(editable).map(([k, v]) => [`:${k}`, v]));
       names["#updated"] = "updatedAt"; values[":updated"] = timestamp();
-      const result = await documentClient.send(new UpdateCommand({ TableName: recordsTable(), Key: metaKey(assignmentId), UpdateExpression: `SET ${Object.keys(editable).map((k) => `#${k} = :${k}`).concat("#updated = :updated").join(", ")}`, ConditionExpression: "attribute_exists(PK) AND ownerSub = :owner", ExpressionAttributeNames: names, ExpressionAttributeValues: { ...values, ":owner": assignment.ownerSub }, ReturnValues: "ALL_NEW" }));
-      return successResponse(result.Attributes);
+      const updatedAt = values[":updated"];
+      const update = { Update: { TableName: recordsTable(), Key: metaKey(assignmentId), UpdateExpression: `SET ${Object.keys(editable).map((k) => `#${k} = :${k}`).concat("#updated = :updated").join(", ")}`, ConditionExpression: "attribute_exists(PK) AND ownerSub = :owner", ExpressionAttributeNames: names, ExpressionAttributeValues: { ...values, ":owner": assignment.ownerSub } } };
+      let notifications = [];
+      if (value.status === "published" && assignment.status !== "published") {
+        const roster = await queryAllPages(documentClient, { TableName: recordsTable(), IndexName: "ClassroomRecordsIndex", KeyConditionExpression: "classroomPK = :pk AND begins_with(classroomSK, :prefix)", ExpressionAttributeValues: { ":pk": `CLASSROOM#${assignment.classroomId}`, ":prefix": "MEMBER#" } });
+        notifications = roster.items.map((member) => createNotificationRecord({ recipientSub: member.studentSub, recipientRole: "Student", type: "assignment", title: { en: "New assignment", vi: "Bài tập mới" }, body: { en: `${assignment.title} is ready in ${assignment.classroomName || "your classroom"}.`, vi: `Bài tập ${assignment.title} đã có trong lớp ${assignment.classroomName || "của bạn"}.` }, route: "/assignments", entityId: assignmentId, now: updatedAt }));
+      }
+      await documentClient.send(new TransactWriteCommand({ TransactItems: [update, ...notifications.slice(0, 99).map((notification) => ({ Put: { TableName: recordsTable(), Item: notification, ConditionExpression: "attribute_not_exists(PK)" } }))] }));
+      for (let offset = 99; offset < notifications.length; offset += 100) {
+        await documentClient.send(new TransactWriteCommand({ TransactItems: notifications.slice(offset, offset + 100).map((notification) => ({ Put: { TableName: recordsTable(), Item: notification, ConditionExpression: "attribute_not_exists(PK)" } })) }));
+      }
+      return successResponse({ ...assignment, ...editable, updatedAt });
     }
     if (method === "DELETE") {
       await documentClient.send(new UpdateCommand({ TableName: recordsTable(), Key: metaKey(assignmentId), UpdateExpression: "SET #status = :closed, updatedAt = :now", ConditionExpression: "ownerSub = :owner", ExpressionAttributeNames: { "#status": "status" }, ExpressionAttributeValues: { ":closed": "closed", ":now": timestamp(), ":owner": assignment.ownerSub } }));

@@ -4,6 +4,7 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  ScanCommand,
   TransactWriteCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
@@ -98,6 +99,16 @@ export function decodeCursor(cursor) {
 export async function queryPage(documentClient, params, { cursor, limit = 25 } = {}) {
   const safeLimit = validatePaginationLimit(limit);
   const result = await documentClient.send(new QueryCommand({
+    ...params,
+    Limit: safeLimit,
+    ...(cursor ? { ExclusiveStartKey: decodeCursor(cursor) } : {}),
+  }));
+  return { items: result.Items ?? [], nextCursor: encodeCursor(result.LastEvaluatedKey) };
+}
+
+export async function scanPage(documentClient, params, { cursor, limit = 25 } = {}) {
+  const safeLimit = validatePaginationLimit(limit);
+  const result = await documentClient.send(new ScanCommand({
     ...params,
     Limit: safeLimit,
     ...(cursor ? { ExclusiveStartKey: decodeCursor(cursor) } : {}),

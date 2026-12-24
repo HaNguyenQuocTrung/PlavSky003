@@ -157,6 +157,19 @@ describe("Phase 1 — account provisioning and registration governance", () => {
     expect(send.mock.calls[0][0].constructor.name).toBe("GetCommand");
   });
 
+  it("persists displayName changes through the authenticated profile PATCH route", async () => {
+    const updated = { ...profile, displayName: "Ada Updated", updatedAt: "2026-12-24T00:00:00.000Z" };
+    const send = vi.fn().mockResolvedValueOnce({ Item: profile }).mockResolvedValueOnce({ Attributes: updated });
+    const response = await handleUsersRoute({
+      documentClient: { send }, accountsTable: "PlavSkyAccounts", claims,
+      event: { rawPath: "/api/v1/users/me", requestContext: { http: { method: "PATCH" } }, body: JSON.stringify({ displayName: " Ada Updated " }) },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body).data.displayName).toBe("Ada Updated");
+    expect(send.mock.calls[1][0].input.UpdateExpression).toContain("#displayName = :displayName");
+    expect(send.mock.calls[1][0].input.ExpressionAttributeValues[":displayName"]).toBe("Ada Updated");
+  });
+
   it("redeems a registration code in one transaction that reserves usage, records redemption, and upgrades the role", async () => {
     const code = "PLAVSKY-TEACHER-2026-SECRET";
     const send = vi.fn()

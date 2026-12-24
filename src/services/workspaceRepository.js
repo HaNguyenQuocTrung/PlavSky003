@@ -21,7 +21,8 @@ export async function fetchAllPages(resourcePath, client = apiClient) {
   let cursor = null;
   const seen = new Set();
   do {
-    const query = cursor ? `?limit=100&cursor=${encodeURIComponent(cursor)}` : "?limit=100";
+    const separator = resourcePath.includes("?") ? "&" : "?";
+    const query = `${separator}limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
     const response = await client.get(`${resourcePath}${query}`);
     if (Array.isArray(response.data)) records.push(...response.data);
     else if (Array.isArray(response.data?.accounts)) records.push(...response.data.accounts);
@@ -111,15 +112,15 @@ export async function hydrateWorkspaceRepositories(legacyState) {
   if (IS_AWS_MODE) {
     const role = legacyState.profile?.role;
     const [assignments, classroomMemberships, parentStudentConnections, progress, quizzes, activityHistory, registrationCodes, parentChildren, questionRecords, teacherAnalytics, feedback, adminAudit, adminAccounts] = await Promise.all([
-      role === "Parent" ? Promise.resolve([]) : apiClient.get("/api/v1/assignments").then((r) => r.data || []),
-      apiClient.get("/api/v1/classrooms").then((r) => r.data || []),
-      role === "Teacher" ? Promise.resolve([]) : apiClient.get("/api/v1/parent/connections").then((r) => r.data || []),
+      role === "Parent" ? Promise.resolve([]) : fetchAllPages("/api/v1/assignments"),
+      fetchAllPages("/api/v1/classrooms"),
+      role === "Teacher" ? Promise.resolve([]) : fetchAllPages("/api/v1/parent/connections"),
       ["Student", "Admin"].includes(role) ? fetchAllPages("/api/v1/learning/progress") : Promise.resolve([]),
       ["Student", "Admin"].includes(role) ? fetchAllPages("/api/v1/quizzes/attempts") : Promise.resolve([]),
       role === "Student" ? fetchAllPages("/api/v1/learning/history") : Promise.resolve([]),
       role === "Admin" ? fetchAllPages("/api/v1/registration-codes") : Promise.resolve([]),
       role === "Parent" ? apiClient.get("/api/v1/parent/children").then((r) => r.data || []) : Promise.resolve([]),
-      ["Teacher", "Admin"].includes(role) ? apiClient.get("/api/v1/questions?includeArchived=true").then((r) => r.data || []) : Promise.resolve([]),
+      ["Teacher", "Admin"].includes(role) ? fetchAllPages("/api/v1/questions?includeArchived=true") : Promise.resolve([]),
       ["Teacher", "Admin"].includes(role) ? apiClient.get("/api/v1/analytics/overview").then((r) => r.data) : Promise.resolve(null),
       role === "Admin" ? apiClient.get("/api/v1/feedback").then((r) => r.data || []) : Promise.resolve([]),
       role === "Admin" ? apiClient.get("/api/v1/admin/audit").then((r) => r.data || []) : Promise.resolve([]),
@@ -132,10 +133,11 @@ export async function hydrateWorkspaceRepositories(legacyState) {
       return response.data;
     }));
     const learning = normalizeStudentLearningData({ progress, quizAttempts: quizzes, activityHistory });
+    const accountBySub = new Map(adminAccounts.map((account) => [account.cognitoSub, account]));
     const connections = parentStudentConnections.map((item) => ({
       ...item,
-      parentEmail: item.parentEmail || (role === "Parent" ? legacyState.profile.email : item.parentSub),
-      studentEmail: item.studentEmail || (role === "Student" ? legacyState.profile.email : item.studentSub),
+      parentEmail: item.parentEmail || accountBySub.get(item.parentSub)?.email || (role === "Parent" ? legacyState.profile.email : item.parentSub),
+      studentEmail: item.studentEmail || accountBySub.get(item.studentSub)?.email || (role === "Student" ? legacyState.profile.email : item.studentSub),
       studentFirstName: item.studentFirstName || item.studentName || "Student",
       requestedAt: item.requestedAt || item.createdAt,
     }));
@@ -156,7 +158,7 @@ export async function hydrateWorkspaceRepositories(legacyState) {
     }));
     const normalizedAssignments = assignments.map((item) => ({
       ...item,
-      teacherEmail: item.teacherEmail || (item.ownerSub === legacyState.profile.id ? legacyState.profile.email : item.ownerSub) || "",
+      teacherEmail: item.teacherEmail || accountBySub.get(item.ownerSub)?.email || (item.ownerSub === legacyState.profile.id ? legacyState.profile.email : item.ownerSub) || "",
       classId: item.classId || item.classroomId,
       className: item.className || item.classroomName || "",
       dueDate: item.dueDate || item.dueAt || "",
@@ -167,7 +169,7 @@ export async function hydrateWorkspaceRepositories(legacyState) {
       questionSnapshots: (item.questionSnapshots || item.questions || []).map(normalizeQuestion),
     }));
     const assignmentSubmissionsRaw = ["Teacher", "Admin"].includes(role)
-      ? (await Promise.all(assignments.map((assignment) => apiClient.get(`/api/v1/assignments/${encodeURIComponent(assignment.id)}/submissions`).then((r) => r.data || [])))).flat()
+      ? (await Promise.all(assignments.map((assignment) => fetchAllPages(`/api/v1/assignments/${encodeURIComponent(assignment.id)}/submissions`)))).flat()
       : role === "Student"
         ? (await Promise.all(assignments.map((assignment) => apiClient.get(`/api/v1/assignments/${encodeURIComponent(assignment.id)}/submissions/${encodeURIComponent(legacyState.profile.id)}`).then((r) => r.data).catch((error) => error.status === 404 ? null : Promise.reject(error))))).filter(Boolean)
         : [];
@@ -188,7 +190,7 @@ export async function hydrateWorkspaceRepositories(legacyState) {
       };
     });
     const submissionsWithHistory = ["Teacher", "Student"].includes(role) ? await Promise.all(assignmentSubmissions.map(async (submission) => {
-      const history = await apiClient.get(`/api/v1/assignments/${encodeURIComponent(submission.assignmentId)}/submissions/${encodeURIComponent(submission.studentSub)}/history`).then((r) => r.data || []).catch(() => []);
+      const history = await fetchAllPages(`/api/v1/assignments/${encodeURIComponent(submission.assignmentId)}/submissions/${encodeURIComponent(submission.studentSub)}/history`);
       return { ...submission, history };
     })) : assignmentSubmissions;
     const parentOverviews = role === "Parent" ? Object.fromEntries(await Promise.all(parentChildren.map(async (child) => {
@@ -206,7 +208,7 @@ export async function hydrateWorkspaceRepositories(legacyState) {
         members: role === "Student" ? [legacyState.profile.email] : (Array.isArray(item.members) ? item.members.map((member) => typeof member === "string" ? member : member.studentSub) : []),
         invitations: Array.isArray(item.invitations) ? item.invitations : [],
         joinRequests: Array.isArray(item.joinRequests) ? item.joinRequests : [],
-        teacherEmail: item.teacherEmail || (item.ownerSub === legacyState.profile.id ? legacyState.profile.email : item.ownerSub) || "",
+        teacherEmail: item.teacherEmail || accountBySub.get(item.ownerSub)?.email || (item.ownerSub === legacyState.profile.id ? legacyState.profile.email : item.ownerSub) || "",
         subject: item.subject || "",
         gradeLevel: item.gradeLevel || "",
         description: item.description || "",
@@ -216,7 +218,7 @@ export async function hydrateWorkspaceRepositories(legacyState) {
       parentChildren,
       parentOverviews,
       feedback,
-      adminActivity: adminAudit.map((item) => ({ id: item.id, action: item.action, recordType: item.target?.feedbackId ? "feedback" : item.target?.userSub ? "account" : item.target?.codeHash ? "registration_code" : "admin", recordId: item.target?.feedbackId || item.target?.userSub || item.target?.codeHash || "", summary: String(item.action || "Admin action").replaceAll(".", " "), actorName: legacyState.profile?.name || "Admin", actorEmail: legacyState.profile?.email || "", timestamp: item.createdAt, changes: item.changes })),
+      adminActivity: adminAudit.map((item) => ({ id: item.id, action: item.action, recordType: item.target?.feedbackId ? "feedback" : item.target?.userSub ? "account" : item.target?.connectionId ? "parent_student_connection" : item.target?.codeHash ? "registration_code" : "admin", recordId: item.target?.feedbackId || item.target?.userSub || item.target?.connectionId || item.target?.codeHash || "", summary: String(item.action || "Admin action").replaceAll(".", " "), actorName: accountBySub.get(item.adminSub)?.displayName || (item.adminSub === legacyState.profile?.id ? legacyState.profile?.name : "Admin"), actorEmail: accountBySub.get(item.adminSub)?.email || (item.adminSub === legacyState.profile?.id ? legacyState.profile?.email : ""), timestamp: item.createdAt, changes: item.changes })),
       ...learning,
       teacherRegistrationCodes: registrationCodes.map((item) => ({ ...item, id: item.codeHash || item.id, code: item.codeHash || item.id, expiresOn: item.expiresAt?.slice(0, 10), usageCount: item.usedCount || 0 })),
       accounts: adminAccounts.map((item) => ({ email: item.email, role: item.role, status: item.status, profile: { id: item.cognitoSub, email: item.email, role: item.role, name: item.displayName, studentId: item.studentId }, createdAt: item.createdAt, updatedAt: item.updatedAt })),

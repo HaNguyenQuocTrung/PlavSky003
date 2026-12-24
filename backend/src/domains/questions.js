@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { requireRole } from "../lib/auth.js";
 import { successResponse } from "../lib/response.js";
 import { ValidationError } from "../lib/validation.js";
 import { clean, fail, isConflict, recordsTable, ownerGuard, timestamp } from "./shared.js";
+import { queryPage, scanPage } from "../lib/dynamo.js";
 
 const key = (id) => ({ PK: `QUESTION#${id}`, SK: "META" });
 function validateQuestion(input, { partial = false } = {}) {
@@ -32,10 +33,13 @@ export async function handleQuestionsRoute({ method, path, claims, account, docu
     requireRole(account, ["Teacher", "Admin"]);
     const id = path.match(/^\/api\/v1\/questions\/([^/]+)$/)?.[1];
     if (method === "GET" && path === "/api/v1/questions") {
-      const result = account.role === "Admin"
-        ? await documentClient.send(new ScanCommand({ TableName: recordsTable(), FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "QUESTION" } }))
-        : await documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${claims.sub}`, ":prefix": "QUESTION#" } }));
-      return successResponse((result.Items ?? []).filter((item) => query.includeArchived === "true" || item.status !== "archived"));
+      const params = account.role === "Admin"
+        ? { TableName: recordsTable(), FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "QUESTION" } }
+        : { TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${claims.sub}`, ":prefix": "QUESTION#" } };
+      const page = account.role === "Admin"
+        ? await scanPage(documentClient, params, { limit: query.limit, cursor: query.cursor })
+        : await queryPage(documentClient, params, { limit: query.limit, cursor: query.cursor });
+      return successResponse(page.items.filter((item) => query.includeArchived === "true" || item.status !== "archived"), { meta: { nextCursor: page.nextCursor ?? null } });
     }
     if (method === "POST" && path === "/api/v1/questions") {
       const value = validateQuestion(clean(body)); const questionId = randomUUID(); const now = timestamp();
@@ -53,8 +57,8 @@ export async function handleQuestionsRoute({ method, path, claims, account, docu
     if (!current || (current.status === "archived" && !(method === "PATCH" && clean(body).status === "active"))) return fail("NOT_FOUND", "Question not found.", 404);
     ownerGuard(account, current);
     if (method === "GET") {
-      const versions = await documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `QUESTION#${questionId}`, ":prefix": "VERSION#" } }));
-      return successResponse({ ...current, versions: versions.Items ?? [] });
+      const versions = await queryPage(documentClient, { TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `QUESTION#${questionId}`, ":prefix": "VERSION#" } }, { limit: query.limit, cursor: query.cursor });
+      return successResponse({ ...current, versions: versions.items }, { meta: { nextCursor: versions.nextCursor ?? null } });
     }
     if (method === "PATCH") {
       const changes = clean(body);

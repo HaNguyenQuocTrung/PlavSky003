@@ -26,6 +26,7 @@ import {
   updateIfExists,
   queryAllPages,
   queryPage,
+  scanPage,
   encodeCursor,
   decodeCursor,
 } from "../../backend/src/lib/dynamo.js";
@@ -193,5 +194,14 @@ describe("DynamoDB transactional and cursor helpers", () => {
     const page = await queryPage(pageClient, { TableName: "PlavSkyRecords" }, { limit: 10 });
     expect(page.items).toEqual([{ id: 3 }]);
     expect(decodeCursor(page.nextCursor)).toEqual({ PK: "P", SK: "3" });
+  });
+
+  it("supports bounded scan pages with an opaque LastEvaluatedKey cursor", async () => {
+    const key = { PK: "QUESTION#q25", SK: "META" };
+    const documentClient = { send: vi.fn().mockResolvedValue({ Items: [{ id: "q1" }], LastEvaluatedKey: key }) };
+    const page = await scanPage(documentClient, { TableName: "PlavSkyRecords", FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "QUESTION" } }, { limit: "1" });
+    expect(page.items).toEqual([{ id: "q1" }]);
+    expect(documentClient.send.mock.calls[0][0].input.Limit).toBe(1);
+    expect(decodeCursor(page.nextCursor)).toEqual(key);
   });
 });

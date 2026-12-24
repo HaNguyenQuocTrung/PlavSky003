@@ -72,7 +72,7 @@ import { createParentActions, getParentStudentConnections, getParentGoals } from
 import { createAssessmentActions, getQuestionBank, getAssignments, getAssignmentSubmissions } from "./demo/assessmentDomain";
 import { createAdminActions } from "./demo/adminDomain";
 import { createAnalyticsActions } from "./demo/analyticsDomain";
-import { hydrateWorkspaceRepositories, persistWorkspaceRepositories } from "../services/workspaceRepository";
+import { fetchAllPages, hydrateWorkspaceRepositories, persistWorkspaceRepositories } from "../services/workspaceRepository";
 import { notificationRepository } from "../repositories/notificationRepository";
 import { IS_AWS_MODE } from "../config/appMode";
 import { useAuth } from "./AuthContext";
@@ -98,6 +98,7 @@ function getPracticeStreak(history = []) {
 }
 
 export function DemoProvider({ children }) {
+  const quizSubmissionKeys = useRef(new Map());
   const { session, profile: authoritativeProfile, authLoading } = useAuth();
   const [state, setStateValue] = useState(() => IS_AWS_MODE ? awsEmptyState : blank);
   const [persistenceStatus, setPersistenceStatus] = useState("initializing");
@@ -423,7 +424,37 @@ export function DemoProvider({ children }) {
       return { success: true };
     } catch (error) { return { error: error.message }; }
   };
-  const { setAdminAccountStatus, setAdminClassroomStatus, setAdminConnectionStatus, submitFeedback: submitFeedbackAction, updateFeedback, setAdminAssignmentArchived } = createAdminActions({ state, setState, persistenceStatus });
+  const { setAdminAccountStatus, setAdminClassroomStatus: setAdminClassroomStatusDemo, setAdminConnectionStatus: setAdminConnectionStatusDemo, submitFeedback: submitFeedbackAction, updateFeedback, setAdminAssignmentArchived: setAdminAssignmentArchivedDemo } = createAdminActions({ state, setState, persistenceStatus });
+  const setAdminClassroomStatus = async (classroomId, status) => {
+    if (!IS_AWS_MODE) return setAdminClassroomStatusDemo(classroomId, status);
+    if (state.authenticated !== true || state.profile.role !== "Admin") return { error: "Only an authenticated Admin can manage classrooms." };
+    try {
+      const updated = await workspaceMutations.updateClassroom(classroomId, { status });
+      setState((current) => ({ ...current, classrooms: current.classrooms.map((item) => item.id === classroomId ? { ...item, ...updated, status: updated.status || status } : item) }));
+      return { success: true, classroom: updated };
+    } catch (error) { return { error: error.message }; }
+  };
+  const setAdminAssignmentArchived = async (assignmentId, archived) => {
+    if (!IS_AWS_MODE) return setAdminAssignmentArchivedDemo(assignmentId, archived);
+    if (state.authenticated !== true || state.profile.role !== "Admin") return { error: "Only an authenticated Admin can manage assignments." };
+    const current = state.assignments.find((item) => item.id === assignmentId);
+    if (!current) return { error: "This assignment is unavailable. Refresh the list and try again." };
+    const status = archived ? "archived" : (current.archivedFromStatus === "published" ? "published" : "draft");
+    try {
+      const updated = await workspaceMutations.setAssignmentStatus(assignmentId, status);
+      setState((value) => ({ ...value, assignments: value.assignments.map((item) => item.id === assignmentId ? { ...item, ...updated, status } : item) }));
+      return { success: true, assignment: updated };
+    } catch (error) { return { error: error.message }; }
+  };
+  const setAdminConnectionStatus = async (connectionId, status) => {
+    if (!IS_AWS_MODE) return setAdminConnectionStatusDemo(connectionId, status);
+    if (state.authenticated !== true || state.profile.role !== "Admin") return { error: "Only an authenticated Admin can manage relationships." };
+    try {
+      const updated = await workspaceMutations.updateParentConnection(connectionId, status);
+      setState((current) => ({ ...current, parentStudentConnections: current.parentStudentConnections.map((item) => item.id === connectionId ? { ...item, ...updated, status: updated.status || status } : item) }));
+      return { success: true, connection: updated };
+    } catch (error) { return { error: error.message }; }
+  };
   const setAdminAccountStatusWorkspace = async (accountId, statusOrRole) => {
     if (!IS_AWS_MODE) return setAdminAccountStatus(accountId, statusOrRole);
     if (state.authenticated !== true || state.profile.role !== "Admin") return { error: "Only an authenticated Admin can manage accounts." };
@@ -571,7 +602,7 @@ export function DemoProvider({ children }) {
       if (!submission?.studentSub) return { error: "The submission's Student identity is unavailable. Reload the submissions list and try again." };
       try {
         const result = await workspaceMutations.gradeAssignment(assignmentId, submission.studentSub, grades, feedback);
-        const history = await workspaceMutations.getSubmissionHistory(assignmentId, submission.studentSub).catch(() => submission.history || []);
+        const history = await fetchAllPages(`/api/v1/assignments/${encodeURIComponent(assignmentId)}/submissions/${encodeURIComponent(submission.studentSub)}/history`);
       setState((current) => ({ ...current, assignmentSubmissions: current.assignmentSubmissions.map((item) => item.id === submissionId ? { ...item, grade: result.grade, status: result.status, score: result.grade?.earned ?? null, totalPoints: result.grade?.possible ?? item.totalPoints, feedback: result.grade?.feedback || "", manualGrades: Object.fromEntries(Object.entries(result.grade?.questionGrades || {}).map(([id, grade]) => [id, { score: typeof grade === "number" ? grade : grade.score, feedback: typeof grade === "object" ? grade.feedback || "" : "" }])), history } : item) }));
         return { success: true, ...result };
       } catch (error) { return { error: error.message }; }
@@ -631,7 +662,7 @@ export function DemoProvider({ children }) {
       history: [activity, ...s.history].slice(0, 30),
     }));
   };
-  const updateCurrentProfile = (changes) => {
+  const updateCurrentProfile = async (changes) => {
     if (state.authenticated !== true || !changes || typeof changes !== "object")
       return { error: "An authenticated account is required to update a profile." };
     const name = typeof changes.name === "string" ? changes.name.trim() : "";
@@ -649,6 +680,14 @@ export function DemoProvider({ children }) {
       changes.studentId !== state.profile.studentId
     )
       return { error: "A Student ID cannot be changed." };
+    if (IS_AWS_MODE) {
+      try {
+        const updated = await workspaceMutations.updateMyProfile({ displayName: name });
+        const profile = { ...state.profile, ...updated, name: updated.displayName || name };
+        setState((current) => current.profile.id === state.profile.id ? { ...current, profile } : current);
+        return { success: true, profile };
+      } catch (error) { return { error: error.message }; }
+    }
     setState((current) => {
       if (
         current.authenticated !== true ||
@@ -744,13 +783,16 @@ export function DemoProvider({ children }) {
   };
   const saveQuiz = async (quizId, score, total, answers = {}) => {
     if (IS_AWS_MODE) {
+      const idempotencyKey = quizSubmissionKeys.current.get(quizId) || globalThis.crypto?.randomUUID?.() || `quiz-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      quizSubmissionKeys.current.set(quizId, idempotencyKey);
       try {
-        const result = await workspaceMutations.submitQuiz(quizId, answers);
+        const result = await workspaceMutations.submitQuiz(quizId, answers, idempotencyKey);
+        quizSubmissionKeys.current.delete(quizId);
         const earned = result.grade?.earned ?? score;
         const possible = result.grade?.possible ?? total;
         const attempt = { ...result, answers, quizId, grade: result.grade || { earned, possible } };
         const activity = { id: result.id || `quiz-${quizId}-${Date.now()}`, label: "Quiz completed", detail: `Scored ${earned}/${possible}`, topic: result.quizTitle || paths.find((path) => `${path.id}-quiz` === quizId)?.title || "", score: earned, total: possible, date: result.createdAt || new Date().toISOString() };
-        setState((current) => ({ ...current, quizResults: { ...current.quizResults, [quizId]: { score: earned, total: possible, date: attempt.createdAt, answers, attemptId: result.id } }, quizAttempts: [attempt, ...(current.quizAttempts || [])], history: [activity, ...current.history], xp: current.xp + (result.xpAwarded ?? Math.round((earned / Math.max(possible, 1)) * 40)) }));
+        setState((current) => ({ ...current, quizResults: { ...current.quizResults, [quizId]: { score: earned, total: possible, date: attempt.createdAt, answers, attemptId: result.id } }, quizAttempts: [attempt, ...(current.quizAttempts || []).filter((item) => item.id !== result.id)], history: [activity, ...current.history.filter((item) => item.id !== result.id)], xp: current.xp + (result.xpAwarded ?? Math.round((earned / Math.max(possible, 1)) * 40)) }));
         return { success: true, result };
       } catch (error) { return { error: error.message }; }
     }

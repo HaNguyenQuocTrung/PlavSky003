@@ -1154,7 +1154,7 @@ export function Profile() {
   const { state, setState, updateCurrentProfile, persistenceStatus, logout } =
     useDemo();
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { signOut, refreshProfile } = useAuth();
   const [form, setForm] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -1165,18 +1165,19 @@ export function Profile() {
     setForm({ ...state.profile });
   }, [persistenceStatus, state.profile, isDirty]);
 
-  const save = (e) => {
+  const save = async (e) => {
     e.preventDefault();
     if (persistenceStatus === "initializing" || !form) return;
     const updatedProfile = { ...form };
-    const result = updateCurrentProfile(updatedProfile);
+    const result = await updateCurrentProfile(updatedProfile);
     if (result.error) {
       setError(result.error);
       setSaved(false);
       return;
     }
     setError("");
-    setForm({ ...state.profile, name: updatedProfile.name.trim() });
+    if (IS_AWS_MODE) await refreshProfile();
+    setForm({ ...state.profile, ...(result.profile || {}), name: result.profile?.name || updatedProfile.name.trim() });
     setIsDirty(false);
     setSaved(true);
   };

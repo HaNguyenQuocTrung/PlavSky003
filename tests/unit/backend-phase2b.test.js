@@ -64,7 +64,8 @@ describe("Phase 2B / Phase 4 — serverless business domains", () => {
     expect(body(response).data.autoGrade).not.toHaveProperty("results");
     const tx = send.mock.calls[3][0].input.TransactItems;
     expect(tx[0].Put.ConditionExpression).toContain("attribute_not_exists(PK)");
-    expect(tx[2].Update.UpdateExpression).toContain("assignmentSubmissionCount");
+    expect(tx.find((item) => item.Update?.UpdateExpression.includes("assignmentSubmissionCount"))).toBeTruthy();
+    expect(tx.some((item) => item.Put?.Item.entityType === "NOTIFICATION")).toBe(true);
     expect(tx[0].Put.Item.autoGrade.results[0]).toMatchObject({ correct: true, pointsEarned: 2 });
     expect(tx[0].Put.Item.autoGrade.results[1].status).toBe("needs_review");
   });
@@ -126,8 +127,9 @@ describe("Phase 2B / Phase 4 — serverless business domains", () => {
     const response = await handleParentRoute({ method: "POST", path: "/api/v1/parent/connections/conn-1/approve", claims, account: student, documentClient: { send } });
     expect(response.statusCode).toBe(200);
     const tx = send.mock.calls[1][0].input.TransactItems;
-    expect(tx[2].Put.Item).toMatchObject({ PK: `STUDENT#${claims.sub}`, SK: "APPROVED_PARENT", parentSub: "parent-1" });
-    expect(tx[2].Put.ConditionExpression).toContain("attribute_not_exists(PK)");
+    const approvedMarker = tx.find((item) => item.Put?.Item.SK === "APPROVED_PARENT");
+    expect(approvedMarker.Put.Item).toMatchObject({ PK: `STUDENT#${claims.sub}`, SK: "APPROVED_PARENT", parentSub: "parent-1" });
+    expect(approvedMarker.Put.ConditionExpression).toContain("attribute_not_exists(PK)");
   });
 
   it("returns connected Student assignment status and learning activity to the approved Parent without answer keys", async () => {
@@ -155,24 +157,24 @@ describe("Phase 2B / Phase 4 — serverless business domains", () => {
     const updateSend = vi.fn().mockResolvedValueOnce({ Items: [{ studentSub: claims.sub, status: "approved" }] }).mockResolvedValueOnce({ Item: goal }).mockResolvedValueOnce({ Attributes: { ...goal, title: "Practice daily" } });
     const updated = await handleGoalsRoute({ method: "PATCH", path: "/api/v1/goals/g1", claims: { sub: parent.cognitoSub }, account: parent, documentClient: { send: updateSend }, body: { title: "Practice daily" } });
     expect(updated.statusCode).toBe(200);
-    expect(updateSend.mock.calls[2][0].input.Key).toEqual({ PK: goal.PK, SK: goal.SK });
+    expect(updateSend.mock.calls[2][0].input.TransactItems[0].Update.Key).toEqual({ PK: goal.PK, SK: goal.SK });
     const deleteSend = vi.fn().mockResolvedValueOnce({ Items: [{ studentSub: claims.sub, status: "approved" }] }).mockResolvedValueOnce({ Item: goal }).mockResolvedValueOnce({});
     const deleted = await handleGoalsRoute({ method: "DELETE", path: "/api/v1/goals/g1", claims: { sub: parent.cognitoSub }, account: parent, documentClient: { send: deleteSend } });
     expect(deleted.statusCode).toBe(200);
-    expect(deleteSend.mock.calls[2][0].input.ConditionExpression).toContain("attribute_exists(PK)");
+    expect(deleteSend.mock.calls[2][0].input.TransactItems[0].Delete.ConditionExpression).toContain("attribute_exists(PK)");
   });
 
   it("persists every quiz attempt and returns only the Student's own answers and score", async () => {
-    const send = vi.fn().mockResolvedValueOnce({});
-    const created = await handleSubmissionsRoute({ method: "POST", path: "/api/v1/quizzes/attempts", claims, account: student, documentClient: { send }, body: { quizId: "html-css-quiz", answers: { q00: 0, q01: 0, q02: 0 } } });
+    const send = vi.fn().mockResolvedValueOnce({}).mockResolvedValueOnce({});
+    const created = await handleSubmissionsRoute({ method: "POST", path: "/api/v1/quizzes/attempts", claims, account: student, documentClient: { send }, body: { quizId: "html-css-quiz", idempotencyKey: "attempt-key-0001", answers: { q00: 0, q01: 0, q02: 0 } } });
     expect(created.statusCode).toBe(201);
     const responseData = body(created).data;
     expect(responseData).toMatchObject({ quizId: "html-css-quiz", answers: { q00: 0, q01: 0, q02: 0 }, grade: { earned: 1, possible: 3 }, xpAwarded: 13 });
     expect(responseData).not.toHaveProperty("results");
     expect(JSON.stringify(responseData)).not.toMatch(/explanation|correctAnswer|answerKey/i);
-    const writes = send.mock.calls[0][0].input.TransactItems;
+    const writes = send.mock.calls.find(([command]) => command.input.TransactItems)?.[0].input.TransactItems;
     expect(writes).toHaveLength(3);
-    expect(writes[0].Put.Item).toMatchObject({ entityType: "QUIZ_ATTEMPT", userPK: `USER#${claims.sub}`, answers: { q00: 0, q01: 0, q02: 0 } });
+    expect(writes[0].Put.Item).toMatchObject({ entityType: "QUIZ_ATTEMPT", idempotencyKey: "attempt-key-0001", SK: "QUIZATTEMPT#attempt-key-0001", userPK: `USER#${claims.sub}`, answers: { q00: 0, q01: 0, q02: 0 } });
     expect(writes[0].Put.Item.results[0]).toMatchObject({ questionId: "q00", correct: true });
     expect(writes[1].Update.UpdateExpression).toContain("ADD xp :xp");
     expect(writes[2].Put.Item).toMatchObject({ entityType: "ACTIVITY", type: "QUIZ_COMPLETED", userSK: expect.stringMatching(/^ACTIVITY#/) });
@@ -189,6 +191,16 @@ describe("Phase 2B / Phase 4 — serverless business domains", () => {
     const incomplete = await handleSubmissionsRoute({ method: "POST", path: "/api/v1/quizzes/attempts", claims, account: student, documentClient: { send: incompleteSend }, body: { quizId: "html-css-quiz", answers: { q00: 0 } } });
     expect(incomplete.statusCode).toBe(400);
     expect(incompleteSend).not.toHaveBeenCalled();
+  });
+
+  it("returns a prior quiz attempt on idempotent replay without issuing another XP transaction", async () => {
+    const existing = { PK: `STUDENT#${claims.sub}`, SK: "QUIZATTEMPT#same-attempt-0001", id: "attempt-original", quizId: "html-css-quiz", answers: { q00: 0, q01: 0, q02: 0 }, grade: { earned: 1, possible: 3 }, xpAwarded: 13, results: [{ questionId: "q00", correct: true }] };
+    const send = vi.fn().mockResolvedValueOnce({ Item: existing });
+    const replay = await handleSubmissionsRoute({ method: "POST", path: "/api/v1/quizzes/attempts", claims, account: student, documentClient: { send }, body: { quizId: "html-css-quiz", idempotencyKey: "same-attempt-0001", answers: { q00: 0, q01: 0, q02: 0 } } });
+    expect(replay.statusCode).toBe(200);
+    expect(body(replay).data).toMatchObject({ id: "attempt-original", alreadySubmitted: true, xpAwarded: 0 });
+    expect(body(replay).data).not.toHaveProperty("results");
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("supports Student goal CRUD metadata without requiring an optional deadline", async () => {

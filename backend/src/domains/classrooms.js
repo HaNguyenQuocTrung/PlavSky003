@@ -1,8 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, PutCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { requireRole, requireOwnership } from "../lib/auth.js";
 import { successResponse, errorResponse } from "../lib/response.js";
 import { sanitizePayload } from "../lib/validation.js";
+import { queryAllPages, queryPage, scanPage } from "../lib/dynamo.js";
 
 const TABLE = () => process.env.RECORDS_TABLE ?? "PlavSkyRecords";
 const clean = (value) => sanitizePayload(value ?? {});
@@ -16,20 +17,12 @@ export async function getClassroom(documentClient, id) {
   return result.Item;
 }
 
-export async function listMemberships(documentClient, sub) {
-  const result = await documentClient.send(new QueryCommand({
-    TableName: TABLE(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :user AND begins_with(userSK, :prefix)",
-    ExpressionAttributeValues: { ":user": `USER#${sub}`, ":prefix": "CLASSROOM#" },
-  }));
-  return result.Items ?? [];
-}
-
 async function roster(documentClient, id) {
-  const result = await documentClient.send(new QueryCommand({
+  const result = await queryAllPages(documentClient, {
     TableName: TABLE(), IndexName: "ClassroomRecordsIndex", KeyConditionExpression: "classroomPK = :pk",
     ExpressionAttributeValues: { ":pk": `CLASSROOM#${id}` },
-  }));
-  return result.Items ?? [];
+  });
+  return result.items;
 }
 
 export function membershipItem(classroom, studentSub, studentProfile = {}) {
@@ -49,8 +42,12 @@ export async function handleClassroomsRoute({ method, path, claims, account, doc
   const segments = path.split("/").filter(Boolean);
   try {
     if (method === "GET" && path === "/api/v1/classrooms") {
-      const items = await listMemberships(documentClient, claims.sub);
-      return successResponse(items.map(({ id, classroomId, classroomName, name, role, joinedAt }) => ({ id: classroomId ?? id, classroomId: classroomId ?? id, name: classroomName ?? name, role: role ?? "owner", joinedAt })));
+      if (account.role === "Admin") {
+        const page = await scanPage(documentClient, { TableName: TABLE(), FilterExpression: "entityType = :type", ExpressionAttributeValues: { ":type": "CLASSROOM" } }, { limit: query.limit, cursor: query.cursor });
+        return successResponse(page.items, { meta: { nextCursor: page.nextCursor ?? null } });
+      }
+      const page = await queryPage(documentClient, { TableName: TABLE(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :user AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":user": `USER#${claims.sub}`, ":prefix": "CLASSROOM#" } }, { limit: query.limit, cursor: query.cursor });
+      return successResponse(page.items.map(({ id, classroomId, classroomName, name, role, joinedAt }) => ({ id: classroomId ?? id, classroomId: classroomId ?? id, name: classroomName ?? name, role: role ?? "owner", joinedAt })), { meta: { nextCursor: page.nextCursor ?? null } });
     }
 
     if (method === "POST" && path === "/api/v1/classrooms") {

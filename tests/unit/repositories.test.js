@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createLocalStorageAdapter, createRepository } from "../../src/repositories/createRepository";
 import { createQuizRepository } from "../../src/repositories/quizRepository";
 import { createAssignmentRepository } from "../../src/repositories/assignmentRepository";
@@ -7,7 +7,7 @@ import { createProgressRepository } from "../../src/repositories/progressReposit
 import { createConnectionRepository } from "../../src/repositories/connectionRepository";
 import { createFeedbackRepository } from "../../src/repositories/feedbackRepository";
 import { createNotificationRepository } from "../../src/repositories/notificationRepository";
-import { hydrateWorkspaceRepositories, persistWorkspaceRepositories } from "../../src/services/workspaceRepository";
+import { fetchAllPages, hydrateWorkspaceRepositories, persistWorkspaceRepositories } from "../../src/services/workspaceRepository";
 
 function memoryStorage() {
   const values = new Map();
@@ -17,6 +17,13 @@ function memoryStorage() {
     removeItem: (key) => values.delete(key),
   };
 }
+
+describe("cursor hydration failures", () => {
+  it("propagates history-fetch failures instead of converting them to empty arrays", async () => {
+    const client = { get: vi.fn().mockRejectedValue(new Error("History service unavailable")) };
+    await expect(fetchAllPages("/api/v1/assignments/a1/submissions/s1/history", client)).rejects.toThrow("History service unavailable");
+  });
+});
 
 describe("local repository adapters", () => {
   it("normalizes entity metadata and supports async CRUD and scoped queries", async () => {

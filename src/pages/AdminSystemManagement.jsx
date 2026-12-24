@@ -105,7 +105,7 @@ export function AdminClassrooms() {
       (status === "All" || classroom.status === status.toLowerCase())
     );
   });
-  const changeStatus = (classroom) => {
+  const changeStatus = async (classroom) => {
     const archived = classroom.status !== "archived";
     if (
       !window.confirm(
@@ -113,7 +113,7 @@ export function AdminClassrooms() {
       )
     )
       return;
-    const result = setAdminClassroomStatus(
+    const result = await setAdminClassroomStatus(
       classroom.id,
       archived ? "archived" : "active",
     );
@@ -325,7 +325,7 @@ export function AdminConnections() {
         .includes(query.trim().toLowerCase()) &&
       (status === "All" || item.status === status),
   );
-  const updateStatus = (connection, nextStatus) => {
+  const updateStatus = async (connection, nextStatus) => {
     if (nextStatus === connection.status) return;
     if (
       !window.confirm(
@@ -333,7 +333,7 @@ export function AdminConnections() {
       )
     )
       return;
-    const result = setAdminConnectionStatus(connection.id, nextStatus);
+    const result = await setAdminConnectionStatus(connection.id, nextStatus);
     setError(result.error || "");
   };
   return (
@@ -520,7 +520,7 @@ export function AdminAssignments() {
       }),
     [accounts, assignments, classrooms, query, status],
   );
-  const changeArchived = (assignment) => {
+  const changeArchived = async (assignment) => {
     const archived = assignment.status !== "archived";
     if (
       !window.confirm(
@@ -528,7 +528,7 @@ export function AdminAssignments() {
       )
     )
       return;
-    const result = setAdminAssignmentArchived(assignment.id, archived);
+    const result = await setAdminAssignmentArchived(assignment.id, archived);
     setError(result.error || "");
   };
   return (
@@ -714,6 +714,7 @@ export function AdminActivity() {
                       classroom_archived: "Lưu trữ lớp học",
                       classroom_restored: "Khôi phục lớp học",
                       relationship_status_changed: "Đổi trạng thái kết nối",
+                      "parent.connection.status.changed": "Đổi trạng thái kết nối",
                       assignment_archived: "Lưu trữ bài tập",
                       assignment_restored: "Khôi phục bài tập",
                       feedback_updated: "Cập nhật phản hồi",

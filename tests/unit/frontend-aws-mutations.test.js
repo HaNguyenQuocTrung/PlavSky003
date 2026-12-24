@@ -72,6 +72,7 @@ describe("AWS Parent onboarding and specialized workspace mutations", () => {
   it("maps quiz, progress, Parent decisions, and registration-code actions", async () => {
     const post = vi.spyOn(apiClient, "post").mockResolvedValue({ data: { ok: true } });
     const put = vi.spyOn(apiClient, "put").mockResolvedValue({ data: { ok: true } });
+    const patch = vi.spyOn(apiClient, "patch").mockResolvedValue({ data: { displayName: "Updated profile" } });
     await workspaceMutations.submitQuiz("quiz-1", { q1: "A" });
     await workspaceMutations.completeLesson("lesson/1");
     await workspaceMutations.checkLesson("lesson/1", 2);
@@ -82,7 +83,8 @@ describe("AWS Parent onboarding and specialized workspace mutations", () => {
     await workspaceMutations.createRegistrationCode({ expiresAt: "2027-01-01T23:59:59.000Z", maxUses: 2 });
     await workspaceMutations.revokeRegistrationCode("a".repeat(64));
     await workspaceMutations.redeemRegistrationCode(" abcdefghijkl ");
-    expect(post).toHaveBeenNthCalledWith(1, "/api/v1/quizzes/attempts", { quizId: "quiz-1", answers: { q1: "A" } });
+    await workspaceMutations.updateMyProfile({ displayName: "Updated profile" });
+    expect(post).toHaveBeenNthCalledWith(1, "/api/v1/quizzes/attempts", expect.objectContaining({ quizId: "quiz-1", answers: { q1: "A" }, idempotencyKey: expect.stringMatching(/^[A-Za-z0-9._:-]{8,128}$/) }));
     expect(put).toHaveBeenCalledWith("/api/v1/learning/progress/lesson%2F1", { completed: true });
     expect(post).toHaveBeenCalledWith("/api/v1/learning/lessons/lesson%2F1/check", { selected: 2 });
     expect(post).toHaveBeenCalledWith("/api/v1/learning/practice-questions/p1/check", { selected: 1 });
@@ -92,6 +94,7 @@ describe("AWS Parent onboarding and specialized workspace mutations", () => {
     expect(post).toHaveBeenNthCalledWith(7, "/api/v1/registration-codes", { role: "Teacher", expiresAt: "2027-01-01T23:59:59.000Z", maxUses: 2, label: undefined });
     expect(post).toHaveBeenNthCalledWith(8, `/api/v1/registration-codes/${"a".repeat(64)}/revoke`, {});
     expect(post).toHaveBeenNthCalledWith(9, "/api/v1/registration-codes/redeem", { code: "ABCDEFGHIJKL" });
+    expect(patch).toHaveBeenCalledWith("/api/v1/users/me", { displayName: "Updated profile" });
     await expect(workspaceMutations.respondToParentConnection("request/1", "pending")).rejects.toThrow("must be approved or rejected");
   });
 
@@ -105,6 +108,9 @@ describe("AWS Parent onboarding and specialized workspace mutations", () => {
     await expect(repository.listByUser("ignored", { unreadOnly: true })).resolves.toEqual([{ id: "n1", readAt: null }]);
     await expect(repository.markAsRead("n/1")).resolves.toMatchObject({ id: "n/1" });
     await expect(repository.markAllAsRead()).resolves.toBe(1);
+    const creation = repository.createNotification({ userId: "student-1" });
+    expect(creation).toBeInstanceOf(Promise);
+    await expect(creation).resolves.toMatchObject({ skipped: true });
     expect(client.get).toHaveBeenCalledWith("/api/v1/notifications");
     expect(client.patch).toHaveBeenCalledWith("/api/v1/notifications/n%2F1/read", {});
     expect(client.post).toHaveBeenCalledWith("/api/v1/notifications/read-all", {});

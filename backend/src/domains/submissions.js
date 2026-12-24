@@ -5,8 +5,9 @@ import { successResponse } from "../lib/response.js";
 import { ValidationError } from "../lib/validation.js";
 import { accountsTable, clean, fail, isConflict, recordsTable, ownerGuard, timestamp } from "./shared.js";
 import { quizzes as curriculumQuizzes } from "../data/learningData.js";
-import { queryPage } from "../lib/dynamo.js";
+import { decodeCursor, encodeCursor, queryPage } from "../lib/dynamo.js";
 import { quizQuestions as trustedQuizKeys } from "../data/curriculumAnswerKeys.js";
+import { createNotificationRecord } from "./notificationRecords.js";
 
 const assignmentKey = (id) => ({ PK: `ASSIGNMENT#${id}`, SK: "META" });
 const norm = (value) => typeof value === "string" ? value.trim().toLowerCase() : JSON.stringify(value);
@@ -62,11 +63,13 @@ async function submitAssignment({ documentClient, assignment, assignmentId, clai
   const submission = { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION#${claims.sub}`, entityType: "ASSIGNMENT_SUBMISSION", id: submissionId, assignmentId, studentSub: claims.sub, answers: value.answers,
     userPK: `USER#${claims.sub}`, userSK: `SUBMISSION#${now}#${assignmentId}`, autoGrade: graded, grade: graded.needsReview ? null : { earned: graded.earned, possible: graded.possible }, status: graded.needsReview ? "submitted" : "graded", submittedAt: now, updatedAt: now };
   const history = { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION_HISTORY#${claims.sub}#${now}#${submissionId}`, entityType: "SUBMISSION_HISTORY", submissionId, studentSub: claims.sub, event: "submitted", autoGrade: graded, createdAt: now };
+  const notification = createNotificationRecord({ recipientSub: assignment.ownerSub, recipientRole: "Teacher", type: "submitted", title: { en: "Assignment submitted", vi: "Học sinh đã nộp bài" }, body: { en: `A Student submitted ${assignment.title}.`, vi: `Học sinh đã nộp bài ${assignment.title}.` }, route: `/assignments/${assignmentId}/submissions`, entityId: submissionId, action: "review-submission", now });
   await documentClient.send(new TransactWriteCommand({ TransactItems: [
     existing
       ? { Update: { TableName: recordsTable(), Key: submissionKey, UpdateExpression: "SET answers = :answers, autoGrade = :autoGrade, #grade = :grade, #status = :status, submittedAt = :now, updatedAt = :now", ConditionExpression: "#status = :inProgress", ExpressionAttributeNames: { "#grade": "grade", "#status": "status" }, ExpressionAttributeValues: { ":answers": value.answers, ":autoGrade": graded, ":grade": graded.needsReview ? null : { earned: graded.earned, possible: graded.possible }, ":status": graded.needsReview ? "submitted" : "graded", ":inProgress": "in_progress", ":now": now } } }
       : { Put: { TableName: recordsTable(), Item: submission, ConditionExpression: "attribute_not_exists(PK)" } },
     { Put: { TableName: recordsTable(), Item: history, ConditionExpression: "attribute_not_exists(PK)" } },
+    { Put: { TableName: recordsTable(), Item: notification, ConditionExpression: "attribute_not_exists(PK)" } },
     { Update: { TableName: process.env.ACCOUNTS_TABLE ?? "PlavSkyAccounts", Key: { PK: `ACCOUNT#${claims.sub}`, SK: "PROFILE" }, UpdateExpression: "ADD assignmentSubmissionCount :one", ConditionExpression: "#role = :student AND #status = :active", ExpressionAttributeNames: { "#role": "role", "#status": "status" }, ExpressionAttributeValues: { ":one": 1, ":student": "Student", ":active": "active" } } },
   ] }));
   return successResponse(studentSubmissionView(submission), { statusCode: 201 });
@@ -134,10 +137,12 @@ async function gradeSubmission({ documentClient, assignment, assignmentId, stude
   const grade = { earned, possible: current.autoGrade.possible, feedback: value.feedback, questionGrades, gradedBy: claims.sub, gradedAt: timestamp(), override: true };
   const event = immutableGradeEvent(assignmentId, studentSub, grade, claims.sub, "manual_override");
   const history = { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION_HISTORY#${studentSub}#${event.createdAt}#${randomUUID()}`, entityType: "SUBMISSION_HISTORY", studentSub, event: "manual_grade", grade, createdAt: event.createdAt };
+  const notification = createNotificationRecord({ recipientSub: studentSub, recipientRole: "Student", type: "graded", title: { en: "Assignment graded", vi: "Bài tập đã được chấm" }, body: { en: `${assignment.title} has been graded.`, vi: `Bài tập ${assignment.title} đã được chấm.` }, route: `/assignments/${assignmentId}`, entityId: assignmentId, action: "view-grade", now: event.createdAt });
   await documentClient.send(new TransactWriteCommand({ TransactItems: [
     { Update: { TableName: recordsTable(), Key: key, UpdateExpression: "SET #grade = :grade, #status = :graded, updatedAt = :now", ConditionExpression: "#status IN (:submitted, :graded) AND updatedAt = :previous", ExpressionAttributeNames: { "#grade": "grade", "#status": "status" }, ExpressionAttributeValues: { ":grade": grade, ":graded": "graded", ":submitted": "submitted", ":previous": current.updatedAt, ":now": event.createdAt } } },
     { Put: { TableName: recordsTable(), Item: event, ConditionExpression: "attribute_not_exists(PK)" } },
     { Put: { TableName: recordsTable(), Item: history, ConditionExpression: "attribute_not_exists(PK)" } },
+    { Put: { TableName: recordsTable(), Item: notification, ConditionExpression: "attribute_not_exists(PK)" } },
   ] }));
   return successResponse({ studentSub, grade, status: "graded" });
 }
@@ -169,12 +174,12 @@ export async function handleSubmissionsRoute({ method, path, claims, account, do
       }
       if (method === "GET" && !studentSub) {
         ownerGuard(account, assignment);
-        const result = await documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `ASSIGNMENT#${assignmentId}`, ":prefix": "SUBMISSION#" } }));
-        const enriched = await Promise.all((result.Items ?? []).map(async (submission) => {
+        const page = await queryPage(documentClient, { TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `ASSIGNMENT#${assignmentId}`, ":prefix": "SUBMISSION#" } }, { limit: query.limit, cursor: query.cursor });
+        const enriched = await Promise.all(page.items.map(async (submission) => {
           const profile = (await documentClient.send(new GetCommand({ TableName: accountsTable(), Key: { PK: `ACCOUNT#${submission.studentSub}`, SK: "PROFILE" }, ConsistentRead: true }))).Item ?? {};
           return { ...submission, studentName: profile.displayName || "Student", studentEmail: profile.email || submission.studentSub, studentProfile: { name: profile.displayName || "Student", studentId: profile.studentId || "", enrollmentYear: profile.enrollmentYear || "", learningFocus: profile.learningFocus || "" } };
         }));
-        return successResponse(enriched);
+        return successResponse(enriched, { meta: { nextCursor: page.nextCursor ?? null } });
       }
       if (method === "GET" && studentSub) {
         const targetSub = decodeURIComponent(studentSub);
@@ -184,12 +189,20 @@ export async function handleSubmissionsRoute({ method, path, claims, account, do
         const member = isStudentSelf ? await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `CLASSROOM#${assignment.classroomId}`, SK: `MEMBER#${claims.sub}` }, ConsistentRead: true })) : null;
         if (isStudentSelf && !member?.Item) return fail("FORBIDDEN", "You are not enrolled in this classroom.", 403);
         if (suffix === "history") {
+          const limit = Math.min(100, Math.max(2, Number.parseInt(query.limit, 10) || 25));
+          const cursor = query.cursor ? decodeCursor(query.cursor) : {};
+          const base = { TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ScanIndexForward: true, Limit: limit };
           const [history, grades] = await Promise.all([
-            documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `ASSIGNMENT#${assignmentId}`, ":prefix": `SUBMISSION_HISTORY#${targetSub}#` }, ScanIndexForward: true })),
-            documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `ASSIGNMENT#${assignmentId}`, ":prefix": `GRADE#${targetSub}#` }, ScanIndexForward: true })),
+            cursor.historyDone ? Promise.resolve({ Items: [], LastEvaluatedKey: undefined }) : documentClient.send(new QueryCommand({ ...base, Limit: Math.ceil(limit / 2), ExpressionAttributeValues: { ":pk": `ASSIGNMENT#${assignmentId}`, ":prefix": `SUBMISSION_HISTORY#${targetSub}#` }, ...(cursor.historyKey ? { ExclusiveStartKey: cursor.historyKey } : {}) })),
+            cursor.gradesDone ? Promise.resolve({ Items: [], LastEvaluatedKey: undefined }) : documentClient.send(new QueryCommand({ ...base, Limit: Math.floor(limit / 2), ExpressionAttributeValues: { ":pk": `ASSIGNMENT#${assignmentId}`, ":prefix": `GRADE#${targetSub}#` }, ...(cursor.gradesKey ? { ExclusiveStartKey: cursor.gradesKey } : {}) })),
           ]);
           const events = [...(history.Items ?? []), ...(grades.Items ?? [])].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
-          return successResponse(isStudentSelf ? events.map(studentHistoryView) : events);
+          const historyDone = cursor.historyDone === true || !history.LastEvaluatedKey;
+          const gradesDone = cursor.gradesDone === true || !grades.LastEvaluatedKey;
+          const nextCursor = !historyDone || !gradesDone
+            ? encodeCursor({ historyDone, gradesDone, ...(history.LastEvaluatedKey ? { historyKey: history.LastEvaluatedKey } : cursor.historyKey ? { historyKey: cursor.historyKey } : {}), ...(grades.LastEvaluatedKey ? { gradesKey: grades.LastEvaluatedKey } : cursor.gradesKey ? { gradesKey: cursor.gradesKey } : {}) })
+            : null;
+          return successResponse(isStudentSelf ? events.map(studentHistoryView) : events, { meta: { nextCursor } });
         }
         const submission = (await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION#${targetSub}` }, ConsistentRead: true }))).Item;
         if (!submission) return fail("NOT_FOUND", "Submission not found.", 404);
@@ -199,7 +212,7 @@ export async function handleSubmissionsRoute({ method, path, claims, account, do
     }
     if (path === "/api/v1/quizzes/attempts" && method === "POST") {
       requireRole(account, ["Student"]); const value = clean(body);
-      if (typeof value.quizId !== "string" || !value.quizId.trim() || !value.answers || typeof value.answers !== "object" || Array.isArray(value.answers) || Object.keys(value).some((key) => !["quizId", "answers"].includes(key))) throw new ValidationError("quizId and answers are required.");
+      if (typeof value.quizId !== "string" || !value.quizId.trim() || typeof value.idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(value.idempotencyKey) || !value.answers || typeof value.answers !== "object" || Array.isArray(value.answers) || Object.keys(value).some((key) => !["quizId", "answers", "idempotencyKey"].includes(key))) throw new ValidationError("quizId, idempotencyKey and answers are required.");
       // The trusted curriculum bundle is deployed with the Lambda. Never accept a client-supplied answer key or question snapshot.
       const quiz = curriculumQuizzes.find((item) => item.id === value.quizId);
       if (!quiz) return fail("NOT_FOUND", "Published quiz not found.", 404);
@@ -212,15 +225,27 @@ export async function handleSubmissionsRoute({ method, path, claims, account, do
       });
       if (invalidAnswer) throw new ValidationError("Each quiz answer must be a valid option index.", "answers");
       const questions = quiz.questions.map((question) => ({ questionId: question.id, type: "multiple-choice", answer: trustedQuizKeys[question.id]?.answer, explanation: trustedQuizKeys[question.id]?.explanation || "", points: 1 }));
+      const attemptKey = { PK: `STUDENT#${claims.sub}`, SK: `QUIZATTEMPT#${value.idempotencyKey}` };
+      const existingAttempt = await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: attemptKey, ConsistentRead: true }));
+      if (existingAttempt.Item) {
+        const { PK, SK, userPK, userSK, entityType, results: _privateResults, ...studentAttempt } = existingAttempt.Item;
+        return successResponse({ ...studentAttempt, xpAwarded: 0, alreadySubmitted: true });
+      }
       const graded = autoGrade(questions, value.answers); const now = timestamp(); const attemptId = randomUUID();
       const xpAwarded = Math.round((graded.earned / Math.max(graded.possible, 1)) * 40);
-      const attempt = { PK: `STUDENT#${claims.sub}`, SK: `QUIZATTEMPT#${now}#${attemptId}`, userPK: `USER#${claims.sub}`, userSK: `QUIZATTEMPT#${now}#${attemptId}`, entityType: "QUIZ_ATTEMPT", id: attemptId, quizId: value.quizId, quizTitle: quiz.title, answers: value.answers, grade: { earned: graded.earned, possible: graded.possible }, results: graded.results, status: "graded", createdAt: now, xpAwarded };
+      const attempt = { ...attemptKey, userPK: `USER#${claims.sub}`, userSK: `QUIZATTEMPT#${now}#${attemptId}`, entityType: "QUIZ_ATTEMPT", id: attemptId, idempotencyKey: value.idempotencyKey, quizId: value.quizId, quizTitle: quiz.title, answers: value.answers, grade: { earned: graded.earned, possible: graded.possible }, results: graded.results, status: "graded", createdAt: now, xpAwarded };
       const activity = { PK: `STUDENT#${claims.sub}`, SK: `QUIZ_ACTIVITY#${now}#${attemptId}`, userPK: `USER#${claims.sub}`, userSK: `ACTIVITY#${now}#${attemptId}`, entityType: "ACTIVITY", activityId: attemptId, type: "QUIZ_COMPLETED", quizId: value.quizId, quizTitle: quiz.title, score: graded.earned, total: graded.possible, xp: xpAwarded, createdAt: now };
-      await documentClient.send(new TransactWriteCommand({ TransactItems: [
-        { Put: { TableName: recordsTable(), Item: attempt, ConditionExpression: "attribute_not_exists(PK)" } },
+      try { await documentClient.send(new TransactWriteCommand({ TransactItems: [
+        { Put: { TableName: recordsTable(), Item: attempt, ConditionExpression: "attribute_not_exists(PK) AND attribute_not_exists(SK)" } },
         { Update: { TableName: process.env.ACCOUNTS_TABLE ?? "PlavSkyAccounts", Key: { PK: `ACCOUNT#${claims.sub}`, SK: "PROFILE" }, UpdateExpression: "ADD xp :xp", ConditionExpression: "attribute_exists(PK)", ExpressionAttributeValues: { ":xp": xpAwarded } } },
         { Put: { TableName: recordsTable(), Item: activity, ConditionExpression: "attribute_not_exists(PK)" } },
-      ] }));
+      ] })); } catch (error) {
+        if (!isConflict(error)) throw error;
+        const replay = await documentClient.send(new GetCommand({ TableName: recordsTable(), Key: attemptKey, ConsistentRead: true }));
+        if (!replay.Item) throw error;
+        const { PK, SK, userPK, userSK, entityType, results: _privateResults, ...studentAttempt } = replay.Item;
+        return successResponse({ ...studentAttempt, xpAwarded: 0, alreadySubmitted: true });
+      }
       // A Student may see their submitted answers and score, never the server-side key or grading breakdown.
       const { PK, SK, userPK, userSK, entityType, results: _privateResults, ...studentAttempt } = attempt;
       return successResponse(studentAttempt, { statusCode: 201 });

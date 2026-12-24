@@ -241,3 +241,28 @@
 - `git diff --check`: **passed**.
 - Playwright emitted a non-fatal Node environment warning that `NO_COLOR` is ignored when `FORCE_COLOR` is set. No application/audit findings or test failures remain in this focused run.
 - No live AWS resources were deployed or modified; no Git commit or push was performed.
+
+## 2026-12-24 — AWS Admin Governance, Profile Persistence & Data Integrity
+
+### Implementation
+- Added bounded cursor pagination for Admin-global classroom reads, Admin-global parent-connection reads, Admin/Teacher/Student assignment reads, question-bank reads, assignment submissions, and combined submission/grade history. Teacher-owned and Student-member classroom scoping remains enforced; classroom deletion now drains every roster query page before deleting membership records.
+- Wired Admin classroom archive/restore to `PATCH /api/v1/classrooms/:id`, assignment archive/restore to the assignment PATCH mutation (preserving the prior published/draft state), and Admin Parent–Student status changes to `PATCH /api/v1/parent/connections/:id`. Admin relationship changes conditionally update both relationship mirrors, the approved-parent marker, the uniqueness reservation, and an immutable Admin audit event.
+- Added a deterministic Parent/Student uniqueness reservation in the connection-request transaction. New and legacy active connections are checked across all Parent connection pages before attempting the conditional reservation.
+- Wired AWS profile edits to `PATCH /api/v1/users/me` with `name` translated to `displayName`; the local profile and AuthContext refresh only after the server confirms success. The backend profile PATCH route already existed and was reused.
+- Added backend notification records in domain transactions for assignment publish/submit, grading, Parent connection request/decision, and goal create/update/delete. The AWS client notification repository now returns a Promise with an explicit backend-persistence result rather than a null no-op value.
+- Added stable per-quiz-attempt idempotency keys in the frontend, deterministic attempt keys and conditional attempt creation in DynamoDB, and XP increments in the same transaction. Failed client requests retain the key for retry; replays return the original attempt with zero additional XP.
+- Removed silent empty-history fallbacks so submission-history fetch failures propagate to workspace hydration or the grading action instead of being mistaken for an empty history.
+- Updated regression tests and this project handover. Demo mode remains the default; no Mejin runtime/handler files were changed.
+
+### Remaining AWS Integration Gaps
+- No live AWS deployment or staging integration test was performed by design. Before release, verify DynamoDB IAM permissions, table/index definitions, transaction limits, cursor behavior, and notification delivery against a non-production AWS environment.
+- Admin-global classroom and parent-connection listing currently use bounded DynamoDB scans; a dedicated entity-type GSI would reduce read cost as the records table grows.
+- Assignment publish fan-out uses DynamoDB transaction batches (the assignment update plus up to 99 notifications in the first transaction); later notification batches are separate transactions. A durable outbox/stream worker is the stronger approach for guaranteed fan-out at very large classroom sizes. Goal notifications are capped at 99 recipients per event.
+- The Parent overview endpoint and a few low-level direct repository convenience methods still use single-page reads; the primary workspace hydration and grading-history flows now use the paginated fetch helper.
+
+### Verification (2026-12-24)
+- Regression-focused suites passed after implementation: **66 tests across 5 files**.
+- Full `npm test`: **148 passed / 0 failed across 21 test files**; AWS bundle verification passed (18 JavaScript assets checked, no demo grading modules or markers).
+- `npm run build`: passed in default demo mode (141 modules transformed); `npm run build:aws`: passed (139 modules transformed).
+- `node --check` across every `backend/src/**/*.js`: passed. `git diff --check`: passed.
+- No live AWS resources were deployed or modified; no Git commit or push was performed.

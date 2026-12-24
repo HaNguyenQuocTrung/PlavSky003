@@ -92,7 +92,7 @@ export function createAwsNotificationRepository(client = apiClient) {
   async getUnreadCount() { return (await this.listByUser(null, { unreadOnly: true })).length; },
   async markAsRead(id) { return (await client.patch(`/api/v1/notifications/${encodeURIComponent(String(id))}/read`, {})).data; },
   async markAllAsRead() { return (await client.post("/api/v1/notifications/read-all", {})).data?.markedRead || 0; },
-  async createNotification() { return null; },
+  async createNotification() { return { skipped: true, reason: "Notifications are persisted by authenticated backend domain transactions." }; },
   };
 }
 

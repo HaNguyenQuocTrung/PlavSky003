@@ -36,6 +36,7 @@ export const workspaceMutations = {
   getClassroom: (id) => data(apiClient.get(`/api/v1/classrooms/${pathId(id)}`)),
   createClassroom: (value) => data(apiClient.post("/api/v1/classrooms", value)),
   updateClassroom: (id, value) => data(apiClient.patch(`/api/v1/classrooms/${pathId(id)}`, value)),
+  updateParentConnection: (id, status) => data(apiClient.patch(`/api/v1/parent/connections/${pathId(id)}`, { status })),
   removeClassroomMember: (classroomId, studentSub) => data(apiClient.delete(`/api/v1/classrooms/${pathId(classroomId)}/members/${pathId(studentSub)}`)),
   joinClassroom: (inviteCode) => data(apiClient.post("/api/v1/classrooms/join", { inviteCode: String(inviteCode || "").trim().toUpperCase() })),
   listQuestions: ({ includeArchived = true } = {}) => data(apiClient.get(`/api/v1/questions${includeArchived ? "?includeArchived=true" : ""}`)),
@@ -47,6 +48,7 @@ export const workspaceMutations = {
   updateAssignment: (id, value) => data(apiClient.patch(`/api/v1/assignments/${pathId(id)}`, assignmentPayload(value))),
   publishAssignment: (id) => data(apiClient.patch(`/api/v1/assignments/${pathId(id)}`, { status: "published" })),
   archiveAssignment: (id) => data(apiClient.patch(`/api/v1/assignments/${pathId(id)}`, { status: "archived" })),
+  setAssignmentStatus: (id, status) => data(apiClient.patch(`/api/v1/assignments/${pathId(id)}`, { status })),
   getAssignmentSubmissions: (id) => data(apiClient.get(`/api/v1/assignments/${pathId(id)}/submissions`)),
   getStudentSubmission: (assignmentId, studentSub) => data(apiClient.get(`/api/v1/assignments/${pathId(assignmentId)}/submissions/${pathId(studentSub)}`)),
   getSubmissionHistory: (assignmentId, studentSub) => data(apiClient.get(`/api/v1/assignments/${pathId(assignmentId)}/submissions/${pathId(studentSub)}/history`)),
@@ -57,7 +59,7 @@ export const workspaceMutations = {
     const earned = Object.values(questionGrades).reduce((sum, grade) => sum + Number(grade.score || 0), 0);
     return data(apiClient.patch(`/api/v1/assignments/${pathId(assignmentId)}/submissions/${pathId(studentSub)}/grade`, { questionGrades, ...(Object.keys(questionGrades).length ? { earned } : {}), feedback: String(feedback || "") }));
   },
-  submitQuiz: (quizId, answers) => data(apiClient.post("/api/v1/quizzes/attempts", { quizId, answers })),
+  submitQuiz: (quizId, answers, idempotencyKey = globalThis.crypto?.randomUUID?.() || `quiz-${Date.now()}-${Math.random().toString(36).slice(2)}`) => data(apiClient.post("/api/v1/quizzes/attempts", { quizId, answers, idempotencyKey })),
   getTeacherAnalytics: () => data(apiClient.get("/api/v1/analytics/overview")),
   getClassroomAnalytics: (classroomId) => data(apiClient.get(`/api/v1/analytics/classrooms/${pathId(classroomId)}`)),
   completeLesson: (lessonId) => data(apiClient.put(`/api/v1/learning/progress/${pathId(lessonId)}`, { completed: true })),
@@ -81,4 +83,5 @@ export const workspaceMutations = {
   updateGoal: (id, value) => data(apiClient.patch(`/api/v1/goals/${pathId(id)}`, value)),
   deleteGoal: (id) => data(apiClient.delete(`/api/v1/goals/${pathId(id)}`)),
   updateAccount: (sub, value) => data(apiClient.patch(`/api/v1/admin/accounts/${pathId(sub)}`, value)),
+  updateMyProfile: (value) => data(apiClient.patch("/api/v1/users/me", value)),
 };
