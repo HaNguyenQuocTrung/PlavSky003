@@ -83,7 +83,8 @@ export function CodeExerciseWorkspace({ exerciseId, prompt, initialCode, languag
   const askMejin = () => {
     const currentCode = language === "html" || language === "css" ? `HTML:\n${html}\n\nCSS:\n${css}` : code;
     const message = createCodeHelpPayload({ prompt, code: currentCode, language, results: result });
-    if (sendMessage(message, { ...context, topic: prompt, exerciseId })) setHelpOpen(true);
+    const failingOutput = result.filter((item) => !item.passed).map((item) => `${item.label}: ${item.message}`).join("\n").slice(0, 1200);
+    if (sendMessage(message, { ...context, topic: prompt, exerciseId, language, code: currentCode.slice(0, 2400), failingOutput })) setHelpOpen(true);
   };
   const complete = async () => {
     if (!allPassed || completed) return;

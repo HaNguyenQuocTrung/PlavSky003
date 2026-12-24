@@ -45,8 +45,9 @@ function saveConversationId(userId, scope, conversationId) {
 function lessonContextFrom(value) {
   if (!value || typeof value !== "object") return null;
   const allowed = {};
-  for (const key of ["pathId", "lessonId", "lessonTitle", "topic", "lessonText"]) {
-    if (typeof value[key] === "string") allowed[key] = value[key].slice(0, 1200);
+  const limits = { pathId: 120, lessonId: 120, lessonTitle: 300, topic: 1200, lessonText: 2400, language: 40, exerciseId: 160, code: 2400, failingOutput: 1200 };
+  for (const [key, max] of Object.entries(limits)) {
+    if (typeof value[key] === "string") allowed[key] = value[key].slice(0, max);
   }
   return Object.keys(allowed).length ? allowed : null;
 }
@@ -159,7 +160,7 @@ export function MejinProvider({ children }) {
     const conversationId = readConversationId(currentUserId, scopeKey) || (IS_AWS_MODE ? (globalThis.crypto?.randomUUID?.() || `mejin-${Date.now()}-${Math.random().toString(36).slice(2)}`) : null);
     const body = {
       ...(IS_AWS_MODE ? {
-        messages: [...messages.filter((item) => item.scope === scopeKey), userMessage].slice(-30).map((item) => ({ role: item.role === "mejin" ? "assistant" : "user", content: item.content })),
+        messages: [...messages.filter((item) => item.scope === scopeKey), userMessage].slice(-20).map((item) => ({ role: item.role === "mejin" ? "assistant" : "user", content: item.content })),
         placement: context.lessonId ? "embedded" : "standalone", conversationId, context: lessonContextFrom(context),
       } : { ownerId: currentUserId, mode: "plavsky_tutor", message: content, conversationId, lessonContext: lessonContextFrom(context) }),
     };

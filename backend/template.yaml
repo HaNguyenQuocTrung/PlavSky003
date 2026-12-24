@@ -24,7 +24,7 @@ Parameters:
     Type: String
     Default: ''
     NoEcho: true
-    Description: Optional server-side Mejin provider API key. Leave empty to use the safe local/CI fallback.
+    Description: Required for live Mejin tutoring. Leave empty only for explicit local/demo use; production requests fail closed.
 
 Conditions:
   HasGoogleCredentials: !And
@@ -45,6 +45,7 @@ Globals:
         COGNITO_USER_POOL_ID: !Ref PlavSkyUserPool
         COGNITO_CLIENT_ID: !If [HasGoogleCredentials, !Ref PlavSkyGoogleUserPoolClient, !Ref PlavSkyUserPoolClient]
         MEJIN_API_KEY: !Ref MejinApiKey
+        APP_DATA_MODE: aws
         AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1'
 
 Resources:
@@ -259,6 +260,13 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: '$default'
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+      RouteSettings:
+        'POST /api/v1/mejin/chat':
+          ThrottlingBurstLimit: 5
+          ThrottlingRateLimit: 2
       CorsConfiguration:
         AllowOrigins: [!Ref FrontendBaseUrl]
         AllowHeaders: [authorization, content-type, x-request-id]
