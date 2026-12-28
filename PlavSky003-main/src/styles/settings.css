@@ -103,6 +103,11 @@ html[data-theme="light"] .auth-form .password-strength li:not([data-met="true"])
 .password-strength li[data-met="true"] { color: var(--studio-emerald); }
 .verification-inbox { border-color: color-mix(in srgb, var(--studio-cyan) 45%, var(--studio-border)); }
 .verification-inbox code { color: var(--studio-cyan); font: 700 25px var(--font-mono); letter-spacing: .2em; }
+.verification-form { display: grid; gap: 12px; }
+.verification-form > label,
+.verification-form > .registration-note,
+.verification-form > .form-error { margin: 0; }
+.verification-form > button + button { margin-top: 2px; }
 .google-picker-backdrop { position: fixed; inset: 0; z-index: 1600; display: grid; place-items: center; padding: 18px; background: rgb(0 0 0 / 68%); }
 .google-picker { position: relative; width: min(420px, 100%); padding: 27px; border: 1px solid var(--studio-border); border-radius: 9px; background: var(--studio-panel); color: var(--studio-text); box-shadow: 0 24px 80px rgb(0 0 0 / 40%); }
 .google-picker h3 { margin: 0 35px 7px 0; color: var(--studio-text); }

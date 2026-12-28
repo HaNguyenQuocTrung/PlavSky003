@@ -16,7 +16,10 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
+    "@aws-sdk/lib-dynamodb": "^3.1197.0",
     "@supabase/supabase-js": "^2.119.1",
+    "@vitejs/plugin-react": "latest",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
@@ -25,7 +28,6 @@
     "google-auth-library": "^11.3.4",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
-    "@vitejs/plugin-react": "latest",
     "react": "latest",
     "react-dom": "latest",
     "react-router-dom": "latest",

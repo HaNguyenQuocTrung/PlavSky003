@@ -676,7 +676,7 @@ function AuthForm({ register = false }) {
       {pendingRegistration ? (
         <>
           {!configured && <div className="verification-inbox" role="status"><strong>{t("Demo Verification Inbox", "Hộp thư xác minh bản demo")}</strong><span>{t("Use this one-time code to finish registration:", "Sử dụng mã dùng một lần này để hoàn tất đăng ký:")}</span><code>{otpRecord?.code}</code><small>{t("This demo code is shown locally because no email delivery service is configured.", "Mã demo hiển thị tại đây vì chưa cấu hình dịch vụ gửi email.")}</small></div>}
-          <form onSubmit={submitOtp} noValidate>
+          <form className="verification-form" onSubmit={submitOtp} noValidate>
             <label>{t("6-digit verification code", "Mã xác minh 6 chữ số")}<input aria-label={t("6-digit verification code", "Mã xác minh 6 chữ số")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
             <p className="registration-note">{t(`Code expires in ${Math.max(0, Math.ceil((otpRecord?.expiresAt - clock) / 1000))} seconds.`, `Mã hết hạn sau ${Math.max(0, Math.ceil((otpRecord?.expiresAt - clock) / 1000))} giây.`)}</p>
             {error && <p className="form-error" role="alert">{error}</p>}
