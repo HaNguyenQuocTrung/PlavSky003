@@ -363,17 +363,8 @@ export function LearningPaths() {
             <summary className="curriculum-domain-summary"><span><span className="eyebrow">{tr("CURRICULUM SECTION", "CHỦ ĐỀ HỌC TẬP")}</span><b>{tr(group.label, domainVi[group.label] || group.label)}</b></span><small>{group.items.length} {tr("paths", "lộ trình")}</small></summary>
             {group.items.map((path) => <details className="curriculum-accordion" key={path.id}>
               <summary><span><b>{tr(path.title, path.titleVi)}</b><small>{tr(path.description, path.descriptionVi)}</small></span><span className="curriculum-accordion__progress">{path.lessons.length} {tr("lessons", "bài học")}</span></summary>
-<<<<<<< Updated upstream
-              <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className="node-dot">{index + 1}</span><span>{tr(lesson.title, lesson.titleVi)}</span><small>{lesson.time}</small></Link>)}</div>
-<<<<<<< HEAD
-              <div className="curriculum-accordion__footer"><Link to={`/learning-paths/${path.id}`}>{tr("Open full progression", "Mở toàn bộ lộ trình")} →</Link></div>
-=======
-              <div className="curriculum-accordion__footer"><Link to={`/learning-paths/${path.id}`}>Open full progression →</Link></div>
-=======
               <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => { const complete = (state.progress[path.id] || []).includes(lesson.id); return <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className={`node-dot${complete ? " is-complete" : ""}`}>{complete ? "✓" : index + 1}</span><span>{tr(lesson.title, lesson.titleVi)}</span><small>{complete ? tr("Completed", "Đã hoàn thành") : lesson.time}</small></Link>; })}</div>
               <div className="curriculum-accordion__footer"><Link to={`/learning-paths/${path.id}`}>{tr("Open full progression", "Mở toàn bộ lộ trình")} →</Link></div>
->>>>>>> Stashed changes
->>>>>>> origin/Tung-branch2
             </details>)}
           </details>
         ))
@@ -516,34 +507,32 @@ export function Lesson() {
   selectedRef.current = selected;
   const completeAndContinue = async () => {
     if (!path || !lesson) return;
-<<<<<<< HEAD
     if (!(state.progress[id] || []).includes(lesson.id)) {
       setCompleting(true);
-      const result = await completeLesson(id, lesson.id);
-      setCompleting(false);
-      if (result?.error) { setCompletionError(result.error); return; }
-    }
-    setCompletionError("");
-=======
-<<<<<<< Updated upstream
-    if (!(state.progress[id] || []).includes(lesson.id)) completeLesson(id, lesson.id);
->>>>>>> origin/Tung-branch2
-    const nextLesson = path.lessons[index + 1];
-    nav(nextLesson ? `/learning-paths/${id}/lessons/${nextLesson.id}` : `/learning-paths/${id}`);
-=======
-    if (!(state.progress[id] || []).includes(lesson.id)) {
-      setCompleting(true);
-      const result = await completeLesson(id, lesson.id);
-      setCompleting(false);
-      if (result?.error) { setCompletionError(result.error); return; }
+      setCompletionError("");
+      try {
+        const result = await completeLesson(id, lesson.id);
+        if (result?.error) {
+          setCompletionError(result.error);
+          return;
+        }
+      } catch (error) {
+        setCompletionError(error?.message || "Could not save lesson progress.");
+        return;
+      } finally {
+        setCompleting(false);
+      }
     }
     setCompletionError("");
     const currentIndex = path.lessons.findIndex((item) => item.id === lesson.id);
+    if (currentIndex < 0) {
+      setCompletionError("Could not locate this lesson in the learning path.");
+      return;
+    }
     const nextLesson = path.lessons[currentIndex + 1];
     nav(nextLesson
       ? `/learning-paths/${id}/lessons/${nextLesson.id}`
       : "/learning-paths");
->>>>>>> Stashed changes
   };
   useEffect(() => {
     const handler = (e) => {
