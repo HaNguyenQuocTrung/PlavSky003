@@ -9,7 +9,7 @@ import {
 } from "react-router-dom";
 import { Logo } from "../components/BrandLogo";
 import { useDemo } from "../context/DemoContext";
-import { MejinWidget } from "../components/MejinChat";
+import { PlavSkyAIWidget } from "../components/PlavSkyAIChat";
 import { GlobalFeedback } from "../components/GlobalFeedback";
 import { SettingsDrawer } from "../components/SettingsDrawer";
 import { useSettings, useUiText } from "../context/SettingsContext";
@@ -21,7 +21,7 @@ import { useGoals } from "../context/GoalsContext";
 import { IS_AWS_MODE } from "../config/appMode";
 const navTranslationKeys = {
   Overview: "overview", Classrooms: "classrooms", Assignments: "assignments",
-  "My Goals": "goals", "Learning paths": "learningPaths", "Mejin AI Tutor": "mejin",
+  "My Goals": "goals", "Learning paths": "learningPaths", "PlavSky AI": "ai",
   Practice: "practice", Quizzes: "quizzes", Progress: "progress", History: "history",
   Accounts: "accounts", "Parent–Student Connections": "connections", Questions: "questions",
   Feedback: "feedback", "Registration Codes": "registrationCodes", "Activity History": "activity",
@@ -34,7 +34,7 @@ const navIconPaths = {
   Assignments: "M8 4h8l4 4v13H4V4h4m0-1v6h8V3m-8 9h8m-8 4h8",
   "My Goals": "M12 3v18m-9-9h18M5.6 5.6l12.8 12.8m0-12.8L5.6 18.4",
   "Learning paths": "M4 19V5m0 14h16M8 15l4-5 3 3 5-7",
-  "Mejin AI Tutor": "M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1M9 9h6v6H9z",
+  "PlavSky AI": "M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1M9 9h6v6H9z",
   Practice: "m4 17 5-5 3 3 7-8m-5 0h5v5",
   Quizzes: "M9 11l2 2 4-4m5 3a8 8 0 1 1-16 0 8 8 0 0 1 16 0z",
   Progress: "M3 12a9 9 0 1 0 9-9v9zM12 3v9h9",
@@ -60,7 +60,7 @@ const studentNav = [
   ["/assignments", "Assignments", "▣"],
   ["/goals", "My Goals", "◎"],
   ["/learning-paths", "Learning paths", "◫"],
-  ["/mejin", "Mejin AI Tutor", "✦"],
+  ["/ai", "PlavSky AI", "✦"],
   ["/practice", "Practice", "⌁"],
   ["/quizzes", "Quizzes", "✓"],
   ["/progress", "Progress", "◔"],
@@ -69,7 +69,7 @@ const studentNav = [
 const roleNav = {
   Teacher: [
     ["/dashboard", "Overview", "⌂"],
-    ["/mejin", "Mejin AI Tutor", "✦"],
+    ["/ai", "PlavSky AI", "✦"],
     ["/classrooms", "Classrooms", "▦"],
     ["/question-bank", "Question Bank", "▤"],
     ["/assignments", "Assignments", "▣"],
@@ -77,7 +77,7 @@ const roleNav = {
   ],
   Parent: [
     ["/dashboard", "Overview", "⌂"],
-    ["/mejin", "Mejin AI Tutor", "✦"],
+    ["/ai", "PlavSky AI", "✦"],
     ["/parent/connections", "Student connections", "♙"],
     ["/parent/progress", "Learning overview", "◔"],
     ["/parent/assignments", "Assignments", "▣"],
@@ -93,6 +93,7 @@ const roleNav = {
     ["/admin/feedback", "Feedback", "✦"],
     ["/admin/registration-codes", "Registration Codes", "▤"],
     ["/admin/activity", "Activity History", "◷"],
+    ["/admin/ai", "PlavSky AI", "✦"],
   ],
 };
 
@@ -114,7 +115,7 @@ const searchLabels = {
   Assignments: ["Assignments", "Bài tập"],
   "My Goals": ["My Goals", "Mục tiêu của tôi"],
   "Learning paths": ["Learning paths", "Lộ trình học"],
-  "Mejin AI Tutor": ["Mejin AI Tutor", "Gia sư AI Mejin"],
+  "PlavSky AI": ["PlavSky AI", "Trợ lý AI PlavSky"],
   Practice: ["Practice", "Luyện tập"],
   Quizzes: ["Quizzes", "Bài kiểm tra"],
   Progress: ["Progress", "Tiến độ"],
@@ -175,7 +176,7 @@ export function AppLayout() {
   const topbarToolsRef = useRef(null);
   const workspaceSearchRef = useRef(null);
   const handledNotificationNonce = useRef(null);
-  const [mejinOpen, setMejinOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -213,19 +214,19 @@ export function AppLayout() {
   useEffect(() => {
     const closePopovers = (event) => {
       if (event.key === "Escape") {
-        setMejinOpen(false);
+        setAiOpen(false);
         setFeedbackOpen(false);
       }
     };
     const closeOnOutsideClick = (event) => {
       if (
         topbarToolsRef.current?.contains(event.target) &&
-        !event.target.closest(".mejin-widget, .global-feedback")
+        !event.target.closest(".plavsky-ai-widget, .global-feedback")
       ) {
-        setMejinOpen(false);
+        setAiOpen(false);
         setFeedbackOpen(false);
       } else if (!topbarToolsRef.current?.contains(event.target)) {
-        setMejinOpen(false);
+        setAiOpen(false);
         setFeedbackOpen(false);
       }
     };
@@ -460,10 +461,10 @@ export function AppLayout() {
           <div className="topbar-tools" ref={topbarToolsRef}>
             <NotificationBell userEmail={state.profile.email} role={role} />
             {role === "Student" && (
-              <MejinWidget
-                open={mejinOpen}
+              <PlavSkyAIWidget
+                open={aiOpen}
                 onOpenChange={(nextOpen) => {
-                  setMejinOpen(nextOpen);
+                  setAiOpen(nextOpen);
                   if (nextOpen) setFeedbackOpen(false);
                 }}
               />
@@ -472,7 +473,7 @@ export function AppLayout() {
               open={feedbackOpen}
               onOpenChange={(nextOpen) => {
                 setFeedbackOpen(nextOpen);
-                if (nextOpen) setMejinOpen(false);
+                if (nextOpen) setAiOpen(false);
               }}
             />
             <div className="settings-top-profile">

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useMejin } from "../context/MejinContext";
+import { usePlavSkyAI } from "../context/PlavSkyAIContext";
 import { useUiText } from "../context/SettingsContext";
 import { createCodeHelpPayload, getExerciseHint, getStarterTemplate, loadDemoCodeEvaluator } from "../services/codeExercise";
-import { MejinChat } from "./MejinChat";
+import { PlavSkyAIChat } from "./PlavSkyAIChat";
 import { useDemo } from "../context/DemoContext";
 import { IS_AWS_MODE } from "../config/appMode";
 import { workspaceMutations } from "../repositories/workspaceMutations";
@@ -40,7 +40,7 @@ export function CodeExerciseWorkspace({ exerciseId, prompt, initialCode, languag
   const [completionError, setCompletionError] = useState("");
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState([]);
-  const { sendMessage, typing } = useMejin(context);
+  const { sendMessage, typing } = usePlavSkyAI(context);
   const allPassed = result.length > 0 && result.every((item) => item.passed);
   const alreadyCompleted = completed || (state.practiceCompletions || []).includes(exerciseId) || (state.history || []).some((item) => item.exerciseId === exerciseId || String(item.id || "").includes(exerciseId));
   const practiceDays = [...new Set((state.history || []).filter((item) => item.type === "PRACTICE_COMPLETED").map((item) => new Date(item.date).toDateString()))].map((day) => new Date(day).getTime()).sort((a, b) => b - a);
@@ -80,7 +80,7 @@ export function CodeExerciseWorkspace({ exerciseId, prompt, initialCode, languag
       setChecking(false);
     }
   };
-  const askMejin = () => {
+  const askPlavSkyAI = () => {
     const currentCode = language === "html" || language === "css" ? `HTML:\n${html}\n\nCSS:\n${css}` : code;
     const message = createCodeHelpPayload({ prompt, code: currentCode, language, results: result });
     const failingOutput = result.filter((item) => !item.passed).map((item) => `${item.label}: ${item.message}`).join("\n").slice(0, 1200);
@@ -101,10 +101,10 @@ export function CodeExerciseWorkspace({ exerciseId, prompt, initialCode, languag
       <label>{t("CSS", "CSS")}<textarea spellCheck="false" aria-label="CSS code" value={css} onChange={(event) => { setCss(event.target.value); setChecked(false); setResult([]); }} /></label>
       <div className="code-exercise__preview"><b>{t("Live preview", "Xem trước trực tiếp")}</b><iframe title={t("HTML and CSS preview", "Bản xem trước HTML và CSS")} sandbox="" referrerPolicy="no-referrer" srcDoc={createPreviewDocument(html, css)} /></div>
     </div> : <label className="code-exercise__editor">{t("Your code", "Mã nguồn của bạn")}<textarea spellCheck="false" value={code} onChange={(event) => { setCode(event.target.value); setChecked(false); setResult([]); }} /></label>}
-    <div className="code-exercise__actions"><button type="button" onClick={runChecks} disabled={checking}>{checking ? t("Checking…", "Đang kiểm tra…") : t("Run checks", "Chạy kiểm thử")}</button><button type="button" className="secondary" onClick={() => setHintOpen((open) => !open)} aria-expanded={hintOpen}>{t("Hint", "Gợi ý")}</button><button type="button" className="secondary" onClick={askMejin} disabled={typing}>{t("Ask Mejin about my code", "Hỏi Mejin về mã nguồn")}</button></div>
+    <div className="code-exercise__actions"><button type="button" onClick={runChecks} disabled={checking}>{checking ? t("Checking…", "Đang kiểm tra…") : t("Run checks", "Chạy kiểm thử")}</button><button type="button" className="secondary" onClick={() => setHintOpen((open) => !open)} aria-expanded={hintOpen}>{t("Hint", "Gợi ý")}</button><button type="button" className="secondary" onClick={askPlavSkyAI} disabled={typing}>{t("Ask PlavSky AI about my code", "Hỏi PlavSky AI về mã nguồn")}</button></div>
     {!checked && completionError && <p className="code-exercise__error" role="alert" aria-live="assertive">{completionError}</p>}
     {hintOpen && <p className="code-exercise__hint" role="note">{t(...getExerciseHint(language))}</p>}
     {checked && <div className="code-exercise__results" role="status" aria-live="polite"><h4>{t("Test results", "Kết quả kiểm thử")} · {result.filter((item) => item.passed).length}/{result.length}</h4>{result.map((item) => <div className={`code-exercise__test ${item.passed ? "is-passed" : "is-failed"}`} key={item.id}><b>{item.passed ? "✓" : "!"} {t(item.label, item.labelVi)}</b><span>{item.passed ? t("Passed", "Đạt") : t(item.message, item.messageVi)}</span></div>)}{completionError && <p className="code-exercise__error" role="alert" aria-live="assertive">{completionError}</p>}{allPassed && <><button type="button" onClick={complete} disabled={alreadyCompleted}>{alreadyCompleted ? t("Completion saved", "Đã lưu hoàn thành") : t("Complete exercise · +10 XP", "Hoàn thành bài tập · +10 XP")}</button>{alreadyCompleted && <p className="code-exercise__badge"><span aria-hidden="true">✦</span> {t("Practice Starter badge earned", "Đã nhận huy hiệu Khởi đầu luyện tập")}</p>}{derivedStreak >= 3 && <p className="code-exercise__badge">✦ {t(`${derivedStreak}-day practice streak`, `Chuỗi luyện tập ${derivedStreak} ngày`)}</p>}</>}</div>}
-    {helpOpen && <div className="code-exercise__mejin"><MejinChat compact context={{ ...context, topic: prompt, exerciseId }} onClose={() => setHelpOpen(false)} /></div>}
+    {helpOpen && <div className="code-exercise__plavsky-ai"><PlavSkyAIChat compact context={{ ...context, topic: prompt, exerciseId }} onClose={() => setHelpOpen(false)} /></div>}
   </section>;
 }

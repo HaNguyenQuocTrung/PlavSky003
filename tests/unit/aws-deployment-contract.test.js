@@ -8,6 +8,7 @@ describe("AWS deployment contract", () => {
   const cognito = read("src/services/cognitoAuth.js");
   const authContext = read("src/context/AuthContext.jsx");
   const appMode = read("src/config/appMode.js");
+  const aiContext = read("src/context/PlavSkyAIContext.jsx");
 
   it("keeps Cognito callback and authorization-code token exchange on the same frontend route", () => {
     expect(cognito).toContain('const redirect = `${window.location.origin}/login`;');
@@ -92,8 +93,68 @@ describe("AWS deployment contract", () => {
     expect(sam).toContain("COGNITO_CLIENT_ID: !If [HasGoogleCredentials, !Ref PlavSkyGoogleUserPoolClient, !Ref PlavSkyUserPoolClient]");
     expect(sam).toContain("audience: !If [HasGoogleCredentials, [!Ref PlavSkyUserPoolClient, !Ref PlavSkyGoogleUserPoolClient], [!Ref PlavSkyUserPoolClient]]");
     expect(sam).toMatch(/GoogleClientSecret:[\s\S]*?Default: ''[\s\S]*?NoEcho: true/);
-    expect(sam).toMatch(/MejinApiKey:[\s\S]*?NoEcho: true/);
+    expect(sam).toMatch(/GeminiApiKey:[\s\S]*?NoEcho: true/);
+    expect(sam).toContain("GEMINI_API_KEY: !Ref GeminiApiKey");
+    expect(sam).toContain("GEMINI_MODEL: !Ref GeminiModel");
+    expect(sam).toContain("Default: gemini-2.5-flash");
+    expect(sam).toMatch(/PlavSkyApiFunction:[\s\S]*?GEMINI_API_KEY: !Ref GeminiApiKey[\s\S]*?GEMINI_MODEL: !Ref GeminiModel/);
+    expect(sam).not.toMatch(/NotificationOutboxWorkerFunction:[\s\S]*?GEMINI_API_KEY/);
+    expect(sam).not.toMatch(/MEJIN_API_(?:KEY|SECRET)/);
     expect(sam).not.toMatch(/PlavSkyApiLogGroup:[\s\S]*?DependsOn:/);
+  });
+
+  it("keeps both authenticated AI API aliases throttled and migrates AWS clients to the canonical path", () => {
+    expect(sam).toMatch(/'POST \/api\/v1\/mejin\/chat':[\s\S]*?ThrottlingBurstLimit: 5[\s\S]*?ThrottlingRateLimit: 2[\s\S]*?'POST \/api\/v1\/ai\/chat':[\s\S]*?ThrottlingBurstLimit: 5[\s\S]*?ThrottlingRateLimit: 2/);
+    expect(aiContext).toContain('apiClient.post("/api/v1/ai/chat"');
+    expect(aiContext).not.toContain('apiClient.post("/api/v1/mejin/chat"');
+    expect(aiContext).toContain("if (!IS_AWS_MODE)");
+    expect(aiContext).toContain('setStatus(IS_AWS_MODE ? "error" : "offline")');
+  });
+
+  it("keeps Admin AI configuration behind the authenticated API and never places provider credentials in the UI", () => {
+    const handler = read("backend/src/handler.js");
+    const configDomain = read("backend/src/domains/aiConfig.js");
+    const adminUi = read("src/pages/AdminAISettings.jsx");
+    expect(sam).toContain("DefaultAuthorizer: CognitoJwtAuthorizer");
+    expect(handler).toContain("handleAIConfigRoute");
+    expect(configDomain).toContain('requireRole(account, ["Admin"])');
+    expect(configDomain).toContain("AI_MODEL_ALLOWLIST.includes(value.model)");
+    expect(adminUi).toContain('/api/v1/admin/ai-config');
+    expect(adminUi).not.toContain("GEMINI_API_KEY:");
+    expect(adminUi).not.toContain("GEMINI_API_KEY");
+    expect(adminUi).not.toContain("apiKey");
+    expect(adminUi).toContain('"Demo preview only. No backend settings were changed."');
+    expect(sam).toMatch(/Sid: RecordsDataAccess[\s\S]*?dynamodb:GetItem[\s\S]*?dynamodb:PutItem[\s\S]*?!GetAtt PlavSkyRecords.Arn/);
+  });
+
+  it("defines safe-default AI governance metrics and disabled-by-default alarms", () => {
+    const governance = read("backend/src/domains/aiGovernance.js");
+    expect(sam).toMatch(/EnableAIGovernanceAlarms:[\s\S]*?Default: 'false'[\s\S]*?AllowedValues: \['true', 'false'\]/);
+    expect(sam).toMatch(/AIBudgetRejectedMetricFilter:[\s\S]*?MetricNamespace: PlavSky\/AI[\s\S]*?MetricName: BudgetRejected/);
+    expect(sam).toMatch(/AIRateLimitRejectedMetricFilter:[\s\S]*?MetricNamespace: PlavSky\/AI[\s\S]*?MetricName: RateLimitRejected/);
+    expect(sam).toMatch(/AIBudgetRejectedAlarm:[\s\S]*?ActionsEnabled: !If \[AIGovernanceAlarmsEnabled, true, false\]/);
+    expect(sam).toMatch(/AIRateLimitRejectedAlarm:[\s\S]*?ActionsEnabled: !If \[AIGovernanceAlarmsEnabled, true, false\]/);
+    expect(governance).toContain("TransactWriteCommand");
+    expect(governance).toContain("AI_USAGE#GLOBAL");
+    expect(governance).toContain("AI_AUDIT#");
+  });
+
+  it("keeps CloudWatch AI metric filters tied to sanitized markers and documents retention/notification gaps", () => {
+    const governance = read("backend/src/domains/aiGovernance.js");
+    const aiDomain = read("backend/src/domains/mejin.js");
+    const runbook = read("backend/README.md");
+    expect(sam).toMatch(/PlavSkyApiLogGroup:[\s\S]*?RetentionInDays: 30/);
+    expect(sam).toMatch(/AIBudgetRejectedMetricFilter:[\s\S]*?FilterPattern: '"PLAVSKY_AI_BUDGET_REJECTED"'/);
+    expect(sam).toMatch(/AIRateLimitRejectedMetricFilter:[\s\S]*?FilterPattern: '"PLAVSKY_AI_RATE_LIMIT_REJECTED"'/);
+    expect(aiDomain).toContain('console.info("PLAVSKY_AI_BUDGET_REJECTED")');
+    expect(aiDomain).toContain('console.info("PLAVSKY_AI_RATE_LIMIT_REJECTED")');
+    expect(governance).toContain("400 * 24 * 60 * 60");
+    expect(governance).toContain('"CONFIG_UPDATED", "BUDGET_REJECTED", "RATE_LIMIT_REJECTED"');
+    expect(runbook).toContain("400 days");
+    expect(runbook).toContain("30 days");
+    expect(runbook).toContain("no SNS/AlarmActions target is declared");
+    expect(sam).not.toMatch(/AIBudgetRejectedAlarm:[\s\S]*?AlarmActions:/);
+    expect(sam).not.toMatch(/AIRateLimitRejectedAlarm:[\s\S]*?AlarmActions:/);
   });
 
   it("declares sparse Admin global-read GSIs and DynamoDB TTL for quota/outbox records", () => {

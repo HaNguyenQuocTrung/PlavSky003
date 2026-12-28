@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useMejin } from "../context/MejinContext";
+import { usePlavSkyAI } from "../context/PlavSkyAIContext";
 import { useUiText } from "../context/SettingsContext";
 const defaultPrompts = [
   ["Give me a coding example.", "Cho tôi một ví dụ lập trình."],
@@ -8,8 +8,8 @@ const defaultPrompts = [
   ["Explain this concept simply.", "Giải thích khái niệm này một cách đơn giản."],
   ["Quiz me on this lesson.", "Kiểm tra kiến thức của tôi về bài học này."],
 ];
-export function MejinChat({ compact = false, onClose, context = {} }) {
-  const { messages, typing, status, error, failedMessage, sendMessage, retryLastMessage } = useMejin(context);
+export function PlavSkyAIChat({ compact = false, onClose, context = {} }) {
+  const { messages, typing, status, error, failedMessage, sendMessage, retryLastMessage } = usePlavSkyAI(context);
   const uiText = useUiText();
   const [draft, setDraft] = useState("");
   const messagesContainer = useRef(null);
@@ -37,47 +37,47 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
   };
   return (
     <section
-      className={`mejin-chat ${compact ? "mejin-compact" : ""}`}
-      aria-label={uiText("Mejin AI tutor chat", "Trò chuyện với gia sư AI Mejin")}
+      className={`plavsky-ai-chat ${compact ? "plavsky-ai-compact" : ""}`}
+      aria-label={uiText("PlavSky AI chat", "Trò chuyện với PlavSky AI")}
     >
-      <header className="mejin-chat-head">
+      <header className="plavsky-ai-chat-head">
         <div>
-          <span className="mejin-spark">✦</span>
+          <span className="plavsky-ai-spark">✦</span>
           <span>
-            <b>Mejin</b>
-            <small>{uiText("AI Tutor", "Gia sư AI")} · {status === "connecting" ? uiText("Thinking…", "Đang suy nghĩ…") : status === "ready" ? uiText("Connected", "Đã kết nối") : status === "offline" ? uiText("Offline guidance", "Hướng dẫn ngoại tuyến") : uiText("Available", "Sẵn sàng")}</small>
+            <b>PlavSky AI</b>
+            <small>{uiText("AI Tutor", "Gia sư AI")} · {status === "connecting" ? uiText("Thinking…", "Đang suy nghĩ…") : status === "ready" ? uiText("Connected", "Đã kết nối") : status === "offline" ? uiText("Offline guidance", "Hướng dẫn ngoại tuyến") : status === "error" ? uiText("Unavailable", "Không khả dụng") : uiText("Available", "Sẵn sàng")}</small>
           </span>
         </div>
         {compact ? (
           <div>
-            <Link to="/mejin" aria-label={uiText("Open full Mejin page", "Mở trang Mejin đầy đủ")}>
+            <Link to="/ai" aria-label={uiText("Open full PlavSky AI page", "Mở trang PlavSky AI đầy đủ")}>
               ↗
             </Link>
-            <button type="button" onClick={onClose} aria-label={uiText("Close Mejin chat", "Đóng trò chuyện Mejin")}>
+            <button type="button" onClick={onClose} aria-label={uiText("Close PlavSky AI chat", "Đóng trò chuyện PlavSky AI")}>
               ×
             </button>
           </div>
         ) : null}
       </header>
-      <div ref={messagesContainer} className="mejin-messages" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">
+      <div ref={messagesContainer} className="plavsky-ai-messages" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text">
         {messages.length === 0 ? (
-          <div className="mejin-empty">
+          <div className="plavsky-ai-empty">
             <span>✦</span>
             <h3>{uiText("What are you learning?", "Bạn đang học gì?")}</h3>
             <p>
-              {uiText("Ask Mejin for a simpler explanation, a small example, or a helpful next step.", "Hãy hỏi Mejin để được giải thích dễ hiểu hơn, xem ví dụ ngắn hoặc nhận gợi ý cho bước tiếp theo.")}
+              {uiText("Ask PlavSky AI for a simpler explanation, a small example, or a helpful next step.", "Hãy hỏi PlavSky AI để được giải thích dễ hiểu hơn, xem ví dụ ngắn hoặc nhận gợi ý cho bước tiếp theo.")}
             </p>
           </div>
         ) : (
           messages.map((message) => (
             <div className={`message ${message.role}`} key={message.id}>
-              <span>{message.role === "mejin" ? "M" : uiText("You", "Bạn")}</span>
-              <p>{message.content}{message.source === "offline" ? <small className="mejin-message-source">{uiText("Local fallback guidance", "Hướng dẫn dự phòng cục bộ")}</small> : null}</p>
+              <span>{message.role === "assistant" ? "M" : uiText("You", "Bạn")}</span>
+              <p>{message.content}{message.source === "offline" ? <small className="plavsky-ai-message-source">{uiText("Local fallback guidance", "Hướng dẫn dự phòng cục bộ")}</small> : null}</p>
             </div>
           ))
         )}
         {typing && (
-          <div className="message mejin typing" role="status" aria-label={uiText("Mejin is preparing a response", "Mejin đang chuẩn bị phản hồi")}>
+          <div className="message assistant typing" role="status" aria-label={uiText("PlavSky AI is preparing a response", "PlavSky AI đang chuẩn bị phản hồi")}>
             <span>M</span>
             <p>
               <i />
@@ -87,8 +87,8 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
           </div>
         )}
       </div>
-      {error && <div className="mejin-status" role="status"><span>{error}</span>{failedMessage && <button type="button" disabled={typing} onClick={() => { if (retryLastMessage()) setDraft(""); }}>{uiText("Retry", "Thử lại")}</button>}</div>}
-      <div className="mejin-composer">
+      {error && <div className="plavsky-ai-status" role="status"><span>{error}</span>{failedMessage && <button type="button" disabled={typing} onClick={() => { if (retryLastMessage()) setDraft(""); }}>{uiText("Retry", "Thử lại")}</button>}</div>}
+      <div className="plavsky-ai-composer">
         {!compact && messages.length === 0 ? (
           <div className="prompt-chips">
             {prompts.map(([promptEn, promptVi]) => {
@@ -107,11 +107,11 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
             })}
           </div>
         ) : null}
-        <p className="mejin-keyboard-hint">{uiText("Enter to send · Shift+Enter for a new line", "Nhấn Enter để gửi · Shift+Enter để xuống dòng")}</p>
-        <form className="mejin-compose" onSubmit={submit}>
+        <p className="plavsky-ai-keyboard-hint">{uiText("Enter to send · Shift+Enter for a new line", "Nhấn Enter để gửi · Shift+Enter để xuống dòng")}</p>
+        <form className="plavsky-ai-compose" onSubmit={submit}>
           <textarea
-            aria-label={uiText("Message Mejin", "Tin nhắn gửi Mejin")}
-            placeholder={uiText("Ask Mejin a question...", "Đặt câu hỏi cho Mejin...")}
+            aria-label={uiText("Message PlavSky AI", "Tin nhắn gửi PlavSky AI")}
+            placeholder={uiText("Ask PlavSky AI a question...", "Đặt câu hỏi cho PlavSky AI...")}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={keyDown}
@@ -125,23 +125,23 @@ export function MejinChat({ compact = false, onClose, context = {} }) {
     </section>
   );
 }
-export function MejinWidget({ open: controlledOpen, onOpenChange }) {
+export function PlavSkyAIWidget({ open: controlledOpen, onOpenChange }) {
   const uiText = useUiText();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = onOpenChange ?? setInternalOpen;
   return (
-    <div className="mejin-widget">
-      {open && <MejinChat compact onClose={() => setOpen(false)} />}
+    <div className="plavsky-ai-widget">
+      {open && <PlavSkyAIChat compact onClose={() => setOpen(false)} />}
       <button
         type="button"
-        className="mejin-fab"
+        className="plavsky-ai-fab"
         onClick={() => setOpen(!open)}
-        aria-label={open ? uiText("Close Mejin quick chat", "Đóng trò chuyện nhanh Mejin") : uiText("Open Mejin quick chat", "Mở trò chuyện nhanh Mejin")}
+        aria-label={open ? uiText("Close PlavSky AI quick chat", "Đóng trò chuyện nhanh PlavSky AI") : uiText("Open PlavSky AI quick chat", "Mở trò chuyện nhanh PlavSky AI")}
         aria-expanded={open}
       >
         <span>{open ? "×" : "✦"}</span>
-        <b>Mejin</b>
+        <b>PlavSky AI</b>
       </button>
     </div>
   );

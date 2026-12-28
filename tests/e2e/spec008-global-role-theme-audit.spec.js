@@ -85,7 +85,7 @@ test("lesson quiz submission returns to PathDetail without crashing and lesson s
   await page.goto("/learning-paths/html-css/lessons/html-foundations");
   await expect(page.locator(".lesson-workspace__theory")).toBeVisible();
   await expect(page.locator(".lesson-workspace__practice")).toBeVisible();
-  await expect(page.locator(".lesson-mejin")).toHaveCount(0);
+  await expect(page.locator(".lesson-plavsky-ai")).toHaveCount(0);
   await expect(page.locator(".lesson-workspace__options .lesson-workspace__option")).toHaveCount(4);
   await page.locator(".lesson-workspace__option").first().click();
   await page.getByRole("button", { name: /SUBMIT/ }).click();

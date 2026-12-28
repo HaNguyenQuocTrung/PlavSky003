@@ -1,4 +1,5 @@
 # Feature Specification — PlavSky & Mejin AI Tutor Integration
+> **Architecture/status superseded (2026-12-28):** The original standalone tutor-service proxy proposal and acceptance status below are preserved as historical chronology, not the current release checklist. PlavSky now uses the centrally managed Gemini backend and Phase 1–5 contracts. See `AI_TUTOR_BACKEND_CONTRACT.md`, `backend/README.md`, and `docs/audits/PLAVSKY_DEFAULT_AI_AUDIT.md` for current behavior and staging acceptance.
 
 > This document defines user-visible outcomes only. Technical architecture and implementation choices belong in `PLAN.md` and remain non-executable until the specification is approved.
 
@@ -35,7 +36,7 @@
 - Use a consistent Socratic tutoring approach that teaches concepts without supplying direct answers to active quizzes, checks, or challenges.
 - Keep conversations private to the signed-in account and the applicable lesson context.
 - Show clear connection, loading, empty, offline, unavailable, and recovery states.
-- Preserve normal PlavSky lesson, practice, quiz, and navigation behavior when the Mejin service is unavailable or not configured.
+- Preserve normal PlavSky lesson, practice, quiz, and navigation behavior when the Gemini API is unavailable or not configured.
 
 ### Out of scope
 
@@ -80,7 +81,7 @@ Include empty, loading, error, offline, retry, success, and permission-denied st
 - **AC-05:** Given a request for a direct answer to an active quiz, knowledge check, or challenge, when Mejin responds, then it withholds the answer and provides a relevant hint, conceptual explanation, or guiding question.
 - **AC-06:** Given two different authenticated accounts, when each opens Mejin, then neither account can retrieve or continue the other's conversations.
 - **AC-07:** Given a user returns to the same account and lesson, when the user reopens that conversation, then the active conversation continues with the correct user and lesson association.
-- **AC-08:** Given the Mejin service is unconfigured, unreachable, offline, timed out, or returns an invalid response, when the user sends a message, then a clear recoverable state and local fallback guidance appear and the user can continue using PlavSky.
+- **AC-08:** Given the Gemini API key is unconfigured, unreachable, offline, timed out, or returns an invalid response, when the user sends a message, then a clear recoverable state and local fallback guidance appear and the user can continue using PlavSky.
 - **AC-09:** Given a service failure during a lesson, when the user continues learning, then lesson content, navigation, practice, and assessment interactions remain usable.
 - **AC-10:** Given a user signs out or changes account, when another account signs in, then the previous account's active conversation cannot appear in the new account's tutor view.
 - **AC-11:** Given any tutor conversation, when it is displayed, then user and Mejin messages are distinguishable, loading and error states are announced, and the composer remains operable by keyboard and on mobile.
@@ -99,10 +100,10 @@ Include empty, loading, error, offline, retry, success, and permission-denied st
 
 | ID | Question / assumption | Owner | Resolution needed by |
 |---|---|---|---|
-| Q-01 | Confirm when and where the tutor will be available in the production learning experience. | Product / service owner | Before production release |
-| Q-02 | Confirm how a user's account is verified so private conversations remain private. | Security / service owner | Before production release |
-| Q-03 | Confirm that users can continue a previous conversation and start a new one. | Service owner | Before production release |
-| Q-04 | Confirm what lesson material the tutor may use and how active assessment answers are protected. | Product / service owner | Before production release |
+| Q-01 | Confirm when and where the tutor will be available in the production learning experience. | Product owner | Before production release |
+| Q-02 | Confirm how a user's account is verified so private conversations remain private. | Security owner | Before production release |
+| Q-03 | Confirm that users can continue a previous conversation and start a new one. | Project owner | Before production release |
+| Q-04 | Confirm what lesson material the tutor may use and how active assessment answers are protected. | Product owner | Before production release |
 | Q-05 | Confirm the local fallback's permitted scope and copy, including whether the existing local preview response behavior remains as a fallback. | Product owner | Before plan approval |
 
 ## 10. Specification sign-off

@@ -7,7 +7,7 @@ const lessons = {
   css: "CSS works best when layout and styling are separated in your mind: first choose the layout model, then refine spacing, type, and color.",
 };
 
-export function createMejinResponse(message, context = {}, language = "EN") {
+export function createOfflineLearningHint(message, context = {}, language = "EN") {
   const text = message.trim().toLowerCase();
   const subject = Object.keys(lessons).find((key) => text.includes(key));
   if (language === "VI") {

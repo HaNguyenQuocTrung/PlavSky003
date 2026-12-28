@@ -49,7 +49,7 @@ export function readSettingsPreferences(storage) {
 const translations = {
   EN: {
     overview: "Overview", classrooms: "Classrooms", assignments: "Assignments",
-    goals: "My Goals", learningPaths: "Learning paths", mejin: "Mejin AI Tutor",
+    goals: "My Goals", learningPaths: "Learning paths", ai: "PlavSky AI",
     practice: "Practice", quizzes: "Quizzes", progress: "Progress", history: "History",
     accounts: "Accounts", connections: "Parent–Student Connections", questions: "Questions",
     feedback: "Feedback", registrationCodes: "Registration Codes", activity: "Activity History",
@@ -105,7 +105,7 @@ const translations = {
   },
   VI: {
     overview: "Tổng quan", classrooms: "Lớp học", assignments: "Bài tập",
-    goals: "Mục tiêu của tôi", learningPaths: "Lộ trình học", mejin: "Gia sư AI Mejin",
+    goals: "Mục tiêu của tôi", learningPaths: "Lộ trình học", ai: "Trợ lý AI PlavSky",
     practice: "Luyện tập", quizzes: "Bài kiểm tra", progress: "Tiến độ", history: "Lịch sử",
     accounts: "Tài khoản", connections: "Kết nối Phụ huynh–Học sinh", questions: "Câu hỏi",
     feedback: "Phản hồi", registrationCodes: "Mã đăng ký", activity: "Lịch sử hoạt động",

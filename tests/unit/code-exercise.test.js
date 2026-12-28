@@ -24,7 +24,7 @@ describe("code exercise validation", () => {
   });
 });
 
-describe("Mejin code-help context", () => {
+describe("PlavSky AI code-help context", () => {
   it("includes the exercise, current code and failed test output without requesting a full solution", () => {
     const payload = createCodeHelpPayload({
       prompt: "Write a greet function",

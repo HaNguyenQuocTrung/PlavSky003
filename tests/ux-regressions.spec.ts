@@ -115,29 +115,29 @@ test("@student Goals load failures show a recoverable error and Retry action", a
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`Mejin quick chat popover remains readable in ${theme} mode`, async ({ page }) => {
+  test(`PlavSky AI quick chat popover remains readable in ${theme} mode`, async ({ page }) => {
     await openStudentWorkspace(page, { language: "EN", theme });
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
 
-    const trigger = page.getByRole("button", { name: "Open Mejin quick chat" });
+    const trigger = page.getByRole("button", { name: "Open PlavSky AI quick chat" });
     await trigger.click();
-    const popover = page.locator(".topbar .mejin-compact");
+    const popover = page.locator(".topbar .plavsky-ai-compact");
     await expect(popover).toBeVisible();
-    await expect(page.getByRole("button", { name: "Close Mejin quick chat" })).toHaveAttribute("aria-expanded", "true");
-    await expect(popover.getByRole("link", { name: "Open full Mejin page" })).toBeVisible();
-    const closeChat = popover.getByRole("button", { name: "Close Mejin chat" });
+    await expect(page.getByRole("button", { name: "Close PlavSky AI quick chat" })).toHaveAttribute("aria-expanded", "true");
+    await expect(popover.getByRole("link", { name: "Open full PlavSky AI page" })).toBeVisible();
+    const closeChat = popover.getByRole("button", { name: "Close PlavSky AI chat" });
     await expect(closeChat).toBeVisible();
 
     const colors = await popover.evaluate((element) => {
       const panelBackground = getComputedStyle(element).backgroundColor;
-      const header = element.querySelector(".mejin-chat-head")!;
+      const header = element.querySelector(".plavsky-ai-chat-head")!;
       const headerBackground = getComputedStyle(header).backgroundColor;
       const effectiveBackground = (color: string, fallback: string) => color === "rgba(0, 0, 0, 0)" ? fallback : color;
-      const hint = element.querySelector(".mejin-keyboard-hint")!;
-      const textarea = element.querySelector(".mejin-compose textarea")!;
+      const hint = element.querySelector(".plavsky-ai-keyboard-hint")!;
+      const textarea = element.querySelector(".plavsky-ai-compose textarea")!;
       return {
         panelBackground,
-        heading: getComputedStyle(element.querySelector(".mejin-chat-head b")!).color,
+        heading: getComputedStyle(element.querySelector(".plavsky-ai-chat-head b")!).color,
         keyboardHint: getComputedStyle(hint).color,
         keyboardHintBackground: effectiveBackground(getComputedStyle(hint).backgroundColor, panelBackground),
         placeholder: getComputedStyle(textarea, "::placeholder").color,

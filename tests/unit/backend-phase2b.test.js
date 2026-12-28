@@ -256,29 +256,32 @@ describe("Phase 2B / Phase 4 — serverless business domains", () => {
     expect(send.mock.calls[0][0].input.Item).toMatchObject({ userSub: null, role: "Unauthenticated", subject: "Public form", description: "A visitor report" });
   });
 
-  it("writes immutable Admin audit events and never exposes Mejin credentials in mock mode", async () => {
+  it("writes immutable Admin audit events and never exposes Gemini credentials in mock mode", async () => {
     const auditSend = vi.fn().mockResolvedValueOnce({});
     const event = await recordAdminAudit({ send: auditSend }, { adminSub: "admin-1", action: "account.role.changed", target: { userSub: claims.sub }, changes: { role: "Teacher" } });
     expect(event.PK).toBe("ADMIN#admin-1");
     expect(event.SK).toMatch(/^EVENT#/);
     expect(auditSend.mock.calls[0][0].input.ConditionExpression).toContain("attribute_not_exists(PK)");
-    const previous = process.env.MEJIN_API_KEY; delete process.env.MEJIN_API_KEY;
+    const previous = process.env.GEMINI_API_KEY; delete process.env.GEMINI_API_KEY;
     const mock = await handleMejinRoute({ method: "POST", path: "/api/v1/mejin/chat", claims, account: student, body: { messages: [{ role: "user", content: "Help me with JavaScript" }] } });
     expect(mock.statusCode).toBe(200);
     expect(body(mock).data).toMatchObject({ mode: "mock" });
-    expect(JSON.stringify(body(mock))).not.toContain("MEJIN_API_KEY");
+    expect(JSON.stringify(body(mock))).not.toContain("GEMINI_API_KEY");
     const denied = await handleMejinRoute({ method: "POST", path: "/api/v1/mejin/chat", claims: { sub: "admin-1" }, account: { role: "Admin", cognitoSub: "admin-1" }, body: { messages: [{ role: "user", content: "Hi" }] } });
     expect(denied.statusCode).toBe(403);
-    const provider = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ choices: [{ message: { content: "Let's reason through it." } }] }) });
-    vi.stubGlobal("fetch", provider); process.env.MEJIN_API_KEY = "private-provider-key";
+    const provider = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "Let's reason through it." }] } }] }) });
+    vi.stubGlobal("fetch", provider); process.env.GEMINI_API_KEY = "private-provider-key";
     try {
       const live = await handleMejinRoute({ method: "POST", path: "/api/v1/mejin/chat", claims, account: student, body: { messages: [{ role: "user", content: "Explain a loop" }] } });
       expect(live.statusCode).toBe(200);
-      expect(provider.mock.calls[0][1].headers.authorization).toBe("Bearer private-provider-key");
+      expect(provider.mock.calls[0][0]).not.toContain("private-provider-key");
+      expect(provider.mock.calls[0][0]).not.toContain("?key=");
+      expect(provider.mock.calls[0][1].headers["x-goog-api-key"]).toBe("private-provider-key");
+      expect(provider.mock.calls[0][1].headers.authorization).toBeUndefined();
       expect(JSON.stringify(body(live))).not.toContain("private-provider-key");
     } finally {
       vi.unstubAllGlobals();
-      if (previous === undefined) delete process.env.MEJIN_API_KEY; else process.env.MEJIN_API_KEY = previous;
+      if (previous === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous;
     }
   });
 });

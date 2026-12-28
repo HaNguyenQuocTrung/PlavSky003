@@ -40,7 +40,7 @@ async function useTwoStudentAccounts(page) {
   });
 }
 
-test("Student can receive a Mejin service response", async ({ page }) => {
+test("Student can receive a PlavSky AI service response", async ({ page }) => {
   let requestBody;
   await page.route("**/api/mejin/chat", async (route) => {
     requestBody = route.request().postDataJSON();
@@ -51,21 +51,21 @@ test("Student can receive a Mejin service response", async ({ page }) => {
     });
   });
 
-  await page.goto("/mejin");
-  await page.getByRole("textbox", { name: "Message Mejin" }).fill("Explain JavaScript functions");
+  await page.goto("/ai");
+  await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("Explain JavaScript functions");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Let's reason through the code step by step.")).toBeVisible();
   expect(requestBody).toMatchObject({ mode: "plavsky_tutor", message: "Explain JavaScript functions", conversationId: null, lessonContext: { pathId: "html-css", lessonId: "html-foundations", lessonTitle: "The structure of a webpage", topic: "The structure of a webpage" } });
   expect(requestBody.ownerId).toEqual(expect.any(String));
-  expect(JSON.stringify(requestBody)).not.toContain("x-mejin-secret");
+  expect(JSON.stringify(requestBody)).not.toContain("GEMINI_API_KEY");
   await page.reload();
-  await page.getByRole("textbox", { name: "Message Mejin" }).fill("Follow-up question");
+  await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("Follow-up question");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Let's reason through the code step by step.").last()).toBeVisible();
   expect(requestBody.conversationId).toBe("conversation-test-1");
 });
 
-test("Mejin keeps local fallback guidance when its service is offline", async ({ page }) => {
+test("PlavSky AI keeps local fallback guidance when its service is offline", async ({ page }) => {
   let attempts = 0;
   await page.route("**/api/mejin/chat", async (route) => {
     attempts += 1;
@@ -76,30 +76,30 @@ test("Mejin keeps local fallback guidance when its service is offline", async ({
       body: JSON.stringify({ message: "The service is back. Let's continue.", conversationId: "retry-conversation" }),
     });
   });
-  await page.goto("/mejin");
-  await page.getByRole("textbox", { name: "Message Mejin" }).fill("Explain JavaScript");
+  await page.goto("/ai");
+  await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("Explain JavaScript");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Local fallback guidance")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: /Mejin|failed|Failed/ })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Message Mejin" })).toHaveValue("");
+  await expect(page.getByRole("status").filter({ hasText: /PlavSky AI|failed|Failed/ })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message PlavSky AI" })).toHaveValue("");
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("The service is back. Let's continue.")).toBeVisible();
   expect(attempts).toBe(2);
 });
 
-test("Mejin rejects malformed service responses and clears the submitted draft", async ({ page }) => {
+test("PlavSky AI rejects malformed service responses and clears the submitted draft", async ({ page }) => {
   await page.route("**/api/mejin/chat", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({ message: "", conversationId: null }),
   }));
-  await page.goto("/mejin");
-  await page.getByRole("textbox", { name: "Message Mejin" }).fill("Explain loops");
+  await page.goto("/ai");
+  await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("Explain loops");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Local fallback guidance")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Mejin returned an incomplete response" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Message Mejin" })).toHaveValue("");
+  await expect(page.getByRole("status").filter({ hasText: "PlavSky AI returned an incomplete response" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message PlavSky AI" })).toHaveValue("");
 });
 
 test("chat composer supports Shift+Enter for newlines and Enter to send", async ({ page }) => {
@@ -112,8 +112,8 @@ test("chat composer supports Shift+Enter for newlines and Enter to send", async 
       body: JSON.stringify({ message: "Received both lines.", conversationId: "multiline-conversation" }),
     });
   });
-  await page.goto("/mejin");
-  const composer = page.getByRole("textbox", { name: "Message Mejin" });
+  await page.goto("/ai");
+  const composer = page.getByRole("textbox", { name: "Message PlavSky AI" });
   await composer.fill("First line");
   await composer.press("Shift+Enter");
   await composer.type("Second line");
@@ -123,24 +123,24 @@ test("chat composer supports Shift+Enter for newlines and Enter to send", async 
   expect(requestBody.message).toBe("First line\nSecond line");
 });
 
-test("lesson pages keep the two-panel learning layout without embedded Mejin chat", async ({ page }) => {
+test("lesson pages keep the two-panel learning layout without embedded PlavSky AI chat", async ({ page }) => {
   await page.goto("/learning-paths/html-css/lessons/html-foundations");
   await expect(page.locator(".lesson-workspace__theory")).toBeVisible();
   await expect(page.locator(".lesson-workspace__practice")).toBeVisible();
-  await expect(page.locator(".lesson-mejin")).toHaveCount(0);
-  await expect(page.getByText("03 / MEJIN TUTOR")).toHaveCount(0);
+  await expect(page.locator(".lesson-plavsky-ai")).toHaveCount(0);
+  await expect(page.getByText("03 / PLAVSKY AI")).toHaveCount(0);
 });
 
-test("lesson content and assessment remain usable when Mejin is offline", async ({ page }) => {
+test("lesson content and assessment remain usable when PlavSky AI is offline", async ({ page }) => {
   await page.goto("/learning-paths/html-css/lessons/html-foundations");
-  await expect(page.locator(".lesson-mejin")).toHaveCount(0);
+  await expect(page.locator(".lesson-plavsky-ai")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Which element represents the main content of a page?" })).toBeVisible();
   await page.locator(".lesson-workspace__option").nth(0).click();
   await page.getByRole("button", { name: /SUBMIT/ }).click();
   await expect(page.getByRole("status").filter({ hasText: /Correct answer|Review this step/ })).toBeVisible();
 });
 
-test("Mejin conversations stay isolated by active lesson", async ({ page }) => {
+test("PlavSky AI conversations stay isolated by active lesson", async ({ page }) => {
   const requests = [];
   await page.route("**/api/mejin/chat", async (route) => {
     const body = route.request().postDataJSON();
@@ -151,8 +151,8 @@ test("Mejin conversations stay isolated by active lesson", async ({ page }) => {
       body: JSON.stringify({ message: `Reply for ${body.message}`, conversationId: `conversation-${body.lessonContext?.lessonId || "standalone"}` }),
     });
   });
-  await page.goto("/mejin");
-  const firstComposer = page.getByRole("textbox", { name: "Message Mejin" });
+  await page.goto("/ai");
+  const firstComposer = page.getByRole("textbox", { name: "Message PlavSky AI" });
   await firstComposer.fill("first-lesson phrase");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Reply for first-lesson phrase")).toBeVisible();
@@ -164,13 +164,13 @@ test("Mejin conversations stay isolated by active lesson", async ({ page }) => {
   const codingPath = page.locator(".curriculum-accordion").filter({ hasText: "HTML & CSS Fundamentals" });
   await codingPath.locator(":scope > summary").click();
   await codingPath.getByRole("link", { name: /structure of a webpage/i }).click();
-  await expect(page.locator(".lesson-mejin")).toHaveCount(0);
+  await expect(page.locator(".lesson-plavsky-ai")).toHaveCount(0);
   await page.getByRole("button", { name: /Mark complete/ }).click();
   await expect(page.getByRole("heading", { name: "CSS selectors and the cascade" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Mejin AI Tutor" }).click();
+  await page.getByRole("link", { name: "PlavSky AI" }).click();
   await expect(page.getByText("first-lesson phrase", { exact: true })).toHaveCount(0);
-  const nextComposer = page.getByRole("textbox", { name: "Message Mejin" });
+  const nextComposer = page.getByRole("textbox", { name: "Message PlavSky AI" });
   await nextComposer.fill("next-lesson phrase");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Reply for next-lesson phrase")).toBeVisible();
@@ -178,7 +178,7 @@ test("Mejin conversations stay isolated by active lesson", async ({ page }) => {
   expect(requests[1].conversationId).toBeNull();
 
   await page.reload();
-  const followUp = page.getByRole("textbox", { name: "Message Mejin" });
+  const followUp = page.getByRole("textbox", { name: "Message PlavSky AI" });
   await followUp.fill("next-lesson follow-up");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Reply for next-lesson follow-up")).toBeVisible();
@@ -186,7 +186,7 @@ test("Mejin conversations stay isolated by active lesson", async ({ page }) => {
   await expect(page.getByText("first-lesson phrase", { exact: true })).toHaveCount(0);
 });
 
-test("logout and account switch clear the previous Mejin conversation pointer", async ({ page }) => {
+test("logout and account switch clear the previous PlavSky AI conversation pointer", async ({ page }) => {
   await useTwoStudentAccounts(page);
   let requestBody;
   await page.route("**/api/mejin/chat", async (route) => {
@@ -197,8 +197,8 @@ test("logout and account switch clear the previous Mejin conversation pointer", 
       body: JSON.stringify({ message: `Reply for ${requestBody.message}`, conversationId: "first-account-conversation" }),
     });
   });
-  await page.goto("/mejin");
-  await page.getByRole("textbox", { name: "Message Mejin" }).fill("first account private message");
+  await page.goto("/ai");
+  await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("first account private message");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Reply for first account private message")).toBeVisible();
   expect(requestBody.ownerId).toBe("acct-first-student");
@@ -208,7 +208,7 @@ test("logout and account switch clear the previous Mejin conversation pointer", 
   await expect(page).toHaveURL(/\/login$/);
   await page.evaluate(async () => {
     const password = "demo1234";
-    const salt = "mejin-e2e-salt";
+    const salt = "plavsky-ai-e2e-salt";
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
     const digest = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 120_000, hash: "SHA-256" }, key, 256);
     const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -223,30 +223,30 @@ test("logout and account switch clear the previous Mejin conversation pointer", 
     .toBe("acct-second-student");
   const previousPointers = await page.evaluate(() =>
     Array.from({ length: sessionStorage.length }, (_, index) => sessionStorage.key(index))
-      .filter((key) => key?.startsWith("mejin:conversation:acct-first-student:")),
+      .filter((key) => key?.startsWith("plavsky-ai:conversation:acct-first-student:")),
   );
   expect(previousPointers).toHaveLength(0);
 
-  await page.getByRole("button", { name: "Open Mejin quick chat" }).click();
-  await expect(page.getByRole("region", { name: "Mejin AI tutor chat" })).toBeVisible();
+  await page.getByRole("button", { name: "Open PlavSky AI quick chat" }).click();
+  await expect(page.getByRole("region", { name: "PlavSky AI chat" })).toBeVisible();
   await expect(page.getByText("first account private message", { exact: true })).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Message Mejin" }).fill("second account private message");
+  await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("second account private message");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Reply for second account private message")).toBeVisible();
   expect(requestBody.ownerId).toBe("acct-second-student");
   expect(requestBody.conversationId).toBeNull();
 });
 
-test("Teacher and Parent can open personal Mejin; Admin is denied", async ({ page }) => {
+test("Teacher and Parent can open personal PlavSky AI; Admin is denied", async ({ page }) => {
   for (const role of ["Teacher", "Parent"]) {
     await useRole(page, role);
-    await page.goto("/mejin");
-    await expect(page.getByRole("heading", { name: "Mejin AI Tutor" })).toBeVisible();
+    await page.goto("/ai");
+    await expect(page.getByRole("heading", { name: "PlavSky AI" })).toBeVisible();
     await page.evaluate(() => localStorage.clear());
   }
 
   await useRole(page, "Admin");
-  await page.goto("/mejin");
+  await page.goto("/ai");
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: /Admin/i })).toBeVisible();
 });
@@ -271,13 +271,13 @@ test("quiz remains keyboard-first from answer selection through submission", asy
   await expect(page).toHaveURL(/\/quizzes\/html-css-quiz\/result$/);
 });
 
-test("Mejin and feedback popovers stay mutually exclusive and close with Escape", async ({ page }) => {
+test("PlavSky AI and feedback popovers stay mutually exclusive and close with Escape", async ({ page }) => {
   await page.goto("/dashboard");
-  await page.getByRole("button", { name: /Open Mejin quick chat/ }).click();
-  await expect(page.getByRole("region", { name: "Mejin AI tutor chat" })).toBeVisible();
+  await page.getByRole("button", { name: /Open PlavSky AI quick chat/ }).click();
+  await expect(page.getByRole("region", { name: "PlavSky AI chat" })).toBeVisible();
   await page.getByRole("button", { name: /Feedback/ }).click();
   await expect(page.getByRole("dialog", { name: "Share feedback" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Mejin AI tutor chat" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "PlavSky AI chat" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Share feedback" })).toHaveCount(0);
 });
@@ -298,17 +298,55 @@ test("goal modal stays open for inside clicks and closes by backdrop or Escape",
   await expect(dialog).toHaveCount(0);
 });
 
-test("Mejin composer remains visible on desktop and mobile", async ({ page }) => {
+test("PlavSky AI composer remains visible on desktop and mobile", async ({ page }) => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
-    await page.goto("/mejin");
-    const composer = page.getByRole("textbox", { name: "Message Mejin" });
+    await page.goto("/ai");
+    const composer = page.getByRole("textbox", { name: "Message PlavSky AI" });
     await expect(composer).toBeVisible();
     const bounds = await composer.boundingBox();
     expect(bounds).not.toBeNull();
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
-    await page.screenshot({ path: `test-results/mejin-${viewport.width}.png`, fullPage: true });
+    await page.screenshot({ path: `test-results/ai-${viewport.width}.png`, fullPage: true });
   }
+});
+
+
+test("legacy /mejin browser route redirects to /ai", async ({ page }) => {
+  await useRole(page, "Student");
+  await page.goto("/mejin");
+  await expect(page).toHaveURL(/\/ai$/);
+  await expect(page.getByRole("heading", { name: "PlavSky AI" })).toBeVisible();
+});
+
+test("Admin AI governance preview covers VI/EN and Light/Dark without backend writes", async ({ page }) => {
+  const apiRequests = [];
+  await page.route("**/api/v1/admin/ai-*", async (route) => {
+    apiRequests.push(route.request().url());
+    await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "UNAVAILABLE", message: "Backend must not be called in demo mode." } }) });
+  });
+
+  await useRole(page, "Admin");
+  for (const language of ["EN", "VI"]) {
+    for (const theme of ["light", "dark"]) {
+      await page.goto("/admin/ai");
+      await page.evaluate(({ selectedLanguage, selectedTheme }) => {
+        localStorage.setItem("plavsky-ui-preferences", JSON.stringify({ schemaVersion: 1, language: selectedLanguage, theme: selectedTheme }));
+      }, { selectedLanguage: language, selectedTheme: theme });
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.getByRole("heading", { name: language === "VI" ? "Cấu hình PlavSky AI" : "PlavSky AI configuration" })).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: language === "VI" ? "bản xem trước" : "local preview" })).toBeVisible();
+      const caps = page.locator(".admin-ai-budget-grid input[type=number]");
+      await expect(caps).toHaveCount(8);
+      for (const input of await caps.all()) await expect(input).toBeDisabled();
+      await page.getByRole("button", { name: language === "VI" ? "Lưu cấu hình AI" : "Save AI settings" }).click();
+      await expect(page.locator(".form-success")).toContainText(language === "VI" ? "bản xem trước" : "Demo preview only");
+      await expect(page.getByText(/GEMINI_API_KEY/)).toHaveCount(0);
+      await page.evaluate(() => localStorage.removeItem("plavsky-ui-preferences"));
+    }
+  }
+  expect(apiRequests).toEqual([]);
 });

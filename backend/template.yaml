@@ -35,16 +35,25 @@ Parameters:
   CognitoDomainPrefix:
     Type: String
     Description: Globally unique Cognito hosted UI domain prefix.
-  MejinApiKey:
+  GeminiApiKey:
     Type: String
     Default: ''
     NoEcho: true
-    Description: Required for live Mejin tutoring. Leave empty only for explicit local/demo use; production requests fail closed.
+    Description: Google Gemini API key for live AI tutoring. Required in AWS mode; production requests fail closed when empty.
+  GeminiModel:
+    Type: String
+    Default: gemini-2.5-flash
+    Description: Google Gemini model used by the server-side AI tutor.
   EnableNotificationOutboxSchedule:
     Type: String
     Default: 'false'
     AllowedValues: ['true', 'false']
     Description: Enable the one-minute EventBridge outbox poller. Keep disabled until staging is ready for notification delivery.
+  EnableAIGovernanceAlarms:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Enable AI governance alarm actions only after an operator configures CloudWatch alarm actions in the target environment.
 
 Conditions:
   HasFrontendBaseUrl: !Not [!Equals [!Ref FrontendBaseUrl, '']]
@@ -58,6 +67,7 @@ Conditions:
     - !Not [!Equals [!Ref GoogleClientId, '']]
     - !Not [!Equals [!Ref GoogleClientSecret, '']]
   NotificationOutboxScheduleEnabled: !Equals [!Ref EnableNotificationOutboxSchedule, 'true']
+  AIGovernanceAlarmsEnabled: !Equals [!Ref EnableAIGovernanceAlarms, 'true']
 
 Rules:
   FrontendCustomDomainRequiresCertificate:
@@ -84,7 +94,6 @@ Globals:
         RECORDS_TABLE: !Ref PlavSkyRecords
         COGNITO_USER_POOL_ID: !Ref PlavSkyUserPool
         COGNITO_CLIENT_ID: !If [HasGoogleCredentials, !Ref PlavSkyGoogleUserPoolClient, !Ref PlavSkyUserPoolClient]
-        MEJIN_API_KEY: !Ref MejinApiKey
         APP_DATA_MODE: aws
         AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1'
 
@@ -440,6 +449,9 @@ Resources:
         'POST /api/v1/mejin/chat':
           ThrottlingBurstLimit: 5
           ThrottlingRateLimit: 2
+        'POST /api/v1/ai/chat':
+          ThrottlingBurstLimit: 5
+          ThrottlingRateLimit: 2
       CorsConfiguration: !If
         - HasAllowedOrigin
         - AllowOrigins: [!Ref AllowedOrigin]
@@ -467,6 +479,10 @@ Resources:
     Properties:
       CodeUri: ./
       Handler: src/handler.handler
+      Environment:
+        Variables:
+          GEMINI_API_KEY: !Ref GeminiApiKey
+          GEMINI_MODEL: !Ref GeminiModel
       Policies:
         - Statement:
             - Sid: AccountsDataAccess
@@ -636,6 +652,56 @@ Resources:
     Properties:
       LogGroupName: !Sub '/aws/lambda/${PlavSkyApiFunction}'
       RetentionInDays: 30
+
+  AIBudgetRejectedMetricFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref PlavSkyApiLogGroup
+      FilterPattern: '"PLAVSKY_AI_BUDGET_REJECTED"'
+      MetricTransformations:
+        - MetricNamespace: PlavSky/AI
+          MetricName: BudgetRejected
+          MetricValue: '1'
+
+  AIRateLimitRejectedMetricFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref PlavSkyApiLogGroup
+      FilterPattern: '"PLAVSKY_AI_RATE_LIMIT_REJECTED"'
+      MetricTransformations:
+        - MetricNamespace: PlavSky/AI
+          MetricName: RateLimitRejected
+          MetricValue: '1'
+
+  AIBudgetRejectedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: AI usage budget rejections exceeded the operational threshold; inspect sanitized AI governance audit events.
+      Namespace: PlavSky/AI
+      MetricName: BudgetRejected
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 20
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      ActionsEnabled: !If [AIGovernanceAlarmsEnabled, true, false]
+
+  AIRateLimitRejectedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: AI burst-rate rejections exceeded the operational threshold; inspect sanitized AI governance audit events.
+      Namespace: PlavSky/AI
+      MetricName: RateLimitRejected
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 30
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      ActionsEnabled: !If [AIGovernanceAlarmsEnabled, true, false]
 
 Outputs:
   FrontendBucketName:

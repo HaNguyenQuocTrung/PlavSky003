@@ -72,7 +72,7 @@ test("collapsed sidebar footer centers a circular avatar and settings control wi
   expect(Math.abs(layout.buttonCenter - layout.cardCenter)).toBeLessThan(1);
 });
 
-test("Mejin clears submitted text immediately on Send and Enter, including HTTP 502 fallback", async ({ page }) => {
+test("PlavSky AI clears submitted text immediately on Send and Enter, including HTTP 502 fallback", async ({ page }) => {
   await seedRole(page);
   await page.addInitScript(() => {
     const browserFetch = window.fetch.bind(window);
@@ -83,9 +83,9 @@ test("Mejin clears submitted text immediately on Send and Enter, including HTTP 
       }))
       : browserFetch(input, init);
   });
-  await page.goto("/mejin");
+  await page.goto("/ai");
 
-  const composer = page.getByRole("textbox", { name: "Message Mejin" });
+  const composer = page.getByRole("textbox", { name: "Message PlavSky AI" });
   await composer.fill("alo");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(composer).toHaveValue("");

@@ -96,17 +96,17 @@ test("Student dashboard separates its recent activity and Parent connections sec
   expect(gap).toBeGreaterThanOrEqual(16);
 });
 
-test("Light theme Mejin user bubble meets WCAG AA contrast", async ({ page }) => {
+test("Light theme PlavSky AI user bubble meets WCAG AA contrast", async ({ page }) => {
   await seed(page, student);
   await page.route("**/api/mejin/chat", (route) => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({ message: "A helpful answer.", conversationId: "spec013-conversation" }),
   }));
-  await page.goto("/mejin");
-  const composer = page.getByRole("textbox", { name: "Message Mejin" });
+  await page.goto("/ai");
+  const composer = page.getByRole("textbox", { name: "Message PlavSky AI" });
   await composer.fill("Check my message bubble");
   await page.getByRole("button", { name: "Send" }).click();
-  const bubble = page.locator(".mejin-chat .message.user p");
+  const bubble = page.locator(".plavsky-ai-chat .message.user p");
   await expect(bubble).toContainText("Check my message bubble");
   const colors = await bubble.evaluate((element) => ({
     foreground: getComputedStyle(element).color,
@@ -119,7 +119,7 @@ test("Light theme Mejin user bubble meets WCAG AA contrast", async ({ page }) =>
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
 
-test("Mejin and shared conversation controls localize in Vietnamese", async ({ page }) => {
+test("PlavSky AI and shared conversation controls localize in Vietnamese", async ({ page }) => {
   await seed(page, student, { language: "EN", theme: "light" });
   await page.route("**/api/mejin/chat", (route) => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ message: "", conversationId: null }),
@@ -129,13 +129,13 @@ test("Mejin and shared conversation controls localize in Vietnamese", async ({ p
   await page.getByRole("dialog").getByRole("button", { name: /Tiếng Việt/ }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("plavsky-ui-preferences") || "{}").language)).toBe("VI");
   await page.getByRole("dialog").getByRole("button", { name: "Hoàn tất" }).click();
-  await page.locator('a[href="/mejin"]').click();
+  await page.locator('a[href="/ai"]').click();
   await expect(page.getByRole("button", { name: "Cuộc trò chuyện mới" })).toHaveCount(0);
-  await expect(page.getByPlaceholder("Đặt câu hỏi cho Mejin...")).toBeVisible();
+  await expect(page.getByPlaceholder("Đặt câu hỏi cho PlavSky AI...")).toBeVisible();
   await expect(page.getByText("Nhấn Enter để gửi · Shift+Enter để xuống dòng")).toBeVisible();
-  await page.getByPlaceholder("Đặt câu hỏi cho Mejin...").fill("Xin chào Mejin");
+  await page.getByPlaceholder("Đặt câu hỏi cho PlavSky AI...").fill("Xin chào PlavSky AI");
   await page.getByRole("button", { name: "Gửi" }).click();
-  await expect(page.getByText("Xin chào Mejin", { exact: true })).toBeVisible();
+  await expect(page.getByText("Xin chào PlavSky AI", { exact: true })).toBeVisible();
   await expect(page.getByText("Bạn", { exact: true })).toBeVisible();
   await expect(page.getByText("Hướng dẫn dự phòng cục bộ")).toBeVisible();
   await expect(page.getByRole("button", { name: "Thử lại" })).toBeVisible();

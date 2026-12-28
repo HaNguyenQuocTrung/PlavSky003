@@ -68,26 +68,26 @@ test("@teacher empty classroom CTA focuses the create-class form in EN/VI", asyn
   await expect(emptyState.getByRole("button", { name: "Tạo lớp học" })).toBeVisible();
 });
 
-test("@student Mejin shows contextual starter prompts only in an empty conversation and anchors mobile input", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "student", "Mejin workspace coverage uses the student storageState project");
+test("@student PlavSky AI shows contextual starter prompts only in an empty conversation and anchors mobile input", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "student", "PlavSky AI workspace coverage uses the student storageState project");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/mejin/chat", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ message: "Here is a short explanation.", conversationId: "p1-workspace-mejin" }),
+      body: JSON.stringify({ message: "Here is a short explanation.", conversationId: "p1-workspace-plavsky-ai" }),
     });
   });
-  await page.goto("/mejin");
+  await page.goto("/ai");
 
   const chips = page.locator(".prompt-chips button");
   await expect(chips).toHaveCount(4);
   await expect(chips.first()).toContainText(/^Explain /);
-  await expect(page.locator(".mejin-compose textarea")).toBeVisible();
-  const mobileLayout = await page.locator(".mejin-composer").evaluate((element) => ({
+  await expect(page.locator(".plavsky-ai-compose textarea")).toBeVisible();
+  const mobileLayout = await page.locator(".plavsky-ai-composer").evaluate((element) => ({
     position: getComputedStyle(element).position,
     inputFontSize: getComputedStyle(element.querySelector("textarea")!).fontSize,
-    sendMinHeight: getComputedStyle(element.querySelector(".mejin-compose button")!).minHeight,
+    sendMinHeight: getComputedStyle(element.querySelector(".plavsky-ai-compose button")!).minHeight,
   }));
   expect(mobileLayout).toEqual({ position: "sticky", inputFontSize: "16px", sendMinHeight: "48px" });
 

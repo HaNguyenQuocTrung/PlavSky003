@@ -94,7 +94,7 @@ async function inspectRenderedPage(
     const brokenImages = Array.from(document.images)
       .filter((image) => image.currentSrc && (!image.complete || image.naturalWidth === 0))
       .map((image) => image.currentSrc);
-    const codeVocabulary = new Set(["align-items", "flex-wrap", "font-style", "justify-content", "text-color"]);
+    const codeVocabulary = new Set(["align-items", "flex-wrap", "font-style", "gemini-2.5-flash", "gemini-2.5-flash-lite", "justify-content", "text-color"]);
     const rawKeys = document.body.innerText
       .split(/\n+/)
       .map((line) => line.trim())
@@ -389,10 +389,10 @@ async function auditAuthenticatedRoute(
 
 
 const routeMatrix = {
-  student: ["/dashboard", "/classrooms", "/assignments", "/goals", "/learning-paths", "/learning-paths/html-css", "/learning-paths/html-css/lessons/html-foundations", "/mejin", "/practice", "/quizzes", "/quizzes/html-css-quiz", "/quizzes/html-css-quiz/result", "/progress", "/history", "/profile", "/settings", "/assignments/student-aesthetic-audit-assignment"],
-  teacher: ["/dashboard", "/mejin", "/classrooms", "/question-bank", "/assignments", "/assignments/teacher-flows-published-assignment/submissions", "/teacher-analytics", "/profile", "/settings"],
-  parent: ["/dashboard", "/mejin", "/parent/connections", "/parent/progress", "/parent/assignments", "/parent/goals", "/profile", "/settings"],
-  admin: ["/dashboard", "/admin/accounts", "/admin/classrooms", "/admin/connections", "/admin/questions", "/admin/assignments", "/admin/feedback", "/admin/registration-codes", "/admin/activity", "/profile", "/settings"],
+  student: ["/dashboard", "/classrooms", "/assignments", "/goals", "/learning-paths", "/learning-paths/html-css", "/learning-paths/html-css/lessons/html-foundations", "/ai", "/practice", "/quizzes", "/quizzes/html-css-quiz", "/quizzes/html-css-quiz/result", "/progress", "/history", "/profile", "/settings", "/assignments/student-aesthetic-audit-assignment"],
+  teacher: ["/dashboard", "/ai", "/classrooms", "/question-bank", "/assignments", "/assignments/teacher-flows-published-assignment/submissions", "/teacher-analytics", "/profile", "/settings"],
+  parent: ["/dashboard", "/ai", "/parent/connections", "/parent/progress", "/parent/assignments", "/parent/goals", "/profile", "/settings"],
+  admin: ["/dashboard", "/admin/accounts", "/admin/classrooms", "/admin/connections", "/admin/questions", "/admin/assignments", "/admin/feedback", "/admin/registration-codes", "/admin/activity", "/admin/ai", "/profile", "/settings"],
 };
 
 async function createAdminAuditState(browser: Browser) {
@@ -515,8 +515,8 @@ test.describe("PlavSky UI aesthetic audit", () => {
     await auditAuthenticatedRoute(browser, page, "Quizzes", "/quizzes", "student");
   });
 
-  test("Mejin: tutor workspace in all viewport, theme and locale combinations", async ({ browser, page }) => {
-    await auditAuthenticatedRoute(browser, page, "Mejin", "/mejin", "student");
+  test("PlavSky AI: tutor workspace in all viewport, theme and locale combinations", async ({ browser, page }) => {
+    await auditAuthenticatedRoute(browser, page, "PlavSky AI", "/ai", "student");
   });
 
   test("Settings controls update the active locale and theme", async ({ page }, testInfo) => {

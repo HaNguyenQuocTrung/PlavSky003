@@ -1,4 +1,5 @@
 # Quality & Analyst Gate — PlavSky & Mejin AI Tutor Integration
+> **Architecture/status superseded (2026-12-28):** The original standalone tutor-service proxy proposal and gate statuses below are preserved as historical chronology, not the current release checklist. PlavSky now uses the centrally managed Gemini backend and Phase 1–5 contracts. See `AI_TUTOR_BACKEND_CONTRACT.md`, `backend/README.md`, and `docs/audits/PLAVSKY_DEFAULT_AI_AUDIT.md` for current behavior and staging acceptance.
 
 **Status: NOT CONVERGED — Local implementation and automated checks pass; production service/authentication gates remain open.**
 
@@ -7,7 +8,7 @@
 - [x] `SPEC_STATUS: APPROVED` in `APPROVAL.md` by Trung, project owner.
 - [x] `PLAN_STATUS: APPROVED` in `APPROVAL.md` by Trung, project owner.
 - [x] Implementation scope follows the approved server-side proxy resolution.
-- [x] No `VITE_MEJIN_API_SECRET` or browser-side service secret is present.
+- [x] No `GEMINI_API_KEY` or browser-side service secret is present.
 
 ## Constitution and architecture
 
@@ -36,7 +37,7 @@
 - [x] Demo logout/account-switch flow clears prior conversation pointers and uses the next account ID — E2E.
 - [x] Lesson content and assessment remain usable while embedded Mejin is offline — E2E.
 - [x] Chat Enter/Shift+Enter behavior and keyboard-first lesson/quiz flows — E2E.
-- [ ] Live Mejin service request/response, timeout, and malformed-response contract — pending; server secret is not configured.
+- [ ] Live Gemini request/response, timeout, and malformed-response behavior — pending protected-key staging verification.
 - [ ] Socratic answer-protection and coding-only scope against the live service — pending.
 - [x] Keyboard-first lesson knowledge check — E2E numeric selection + Enter.
 - [x] Modal backdrop/Escape dismissal and mutually exclusive header popovers — E2E.
@@ -58,7 +59,7 @@
 | AC-02 | `LearningPages.jsx`, `MejinChat.jsx`, `MejinContext.jsx` | E2E lesson request allowlist | PASS for client integration |
 | AC-03 | `mejinPolicy.js`, `MejinPage.jsx`, `Layouts.jsx` | E2E Teacher/Parent allowed | PARTIAL — server role enforcement pending |
 | AC-04 | `MejinPage.jsx`, `mejinPolicy.js` | E2E Admin redirect | PARTIAL — server denial pending |
-| AC-05 | Mejin service policy is external to this repository | No live adversarial test | BLOCKED |
+| AC-05 | Gemini tutor policy is defined by the Lambda system instruction | Adversarial staging evaluation remains pending | BLOCKED |
 | AC-06 | `MejinContext.jsx`, `authDomain.js` | E2E standalone/lesson isolation and demo account switch; Vitest identity | PARTIAL — production server ownership enforcement pending |
 | AC-07 | `MejinContext.jsx` sessionStorage pointer | E2E standalone and lesson follow-up reuses conversation ID after reload | PASS for local session behavior; live service history remains unverified |
 | AC-08 | `MejinContext.jsx`, `MejinChat.jsx` | E2E offline fallback, draft restore, retry, malformed response | PARTIAL — real service timeout/response cases pending |
@@ -73,5 +74,5 @@
 - **Candidate revision:** Current working tree, 2026-11-19.
 - **Open defects / gap tasks:** `T-GAP-01` through `T-GAP-05` in `TASKS.md`.
 - **Decision:** `NOT CONVERGED`.
-- **Reason:** The local Mejin server responds on port 4000, but `MEJIN_API_SECRET` is not configured and the actual service response contract has not been validated. The production backend proxy and verified PlavSky session identity do not exist in this frontend repository. Server-enforced Socratic behavior and full authentication/accessibility regression remain unverified.
+- **Reason:** The legacy standalone tutor service has been retired. Direct Gemini integration is implemented in the authenticated AWS Lambda backend; configure `GEMINI_API_KEY` and verify live provider behavior in staging. Server-enforced Socratic behavior and full authentication/accessibility regression remain unverified.
 - **Evidence:** `CONVERGENCE_REPORT.md`, `npm run build`, `npm test`, `npm run test:e2e`, and `git diff --check`.

@@ -1,17 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useDemo } from "./DemoContext";
-import { createMejinResponse } from "../data/mejinResponses";
+import { createOfflineLearningHint } from "../data/offlineLearningHints";
 import { useSettings } from "./SettingsContext";
 import { IS_AWS_MODE } from "../config/appMode";
 import { apiClient } from "../services/apiClient";
 
-const MejinContext = createContext(null);
+const PlavSkyAIContext = createContext(null);
 const REQUEST_TIMEOUT_MS = 20000;
 const MAX_MESSAGE_LENGTH = 4000;
-const MEJIN_CHAT_ENDPOINT = String(import.meta.env.VITE_MEJIN_CHAT_ENDPOINT || import.meta.env.VITE_MEJIN_API_URL || "/api/mejin/chat").trim() || "/api/mejin/chat";
+const AI_DEMO_CHAT_ENDPOINT = "/api/mejin/chat"; // Legacy demo adapter path; no provider credentials are exposed here.
 
 function conversationStorageKey(userId, scope) {
-  return `mejin:conversation:${userId}:${scope}`;
+  return `plavsky-ai:conversation:${userId}:${scope}`;
 }
 
 function scopeForContext(context = {}) {
@@ -23,7 +23,8 @@ function scopeForContext(context = {}) {
 
 function readConversationId(userId, scope) {
   try {
-    const value = sessionStorage.getItem(conversationStorageKey(userId, scope));
+    const value = sessionStorage.getItem(conversationStorageKey(userId, scope))
+      || sessionStorage.getItem(`mejin:conversation:${userId}:${scope}`);
     return typeof value === "string" && value.trim() && value.length <= 200 ? value : null;
   } catch {
     return null;
@@ -34,8 +35,10 @@ function saveConversationId(userId, scope, conversationId) {
   try {
     if (conversationId) {
       sessionStorage.setItem(conversationStorageKey(userId, scope), conversationId);
+      sessionStorage.removeItem(`mejin:conversation:${userId}:${scope}`);
     } else {
       sessionStorage.removeItem(conversationStorageKey(userId, scope));
+      sessionStorage.removeItem(`mejin:conversation:${userId}:${scope}`);
     }
   } catch {
     // Private browsing or storage restrictions must not prevent tutoring.
@@ -59,7 +62,7 @@ function responseText(payload) {
   return "";
 }
 
-export function MejinProvider({ children }) {
+export function PlavSkyAIProvider({ children }) {
   const { state } = useDemo();
   const { preferences } = useSettings();
   const userId = state.authenticated === true ? state.profile?.id : null;
@@ -81,10 +84,10 @@ export function MejinProvider({ children }) {
     const previousId = previousUserId.current;
     if (previousId && previousId !== userId) {
       try {
-        const prefix = `mejin:conversation:${previousId}:`;
+        const prefixes = [`plavsky-ai:conversation:${previousId}:`, `mejin:conversation:${previousId}:`];
         for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
           const key = sessionStorage.key(index);
-          if (key?.startsWith(prefix)) sessionStorage.removeItem(key);
+          if (prefixes.some((prefix) => key?.startsWith(prefix))) sessionStorage.removeItem(key);
         }
       } catch {
         // Storage restrictions must not prevent account switching.
@@ -127,23 +130,25 @@ export function MejinProvider({ children }) {
     const fallback = (reason) => {
       const localizedReason = preferences.language === "VI"
         ? (reason.includes("no active identity")
-          ? "Tài khoản demo chưa có danh tính đang hoạt động. Gợi ý học tập ngoại tuyến được hiển thị bên dưới."
+          ? (IS_AWS_MODE ? "Không thể xác thực tài khoản. Vui lòng đăng nhập lại và thử lại." : "Tài khoản demo chưa có danh tính đang hoạt động. Gợi ý học tập ngoại tuyến được hiển thị bên dưới.")
           : reason.includes("too long to respond")
-            ? "Mejin phản hồi quá lâu. Tin nhắn của bạn vẫn được giữ lại; hãy thử lại khi dịch vụ khả dụng."
+            ? "PlavSky AI phản hồi quá lâu. Tin nhắn của bạn vẫn được giữ lại; hãy thử lại khi dịch vụ khả dụng."
             : reason.includes("incomplete response")
-              ? "Mejin đã trả về phản hồi chưa đầy đủ. Vui lòng thử lại."
-              : "Mejin hiện không khả dụng. Gợi ý học tập ngoại tuyến được hiển thị bên dưới.")
+              ? "PlavSky AI đã trả về phản hồi chưa đầy đủ. Vui lòng thử lại."
+              : (IS_AWS_MODE ? "PlavSky AI hiện không khả dụng. Tin nhắn vẫn được giữ lại; vui lòng thử lại." : "PlavSky AI hiện không khả dụng. Gợi ý học tập ngoại tuyến được hiển thị bên dưới."))
         : reason;
       setFailedMessage({ content, context, scope: scopeKey });
-      setMessages((current) => [...current, {
-        id: `m-${Date.now()}`,
-        role: "mejin",
-        content: createMejinResponse(content, context, preferences.language),
-        date: new Date().toISOString(),
-        source: "offline",
-        scope: scopeKey,
-      }]);
-      setStatus("offline");
+      if (!IS_AWS_MODE) {
+        setMessages((current) => [...current, {
+          id: `m-${Date.now()}`,
+          role: "assistant",
+          content: createOfflineLearningHint(content, context, preferences.language),
+          date: new Date().toISOString(),
+          source: "offline",
+          scope: scopeKey,
+        }]);
+      }
+      setStatus(IS_AWS_MODE ? "error" : "offline");
       setError(localizedReason);
       setErrorScope(scopeKey);
       setTyping(false);
@@ -157,15 +162,15 @@ export function MejinProvider({ children }) {
     const controller = new AbortController();
     activeRequest.current = controller;
     const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    const conversationId = readConversationId(currentUserId, scopeKey) || (IS_AWS_MODE ? (globalThis.crypto?.randomUUID?.() || `mejin-${Date.now()}-${Math.random().toString(36).slice(2)}`) : null);
+    const conversationId = readConversationId(currentUserId, scopeKey) || (IS_AWS_MODE ? (globalThis.crypto?.randomUUID?.() || `plavsky-ai-${Date.now()}-${Math.random().toString(36).slice(2)}`) : null);
     const body = {
       ...(IS_AWS_MODE ? {
-        messages: [...messages.filter((item) => item.scope === scopeKey), userMessage].slice(-20).map((item) => ({ role: item.role === "mejin" ? "assistant" : "user", content: item.content })),
+        messages: [...messages.filter((item) => item.scope === scopeKey), userMessage].slice(-20).map((item) => ({ role: item.role === "assistant" ? "assistant" : "user", content: item.content })),
         placement: context.lessonId ? "embedded" : "standalone", conversationId, context: lessonContextFrom(context),
       } : { ownerId: currentUserId, mode: "plavsky_tutor", message: content, conversationId, lessonContext: lessonContextFrom(context) }),
     };
 
-    (IS_AWS_MODE ? apiClient.post("/api/v1/mejin/chat", body, { signal: controller.signal, timeout: REQUEST_TIMEOUT_MS }) : fetch(MEJIN_CHAT_ENDPOINT, {
+    (IS_AWS_MODE ? apiClient.post("/api/v1/ai/chat", body, { signal: controller.signal, timeout: REQUEST_TIMEOUT_MS }) : fetch(AI_DEMO_CHAT_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -173,7 +178,7 @@ export function MejinProvider({ children }) {
     }))
       .then(async (response) => {
         if (IS_AWS_MODE) return response.data;
-        if (!response.ok) throw new Error(`Mejin service returned HTTP ${response.status}.`);
+        if (!response.ok) throw new Error(`PlavSky AI service returned HTTP ${response.status}.`);
         return response.json();
       })
       .then((payload) => {
@@ -181,12 +186,12 @@ export function MejinProvider({ children }) {
         const answer = responseText(payload);
         const nextConversationId = payload?.conversationId || conversationId;
         if (!answer || typeof nextConversationId !== "string" || !nextConversationId.trim() || nextConversationId.length > 200) {
-          throw new Error("Mejin returned an incomplete response. Please retry.");
+          throw new Error("PlavSky AI returned an incomplete response. Please retry.");
         }
         saveConversationId(currentUserId, scopeKey, nextConversationId);
         setMessages((current) => [...current, {
           id: `m-${Date.now()}`,
-          role: "mejin",
+          role: "assistant",
           content: answer,
           date: new Date().toISOString(),
           source: "service",
@@ -198,8 +203,8 @@ export function MejinProvider({ children }) {
       .catch((requestError) => {
         if (currentUserIdRef.current !== currentUserId) return;
         const reason = requestError.name === "AbortError"
-          ? "Mejin took too long to respond. Your message is kept; retry when the service is available."
-          : requestError.message || "Mejin is unavailable. A local learning hint is shown below.";
+          ? "PlavSky AI took too long to respond. Your message is kept; retry when the service is available."
+          : requestError.message || "PlavSky AI is unavailable. A local learning hint is shown below.";
         fallback(reason);
       })
       .finally(() => {
@@ -228,11 +233,11 @@ export function MejinProvider({ children }) {
     clearConversation,
   }), [messages, typing, status, statusScope, error, errorScope, failedMessage, sendMessage, retryLastMessage, clearConversation]);
 
-  return <MejinContext.Provider value={value}>{children}</MejinContext.Provider>;
+  return <PlavSkyAIContext.Provider value={value}>{children}</PlavSkyAIContext.Provider>;
 }
 
-export const useMejin = (context = {}) => {
-  const value = useContext(MejinContext);
+export const usePlavSkyAI = (context = {}) => {
+  const value = useContext(PlavSkyAIContext);
   const scope = scopeForContext(context);
   const messages = useMemo(
     () => value.messages.filter((message) => message.scope === scope),

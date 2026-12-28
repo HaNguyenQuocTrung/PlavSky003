@@ -15,9 +15,12 @@ import { handleNotificationsRoute } from "./domains/notifications.js";
 import { handleFeedbackRoute } from "./domains/feedback.js";
 import { handleMejinRoute } from "./domains/mejin.js";
 import { handleAdminAuditRoute } from "./domains/audit.js";
+import { handleAIConfigRoute } from "./domains/aiConfig.js";
 
 const documentClient = getDocumentClient();
 const accountsTable = () => process.env.ACCOUNTS_TABLE ?? "PlavSkyAccounts";
+const AI_CHAT_PATHS = new Set(["/api/v1/mejin/chat", "/api/v1/ai/chat"]);
+const MAX_AI_BODY_BYTES = 64 * 1024;
 
 function parseBody(event) {
   if (!event?.body) return {};
@@ -59,6 +62,15 @@ export function createHandler({ client = documentClient } = {}) {
         await ensureAccountProvisioned({ documentClient: client, accountsTable: accountsTable(), claims });
         account = (await requireAccount(event, { documentClient: client, tableName: accountsTable() })).account;
       }
+      if (method === "POST" && AI_CHAT_PATHS.has(path)) {
+        const rawBody = event?.body ?? "";
+        const bodyBytes = event?.isBase64Encoded
+          ? Buffer.from(rawBody, "base64").byteLength
+          : Buffer.byteLength(rawBody, "utf8");
+        if (bodyBytes > MAX_AI_BODY_BYTES) {
+          return errorResponse("REQUEST_TOO_LARGE", "The AI request body exceeds the 64 KiB limit.", { statusCode: 413 });
+        }
+      }
       const context = {
         method, path, event, claims, account, documentClient: client,
         body: parseBody(event), query: event?.queryStringParameters ?? {},
@@ -67,7 +79,7 @@ export function createHandler({ client = documentClient } = {}) {
         handleUsersRoute, handleRegistrationRoute, handleClassroomsRoute, handleLearningRoute,
         handleQuestionsRoute, handleAssignmentsRoute, handleSubmissionsRoute,
         handleParentRoute, handleGoalsRoute, handleAnalyticsRoute,
-        handleNotificationsRoute, handleFeedbackRoute, handleMejinRoute, handleAdminAuditRoute,
+        handleNotificationsRoute, handleFeedbackRoute, handleMejinRoute, handleAIConfigRoute, handleAdminAuditRoute,
       ]) {
         const response = await dispatch(context);
         if (response) return response;

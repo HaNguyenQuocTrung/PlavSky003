@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { MejinChat } from "../components/MejinChat";
-import { useMejin } from "../context/MejinContext";
+import { PlavSkyAIChat } from "../components/PlavSkyAIChat";
+import { usePlavSkyAI } from "../context/PlavSkyAIContext";
 import { Button } from "../components/UI";
 import { Navigate } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
-import { canAccessMejin } from "../services/mejinPolicy";
+import { canAccessPlavSkyAI } from "../services/plavskyAiPolicy";
 import { useSettings, useUiText } from "../context/SettingsContext";
 import { paths } from "../data/learningData";
-export default function MejinPage() {
+export default function PlavSkyAIPage() {
   const { state } = useDemo();
   const [confirm, setConfirm] = useState(false);
   const t = useUiText();
@@ -36,24 +36,24 @@ export default function MejinPage() {
           topic: lessonTitle,
         }
       : {};
-  const { messages, clearConversation } = useMejin(lessonContext);
-  if (!canAccessMejin(state.profile.role))
+  const { messages, clearConversation } = usePlavSkyAI(lessonContext);
+  if (!canAccessPlavSkyAI(state.profile.role))
     return <Navigate to="/dashboard" replace />;
   return (
     <section
-      className="mejin-page"
-      aria-label="Mejin full-screen chat workspace"
+      className="plavsky-ai-page"
+      aria-label="PlavSky AI full-screen chat workspace"
     >
-      <header className="page-title mejin-title">
+      <header className="page-title plavsky-ai-title">
         <div>
           <span className="eyebrow">
-            {t("MEJIN AI TUTOR", "GIA SƯ AI MEJIN")}
+            {t("PLAVSKY AI", "TRỢ LÝ AI PLAVSKY")}
           </span>
-          <h1>{t("Mejin AI Tutor", "Gia sư AI Mejin")}</h1>
+          <h1>{t("PlavSky AI", "Trợ lý học tập AI PlavSky")}</h1>
         </div>
         {messages.length > 0 &&
           (confirm ? (
-            <div className="mejin-clear-actions">
+            <div className="plavsky-ai-clear-actions">
               <span>
                 {t("Clear this conversation?", "Xóa cuộc trò chuyện này?")}
               </span>
@@ -75,8 +75,8 @@ export default function MejinPage() {
             </Button>
           ))}
       </header>
-      <div className="mejin-workspace">
-        <MejinChat context={lessonContext} />
+      <div className="plavsky-ai-workspace">
+        <PlavSkyAIChat context={lessonContext} />
       </div>
     </section>
   );

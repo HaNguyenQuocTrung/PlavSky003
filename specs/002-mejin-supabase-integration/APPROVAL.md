@@ -1,4 +1,5 @@
 # Human Approval Log — PlavSky & Mejin AI Tutor Integration
+> **Architecture/status superseded (2026-12-28):** The original standalone tutor-service proxy proposal and gate statuses below are preserved as historical chronology, not the current release checklist. PlavSky now uses the centrally managed Gemini backend and Phase 1–5 contracts. See `AI_TUTOR_BACKEND_CONTRACT.md`, `backend/README.md`, and `docs/audits/PLAVSKY_DEFAULT_AI_AUDIT.md` for current behavior and staging acceptance.
 
 > Persistent human decision record. The project owner explicitly approved the specification and technical plan in the task instruction. Agents may prepare evidence but must never approve their own work or advance a gate without the corresponding human decision.
 
@@ -31,8 +32,8 @@ Decision record:
 - **Status:** `APPROVED`
 - **Reviewer:** Trung (project owner; explicit approval in task instruction)
 - **Reviewed at:** 2026-11-19T02:32:00+07:00
-- **Plan revision:** Current `PLAN.md` revision with server-side Vite proxy and production proxy contract
-- **Reviewer notes:** Approved the server-side proxy resolution: the browser calls `/api/mejin/*`; Vite forwards to `MEJIN_API_URL` (default `http://localhost:4000`) and injects `x-mejin-secret` from server-only `MEJIN_API_SECRET`. No `VITE_` secret is permitted. Production proxy must validate PlavSky identity and derive the owner ID server-side.
+- **Plan revision:** Original approved proxy proposal; superseded by the 2026-12-28 direct Gemini Lambda architecture
+- **Reviewer notes:** The original approval described a server-side standalone-service proxy. That design was superseded on 2026-12-28 by direct Google Gemini API integration from the authenticated Lambda backend; see `AI_TUTOR_BACKEND_CONTRACT.md`.
 
 Decision record:
 
