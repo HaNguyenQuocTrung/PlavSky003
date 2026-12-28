@@ -71,14 +71,14 @@ export function PlavSkyAIChat({ compact = false, onClose, context = {} }) {
         ) : (
           messages.map((message) => (
             <div className={`message ${message.role}`} key={message.id}>
-              <span>{message.role === "assistant" ? "M" : uiText("You", "Bạn")}</span>
+              <span>{message.role === "assistant" ? "✦" : uiText("You", "Bạn")}</span>
               <p>{message.content}{message.source === "offline" ? <small className="plavsky-ai-message-source">{uiText("Local fallback guidance", "Hướng dẫn dự phòng cục bộ")}</small> : null}</p>
             </div>
           ))
         )}
         {typing && (
           <div className="message assistant typing" role="status" aria-label={uiText("PlavSky AI is preparing a response", "PlavSky AI đang chuẩn bị phản hồi")}>
-            <span>M</span>
+            <span>✦</span>
             <p>
               <i />
               <i />

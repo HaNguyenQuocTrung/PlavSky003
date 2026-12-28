@@ -71,13 +71,6 @@ test("@teacher empty classroom CTA focuses the create-class form in EN/VI", asyn
 test("@student PlavSky AI shows contextual starter prompts only in an empty conversation and anchors mobile input", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "student", "PlavSky AI workspace coverage uses the student storageState project");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route("**/api/mejin/chat", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ message: "Here is a short explanation.", conversationId: "p1-workspace-plavsky-ai" }),
-    });
-  });
   await page.goto("/ai");
 
   const chips = page.locator(".prompt-chips button");

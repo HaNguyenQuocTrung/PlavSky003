@@ -72,17 +72,8 @@ test("collapsed sidebar footer centers a circular avatar and settings control wi
   expect(Math.abs(layout.buttonCenter - layout.cardCenter)).toBeLessThan(1);
 });
 
-test("PlavSky AI clears submitted text immediately on Send and Enter, including HTTP 502 fallback", async ({ page }) => {
+test("PlavSky AI clears submitted text immediately on Send and Enter with local demo guidance", async ({ page }) => {
   await seedRole(page);
-  await page.addInitScript(() => {
-    const browserFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => String(input).includes("/api/mejin/chat")
-      ? Promise.resolve(new Response(JSON.stringify({ error: "Upstream unavailable" }), {
-        status: 502,
-        headers: { "Content-Type": "application/json" },
-      }))
-      : browserFetch(input, init);
-  });
   await page.goto("/ai");
 
   const composer = page.getByRole("textbox", { name: "Message PlavSky AI" });

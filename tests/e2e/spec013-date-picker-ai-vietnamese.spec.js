@@ -98,10 +98,6 @@ test("Student dashboard separates its recent activity and Parent connections sec
 
 test("Light theme PlavSky AI user bubble meets WCAG AA contrast", async ({ page }) => {
   await seed(page, student);
-  await page.route("**/api/mejin/chat", (route) => route.fulfill({
-    status: 200, contentType: "application/json",
-    body: JSON.stringify({ message: "A helpful answer.", conversationId: "spec013-conversation" }),
-  }));
   await page.goto("/ai");
   const composer = page.getByRole("textbox", { name: "Message PlavSky AI" });
   await composer.fill("Check my message bubble");
@@ -121,9 +117,6 @@ test("Light theme PlavSky AI user bubble meets WCAG AA contrast", async ({ page 
 
 test("PlavSky AI and shared conversation controls localize in Vietnamese", async ({ page }) => {
   await seed(page, student, { language: "EN", theme: "light" });
-  await page.route("**/api/mejin/chat", (route) => route.fulfill({
-    status: 200, contentType: "application/json", body: JSON.stringify({ message: "", conversationId: null }),
-  }));
   await page.goto("/dashboard");
   await page.locator(".settings-top-trigger").click();
   await page.getByRole("dialog").getByRole("button", { name: /Tiếng Việt/ }).click();
@@ -138,7 +131,7 @@ test("PlavSky AI and shared conversation controls localize in Vietnamese", async
   await expect(page.getByText("Xin chào PlavSky AI", { exact: true })).toBeVisible();
   await expect(page.getByText("Bạn", { exact: true })).toBeVisible();
   await expect(page.getByText("Hướng dẫn dự phòng cục bộ")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Thử lại" })).toBeVisible();
   await expect(page.getByText(/Hãy bắt đầu từ phần nhỏ nhất/)).toBeVisible();
+  await expect(page.locator(".plavsky-ai-status")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cuộc trò chuyện mới" })).toBeVisible();
 });

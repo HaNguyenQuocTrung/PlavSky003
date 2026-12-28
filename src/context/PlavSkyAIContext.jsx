@@ -8,7 +8,6 @@ import { apiClient } from "../services/apiClient";
 const PlavSkyAIContext = createContext(null);
 const REQUEST_TIMEOUT_MS = 20000;
 const MAX_MESSAGE_LENGTH = 4000;
-const AI_DEMO_CHAT_ENDPOINT = "/api/mejin/chat"; // Legacy demo adapter path; no provider credentials are exposed here.
 
 function conversationStorageKey(userId, scope) {
   return `plavsky-ai:conversation:${userId}:${scope}`;
@@ -127,6 +126,22 @@ export function PlavSkyAIProvider({ children }) {
     setError("");
     setErrorScope(scopeKey);
 
+    if (!IS_AWS_MODE) {
+      setMessages((current) => [...current, {
+        id: `m-${Date.now()}`,
+        role: "assistant",
+        content: createOfflineLearningHint(content, context, preferences.language),
+        date: new Date().toISOString(),
+        source: "offline",
+        scope: scopeKey,
+      }]);
+      setStatus("offline");
+      setFailedMessage(null);
+      setError("");
+      setTyping(false);
+      return true;
+    }
+
     const fallback = (reason) => {
       const localizedReason = preferences.language === "VI"
         ? (reason.includes("no active identity")
@@ -164,23 +179,14 @@ export function PlavSkyAIProvider({ children }) {
     const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     const conversationId = readConversationId(currentUserId, scopeKey) || (IS_AWS_MODE ? (globalThis.crypto?.randomUUID?.() || `plavsky-ai-${Date.now()}-${Math.random().toString(36).slice(2)}`) : null);
     const body = {
-      ...(IS_AWS_MODE ? {
-        messages: [...messages.filter((item) => item.scope === scopeKey), userMessage].slice(-20).map((item) => ({ role: item.role === "assistant" ? "assistant" : "user", content: item.content })),
-        placement: context.lessonId ? "embedded" : "standalone", conversationId, context: lessonContextFrom(context),
-      } : { ownerId: currentUserId, mode: "plavsky_tutor", message: content, conversationId, lessonContext: lessonContextFrom(context) }),
+      messages: [...messages.filter((item) => item.scope === scopeKey), userMessage].slice(-20).map((item) => ({ role: item.role === "assistant" ? "assistant" : "user", content: item.content })),
+      placement: context.lessonId ? "embedded" : "standalone",
+      conversationId,
+      context: lessonContextFrom(context),
     };
 
-    (IS_AWS_MODE ? apiClient.post("/api/v1/ai/chat", body, { signal: controller.signal, timeout: REQUEST_TIMEOUT_MS }) : fetch(AI_DEMO_CHAT_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    }))
-      .then(async (response) => {
-        if (IS_AWS_MODE) return response.data;
-        if (!response.ok) throw new Error(`PlavSky AI service returned HTTP ${response.status}.`);
-        return response.json();
-      })
+    apiClient.post("/api/v1/ai/chat", body, { signal: controller.signal, timeout: REQUEST_TIMEOUT_MS })
+      .then((response) => response.data)
       .then((payload) => {
         if (currentUserIdRef.current !== currentUserId) return;
         const answer = responseText(payload);

@@ -40,78 +40,32 @@ async function useTwoStudentAccounts(page) {
   });
 }
 
-test("Student can receive a PlavSky AI service response", async ({ page }) => {
-  let requestBody;
-  await page.route("**/api/mejin/chat", async (route) => {
-    requestBody = route.request().postDataJSON();
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ message: "Let's reason through the code step by step.", conversationId: "conversation-test-1" }),
-    });
+test("demo PlavSky AI responds locally without making a backend request", async ({ page }) => {
+  const failedRequests = [];
+  page.on("requestfailed", (request) => failedRequests.push(request.url()));
+  page.on("response", (response) => {
+    if (response.url().includes("/api/mejin/chat")) failedRequests.push(response.url());
   });
-
   await page.goto("/ai");
   await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("Explain JavaScript functions");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Let's reason through the code step by step.")).toBeVisible();
-  expect(requestBody).toMatchObject({ mode: "plavsky_tutor", message: "Explain JavaScript functions", conversationId: null, lessonContext: { pathId: "html-css", lessonId: "html-foundations", lessonTitle: "The structure of a webpage", topic: "The structure of a webpage" } });
-  expect(requestBody.ownerId).toEqual(expect.any(String));
-  expect(JSON.stringify(requestBody)).not.toContain("GEMINI_API_KEY");
-  await page.reload();
-  await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("Follow-up question");
-  await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Let's reason through the code step by step.").last()).toBeVisible();
-  expect(requestBody.conversationId).toBe("conversation-test-1");
+  await expect(page.getByText("Local fallback guidance")).toBeVisible();
+  await expect(page.locator(".plavsky-ai-status")).toHaveCount(0);
+  await expect(page.locator(".message.assistant").last()).toContainText(/function|JavaScript|code/i);
+  expect(failedRequests.filter((url) => url.includes("/api/mejin/chat"))).toHaveLength(0);
+  await expect(page.locator(".message.assistant").first()).toContainText("✦");
 });
 
-test("PlavSky AI keeps local fallback guidance when its service is offline", async ({ page }) => {
-  let attempts = 0;
-  await page.route("**/api/mejin/chat", async (route) => {
-    attempts += 1;
-    if (attempts === 1) return route.abort();
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ message: "The service is back. Let's continue.", conversationId: "retry-conversation" }),
-    });
-  });
+test("demo PlavSky AI keeps local guidance without an error or retry banner", async ({ page }) => {
   await page.goto("/ai");
   await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("Explain JavaScript");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Local fallback guidance")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: /PlavSky AI|failed|Failed/ })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Message PlavSky AI" })).toHaveValue("");
-  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByText("The service is back. Let's continue.")).toBeVisible();
-  expect(attempts).toBe(2);
-});
-
-test("PlavSky AI rejects malformed service responses and clears the submitted draft", async ({ page }) => {
-  await page.route("**/api/mejin/chat", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ message: "", conversationId: null }),
-  }));
-  await page.goto("/ai");
-  await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("Explain loops");
-  await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Local fallback guidance")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "PlavSky AI returned an incomplete response" })).toBeVisible();
+  await expect(page.locator(".plavsky-ai-status")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Message PlavSky AI" })).toHaveValue("");
 });
 
 test("chat composer supports Shift+Enter for newlines and Enter to send", async ({ page }) => {
-  let requestBody;
-  await page.route("**/api/mejin/chat", async (route) => {
-    requestBody = route.request().postDataJSON();
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ message: "Received both lines.", conversationId: "multiline-conversation" }),
-    });
-  });
   await page.goto("/ai");
   const composer = page.getByRole("textbox", { name: "Message PlavSky AI" });
   await composer.fill("First line");
@@ -119,8 +73,8 @@ test("chat composer supports Shift+Enter for newlines and Enter to send", async 
   await composer.type("Second line");
   await expect(composer).toHaveValue("First line\nSecond line");
   await composer.press("Enter");
-  await expect(page.getByText("Received both lines.")).toBeVisible();
-  expect(requestBody.message).toBe("First line\nSecond line");
+  await expect(page.getByText("Local fallback guidance")).toBeVisible();
+  await expect(page.locator(".message.user p")).toContainText("First line\nSecond line");
 });
 
 test("lesson pages keep the two-panel learning layout without embedded PlavSky AI chat", async ({ page }) => {
@@ -141,22 +95,11 @@ test("lesson content and assessment remain usable when PlavSky AI is offline", a
 });
 
 test("PlavSky AI conversations stay isolated by active lesson", async ({ page }) => {
-  const requests = [];
-  await page.route("**/api/mejin/chat", async (route) => {
-    const body = route.request().postDataJSON();
-    requests.push(body);
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ message: `Reply for ${body.message}`, conversationId: `conversation-${body.lessonContext?.lessonId || "standalone"}` }),
-    });
-  });
   await page.goto("/ai");
   const firstComposer = page.getByRole("textbox", { name: "Message PlavSky AI" });
   await firstComposer.fill("first-lesson phrase");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Reply for first-lesson phrase")).toBeVisible();
-  expect(requests[0].lessonContext).toMatchObject({ pathId: "html-css", lessonId: "html-foundations" });
+  await expect(page.getByText("Local fallback guidance")).toBeVisible();
 
   await page.getByRole("link", { name: "Learning paths" }).click();
   const webDomain = page.locator(".curriculum-domain-group").filter({ hasText: "Web Development" });
@@ -173,35 +116,22 @@ test("PlavSky AI conversations stay isolated by active lesson", async ({ page })
   const nextComposer = page.getByRole("textbox", { name: "Message PlavSky AI" });
   await nextComposer.fill("next-lesson phrase");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Reply for next-lesson phrase")).toBeVisible();
-  expect(requests[1].lessonContext).toMatchObject({ pathId: "html-css", lessonId: "css-selectors" });
-  expect(requests[1].conversationId).toBeNull();
+  await expect(page.getByText("Local fallback guidance")).toBeVisible();
 
   await page.reload();
   const followUp = page.getByRole("textbox", { name: "Message PlavSky AI" });
   await followUp.fill("next-lesson follow-up");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Reply for next-lesson follow-up")).toBeVisible();
-  expect(requests[2].conversationId).toBe("conversation-css-selectors");
+  await expect(page.getByText("next-lesson follow-up", { exact: true })).toBeVisible();
   await expect(page.getByText("first-lesson phrase", { exact: true })).toHaveCount(0);
 });
 
 test("logout and account switch clear the previous PlavSky AI conversation pointer", async ({ page }) => {
   await useTwoStudentAccounts(page);
-  let requestBody;
-  await page.route("**/api/mejin/chat", async (route) => {
-    requestBody = route.request().postDataJSON();
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ message: `Reply for ${requestBody.message}`, conversationId: "first-account-conversation" }),
-    });
-  });
   await page.goto("/ai");
   await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("first account private message");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Reply for first account private message")).toBeVisible();
-  expect(requestBody.ownerId).toBe("acct-first-student");
+  await expect(page.getByText("Local fallback guidance")).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Log out" }).click();
@@ -232,9 +162,8 @@ test("logout and account switch clear the previous PlavSky AI conversation point
   await expect(page.getByText("first account private message", { exact: true })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("second account private message");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Reply for second account private message")).toBeVisible();
-  expect(requestBody.ownerId).toBe("acct-second-student");
-  expect(requestBody.conversationId).toBeNull();
+  await expect(page.getByText("second account private message", { exact: true })).toBeVisible();
+  await expect(page.getByText("first account private message", { exact: true })).toHaveCount(0);
 });
 
 test("Teacher and Parent can open personal PlavSky AI; Admin is denied", async ({ page }) => {
