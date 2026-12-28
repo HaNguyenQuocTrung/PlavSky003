@@ -174,9 +174,15 @@ export function TerminalLesson({ path, lesson }) {
   const entryId = useRef(0);
   const index = path.lessons.findIndex((item) => item.id === lesson.id);
   const complete = (state.progress[path.id] || []).includes(lesson.id);
-  const onComplete = () => {
-    if (!complete) completeLesson(path.id, lesson.id);
-    navigate(`/learning-paths/${path.id}`);
+  const onComplete = async () => {
+    if (!complete) {
+      const result = await completeLesson(path.id, lesson.id);
+      if (result?.error) return;
+    }
+    const nextLesson = path.lessons[index + 1];
+    navigate(nextLesson
+      ? `/learning-paths/${path.id}/lessons/${nextLesson.id}`
+      : "/learning-paths");
   };
 
   const runCommand = (event) => {

@@ -294,6 +294,7 @@ function AdminDashboard({ state }) {
 
 export function LearningPaths() {
   const { preferences } = useSettings();
+  const { state } = useDemo();
   const tr = (en, vi) => preferences.language === "VI" ? (vi || en) : en;
   const [term, setTerm] = useState("");
   const [level, setLevel] = useState("All");
@@ -353,8 +354,13 @@ export function LearningPaths() {
             <div className="section-head compact"><div><span className="eyebrow">CURRICULUM SECTION</span><h2>{tr(group.label, "Lập trình")}</h2></div></div>
             {group.items.map((path) => <details className="curriculum-accordion" key={path.id}>
               <summary><span><b>{tr(path.title, path.titleVi)}</b><small>{tr(path.description, path.descriptionVi)}</small></span><span className="curriculum-accordion__progress">{path.lessons.length} {tr("lessons", "bài học")}</span></summary>
+<<<<<<< Updated upstream
               <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className="node-dot">{index + 1}</span><span>{tr(lesson.title, lesson.titleVi)}</span><small>{lesson.time}</small></Link>)}</div>
               <div className="curriculum-accordion__footer"><Link to={`/learning-paths/${path.id}`}>Open full progression →</Link></div>
+=======
+              <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => { const complete = (state.progress[path.id] || []).includes(lesson.id); return <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className={`node-dot${complete ? " is-complete" : ""}`}>{complete ? "✓" : index + 1}</span><span>{tr(lesson.title, lesson.titleVi)}</span><small>{complete ? tr("Completed", "Đã hoàn thành") : lesson.time}</small></Link>; })}</div>
+              <div className="curriculum-accordion__footer"><Link to={`/learning-paths/${path.id}`}>{tr("Open full progression", "Mở toàn bộ lộ trình")} →</Link></div>
+>>>>>>> Stashed changes
             </details>)}
           </section>
         ))
@@ -474,9 +480,24 @@ export function Lesson() {
   selectedRef.current = selected;
   const completeAndContinue = () => {
     if (!path || !lesson) return;
+<<<<<<< Updated upstream
     if (!(state.progress[id] || []).includes(lesson.id)) completeLesson(id, lesson.id);
     const nextLesson = path.lessons[index + 1];
     nav(nextLesson ? `/learning-paths/${id}/lessons/${nextLesson.id}` : `/learning-paths/${id}`);
+=======
+    if (!(state.progress[id] || []).includes(lesson.id)) {
+      setCompleting(true);
+      const result = await completeLesson(id, lesson.id);
+      setCompleting(false);
+      if (result?.error) { setCompletionError(result.error); return; }
+    }
+    setCompletionError("");
+    const currentIndex = path.lessons.findIndex((item) => item.id === lesson.id);
+    const nextLesson = path.lessons[currentIndex + 1];
+    nav(nextLesson
+      ? `/learning-paths/${id}/lessons/${nextLesson.id}`
+      : "/learning-paths");
+>>>>>>> Stashed changes
   };
   useEffect(() => {
     const handler = (e) => {
