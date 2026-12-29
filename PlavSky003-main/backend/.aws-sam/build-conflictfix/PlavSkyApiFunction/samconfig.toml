@@ -1,0 +1,13 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "plavsky003"
+resolve_s3 = true
+s3_prefix = "plavsky003"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "GoogleClientId=\"1033342262090-o5qdgintq8rajii1pv9srtill1uqc4ep.apps.googleusercontent.com\" FrontendBaseUrl=\"https://d3ip9h8q7s4oew.cloudfront.net\" AllowedOrigin=\"https://d3ip9h8q7s4oew.cloudfront.net\" FrontendDomainName=\"\" FrontendCertificateArn=\"\" CognitoDomainPrefix=\"plavsky003-2026-unique\" GeminiModel=\"gemini-3.8-flash\" EnableNotificationOutboxSchedule=\"false\""
+image_repositories = []
+
+[default.global.parameters]
+region = "ap-southeast-2"

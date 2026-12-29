@@ -1,0 +1,145 @@
+﻿AWSTemplateFormatVersion: '2010-09-09'
+Description: Import existing PlavSky DynamoDB tables into CloudFormation.
+
+Resources:
+  PlavSkyAccounts:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: plavsky003-accounts
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: email
+          AttributeType: S
+        - AttributeName: studentId
+          AttributeType: S
+        - AttributeName: roleStatusPK
+          AttributeType: S
+        - AttributeName: roleStatusSK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: EmailIndex
+          KeySchema:
+            - AttributeName: email
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: StudentIdIndex
+          KeySchema:
+            - AttributeName: studentId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: RoleStatusIndex
+          KeySchema:
+            - AttributeName: roleStatusPK
+              KeyType: HASH
+            - AttributeName: roleStatusSK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  PlavSkyRecords:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: plavsky003-records
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: userPK
+          AttributeType: S
+        - AttributeName: userSK
+          AttributeType: S
+        - AttributeName: classroomPK
+          AttributeType: S
+        - AttributeName: classroomSK
+          AttributeType: S
+        - AttributeName: statusPK
+          AttributeType: S
+        - AttributeName: statusSK
+          AttributeType: S
+        - AttributeName: adminClassroomPK
+          AttributeType: S
+        - AttributeName: adminClassroomSK
+          AttributeType: S
+        - AttributeName: adminAssignmentPK
+          AttributeType: S
+        - AttributeName: adminAssignmentSK
+          AttributeType: S
+        - AttributeName: adminParentConnectionPK
+          AttributeType: S
+        - AttributeName: adminParentConnectionSK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: UserRecordsIndex
+          KeySchema:
+            - AttributeName: userPK
+              KeyType: HASH
+            - AttributeName: userSK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: ClassroomRecordsIndex
+          KeySchema:
+            - AttributeName: classroomPK
+              KeyType: HASH
+            - AttributeName: classroomSK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: StatusRecordsIndex
+          KeySchema:
+            - AttributeName: statusPK
+              KeyType: HASH
+            - AttributeName: statusSK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: AdminClassroomsIndex
+          KeySchema:
+            - AttributeName: adminClassroomPK
+              KeyType: HASH
+            - AttributeName: adminClassroomSK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: AdminAssignmentsIndex
+          KeySchema:
+            - AttributeName: adminAssignmentPK
+              KeyType: HASH
+            - AttributeName: adminAssignmentSK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: AdminParentConnectionsIndex
+          KeySchema:
+            - AttributeName: adminParentConnectionPK
+              KeyType: HASH
+            - AttributeName: adminParentConnectionSK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
