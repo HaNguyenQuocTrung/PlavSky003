@@ -27,7 +27,7 @@ Node.js 22 ESM modules designed for the AWS Lambda `nodejs22.x` runtime and the 
 
 ## Local development and tests
 
-Install dependencies from this directory with `npm install`. Run the shared test suite from the repository root with `npm test`; `vitest.config.js` includes `tests/unit/**/*.test.js`, including `tests/unit/backend-core.test.js`, `tests/unit/backend-phase2a.test.js`, and `tests/unit/backend-phase2b.test.js`.
+Install dependencies from this directory with `npm install`. Run the shared test suite from the repository root with `npm test`; `vitest.config.js` includes `tests/unit/**/*.test.js`, including `tests/unit/backend-core.test.js`, `tests/unit/backend-phase2a.test.js`, and `tests/unit/backend-phase2b.test.js`. The AWS bundle verifier explicitly sets `ALLOW_MISSING_AWS_ENV=1` for this offline test build; this does not relax the normal `npm run build:aws` deployment gate.
 
 The frontend remains in demo mode by default. Do not change `VITE_APP_DATA_MODE=demo` until the Cognito/API adapter, domain endpoints, migration strategy, and production acceptance tests are complete.
 
@@ -38,7 +38,9 @@ The frontend remains in demo mode by default. Do not change `VITE_APP_DATA_MODE=
 3. Supply a globally unique `CognitoDomainPrefix`. The template creates a private S3 bucket and a CloudFront distribution with the default `*.cloudfront.net` hostname without requiring a domain or certificate. For the first stack creation, leave `FrontendBaseUrl` and `AllowedOrigin` empty; the OAuth callback/logout properties and API CORS configuration are omitted until the distribution hostname is known. After creation, read `FrontendDistributionDomain`, then update the same stack with `FrontendBaseUrl=https://<FrontendDistributionDomain>`. `AllowedOrigin` is optional and defaults operationally to `FrontendBaseUrl`; set it only when API CORS must use a different exact HTTPS origin. Both values must be origins only (no path or trailing slash). Cognito callback/logout URLs become `${FrontendBaseUrl}/login`, matching `cognitoAuth.js`'s hosted-UI authorization and token-exchange redirect URI.
 4. For a custom hostname, supply both `FrontendDomainName` and `FrontendCertificateArn`; the certificate must be in `us-east-1`. Configure DNS to the CloudFront distribution after stack creation. Leave both parameters empty for the default CloudFront hostname.
 5. Run `sam validate --lint --template-file backend/template.yaml`, then `sam build --template-file backend/template.yaml` and review the change set before any deployment. This task does not deploy or mutate AWS resources.
-6. Configure the frontend `VITE_APP_DATA_MODE=aws`, `VITE_API_BASE_URL` as the API base URL plus `/api/v1`, and copy the deployed User Pool ID/client ID and region into the Vite Cognito variables. `npm run build` remains demo mode; `npm run build:aws` emits the separately scanned `dist-aws/` production bundle.
+6. Configure the frontend `VITE_APP_DATA_MODE=aws`, `VITE_API_BASE_URL` as the API Gateway **root URL only** (for example, `https://<api-id>.execute-api.<region>.amazonaws.com`; do not append `/api/v1`), and copy the deployed User Pool ID/client ID, region, and Cognito hosted-UI domain into the Vite Cognito variables. `src/services/apiClient.js` appends route paths beginning with `/api/v1`. `npm run build` remains demo mode. `npm run build:aws` validates all four required Vite AWS variables and rejects a versioned API path before emitting the separately scanned `dist-aws/` bundle. For offline unit/bundle contract checks only, `ALLOW_MISSING_AWS_ENV=1` explicitly bypasses this gate; never use that flag for a deployable artifact.
+
+The shared API Lambda timeout is 30 seconds; the Gemini provider request/body-read abort deadline is 15 seconds so authorization, DynamoDB reads, atomic budget reservations, and structured failure handling have remaining execution headroom.
 
 ## Notification outbox worker and Admin GSI backfill
 
@@ -64,12 +66,12 @@ The script scans bounded pages for `CLASSROOM`, `ASSIGNMENT`, and `PARENT_CONNEC
 
 ### Two-pass staging bootstrap
 
-1. Build and validate locally. `npm run build` must remain the normal demo build; use `npm run build:aws` for `dist-aws/`. Deploy the SAM stack to the isolated staging account/region only after reviewing its change set. During initial creation leave `FrontendBaseUrl` and `AllowedOrigin` blank. Keep OAuth/provider secrets in a protected deployment parameter mechanism; do not put them in source control or shell history.
+1. Build and validate locally. `npm run build` must remain the normal demo build; use `npm run build:aws` with all required AWS Vite variables set for `dist-aws/`. Offline tests use `ALLOW_MISSING_AWS_ENV=1 npm run build:aws` and are not deployment artifacts. Deploy the SAM stack to the isolated staging account/region only after reviewing its change set. During initial creation leave `FrontendBaseUrl` and `AllowedOrigin` blank. Keep OAuth/provider secrets in a protected deployment parameter mechanism; do not put them in source control or shell history.
 2. Read stack outputs `FrontendBucketName`, `FrontendDistributionId`, and `FrontendDistributionDomain`. Set `FrontendBaseUrl` to `https://<FrontendDistributionDomain>` and leave `AllowedOrigin` blank (it falls back to `FrontendBaseUrl`), then update the same stack with the same existing parameter values. If a custom domain is configured, use `https://<FrontendDomainName>` for both origins instead. This second update registers the exact Cognito callback/logout origin and API CORS origin.
 3. Upload the AWS-only bundle. The first sync keeps non-hashed files short-lived and excludes `/assets` from deletion; the explicit asset copy refreshes cache metadata while retaining old hashed files for already-open clients. `index.html` is explicitly non-cacheable:
 
    ```bash
-   npm run build:aws
+   npm run build:aws # requires VITE_API_BASE_URL (API Gateway root), VITE_COGNITO_USER_POOL_ID, VITE_COGNITO_CLIENT_ID, VITE_COGNITO_DOMAIN
    BUCKET='<FrontendBucketName>'
    DISTRIBUTION_ID='<FrontendDistributionId>'
    aws s3 sync dist-aws/ "s3://${BUCKET}/" --delete \
@@ -96,6 +98,12 @@ The script scans bounded pages for `CLASSROOM`, `ASSIGNMENT`, and `PARENT_CONNEC
 - **Private origin:** confirm S3 public access is blocked, anonymous S3 object reads fail, CloudFront can read via OAC, and no public bucket policy or public ACL exists. For custom domains, verify DNS and the `us-east-1` ACM certificate.
 
 Google federation is optional: both `GoogleClientId` and `GoogleClientSecret` must be supplied to create the Google identity provider; otherwise the User Pool client advertises Cognito-only sign-in. Keep the secret out of source control and pass it through a protected deployment parameter mechanism. `GeminiApiKey` is a NoEcho parameter and is consumed only by the Lambda backend; `GeminiModel` defaults to `gemini-2.5-flash`. Set `GEMINI_API_KEY` locally for live Gemini calls. Never use a `VITE_` prefix or include the key in frontend build output.
+
+### Rollback checklist
+
+- Restore the previous known-good frontend release: upload the saved prior `index.html` and matching hashed assets to the same private S3 bucket, restore their cache metadata, then invalidate `/` and `/index.html` in CloudFront. Retain the previous hashed assets until rollback is no longer needed.
+- Roll back the SAM stack to the last known-good stack/template and parameter set using the reviewed CloudFormation change set or the deployment pipeline's rollback procedure. Confirm retained DynamoDB tables and existing data are not replaced or deleted; validate API health and Cognito integration afterward.
+- If a provider/OAuth credential may have been exposed or compromised during the incident, rotate it through the approved secret-management channel, update the protected deployment parameter, and redeploy only after validating the new secret. Never copy secret values into tickets, logs, shell history, or this runbook.
 
 API Gateway explicitly exempts only `POST /api/v1/feedback` (public feedback submission) and `GET /api/v1/health` from the default Cognito JWT authorizer. All other routes, including feedback reads/moderation, use the JWT authorizer; backend role and ownership checks remain authoritative.
 

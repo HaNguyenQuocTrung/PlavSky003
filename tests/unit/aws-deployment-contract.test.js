@@ -10,6 +10,26 @@ describe("AWS deployment contract", () => {
   const appMode = read("src/config/appMode.js");
   const aiContext = read("src/context/PlavSkyAIContext.jsx");
 
+  it("requires complete AWS frontend configuration and an API Gateway root URL", () => {
+    const build = read("scripts/build-aws.mjs");
+    const pkg = JSON.parse(read("package.json"));
+    const apiClient = read("src/services/apiClient.js");
+    expect(build).toContain('"VITE_API_BASE_URL"');
+    expect(build).toContain('"VITE_COGNITO_USER_POOL_ID"');
+    expect(build).toContain('"VITE_COGNITO_CLIENT_ID"');
+    expect(build).toContain('"VITE_COGNITO_DOMAIN"');
+    expect(build).toContain("/\\/api\\/v1\\/?$/i");
+    expect(build).toContain('process.env.ALLOW_MISSING_AWS_ENV !== "1"');
+    expect(pkg.scripts["test:aws-bundle"]).toContain("ALLOW_MISSING_AWS_ENV=1");
+    expect(apiClient).toContain('`${baseUrl}${path.startsWith("/") ? path : `/${path}`}`');
+    expect(read("backend/README.md")).toContain("API Gateway **root URL only**");
+  });
+
+  it("keeps Lambda timeout longer than the bounded Gemini provider timeout", () => {
+    expect(sam).toMatch(/Globals:[\s\S]*?Function:[\s\S]*?Timeout: 30/);
+    expect(read("backend/src/domains/mejin.js")).toContain("setTimeout(() => controller.abort(), 15000)");
+  });
+
   it("keeps Cognito callback and authorization-code token exchange on the same frontend route", () => {
     expect(cognito).toContain('const redirect = `${window.location.origin}/login`;');
     expect(cognito).toContain('redirect_uri: redirect');

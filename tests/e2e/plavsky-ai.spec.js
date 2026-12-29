@@ -41,10 +41,11 @@ async function useTwoStudentAccounts(page) {
 }
 
 test("demo PlavSky AI responds locally without making a backend request", async ({ page }) => {
-  const failedRequests = [];
-  page.on("requestfailed", (request) => failedRequests.push(request.url()));
-  page.on("response", (response) => {
-    if (response.url().includes("/api/mejin/chat")) failedRequests.push(response.url());
+  const apiRequests = [];
+  page.on("request", (request) => {
+    if (["/api/mejin/chat", "/api/v1/ai/chat"].some((path) => request.url().includes(path))) {
+      apiRequests.push(request.url());
+    }
   });
   await page.goto("/ai");
   await page.getByRole("textbox", { name: "Message PlavSky AI" }).fill("Explain JavaScript functions");
@@ -52,7 +53,7 @@ test("demo PlavSky AI responds locally without making a backend request", async 
   await expect(page.getByText("Local fallback guidance")).toBeVisible();
   await expect(page.locator(".plavsky-ai-status")).toHaveCount(0);
   await expect(page.locator(".message.assistant").last()).toContainText(/function|JavaScript|code/i);
-  expect(failedRequests.filter((url) => url.includes("/api/mejin/chat"))).toHaveLength(0);
+  expect(apiRequests).toHaveLength(0);
   await expect(page.locator(".message.assistant").first()).toContainText("✦");
 });
 

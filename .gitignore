@@ -6,6 +6,10 @@ dist-aws/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+credentials.json
+.aws/
 .DS_Store
 playwright-report/
 test-results/
