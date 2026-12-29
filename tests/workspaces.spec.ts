@@ -21,6 +21,15 @@ test("@student dashboard, curriculum navigation, and VI/EN localization", async 
     await expect(page.locator(`.sidebar a[href="${route}"]`)).toBeVisible();
   }
   await page.goto("/learning-paths");
+  await expect(page.locator("main h1").first()).toBeVisible();
+  const domainGroups = page.locator("details.curriculum-domain-group");
+  for (let index = 0; index < await domainGroups.count(); index += 1) {
+    const group = domainGroups.nth(index);
+    if (!(await group.evaluate((element) => (element as HTMLDetailsElement).open))) {
+      await group.locator("summary").first().click();
+    }
+    await expect(group).toHaveJSProperty("open", true);
+  }
   for (const title of [
     "HTML & CSS Fundamentals",
     "JavaScript Fundamentals",
@@ -125,3 +134,20 @@ test("@parent parent session cannot access student-only and teacher-only routes"
   }
 });
 
+
+
+test("@student clicking the authenticated workspace logo preserves the Student session", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "student", "Authenticated logo coverage uses the student storageState project");
+  await page.goto("/dashboard");
+  await expect(page.locator(".sidebar-label").getByText("LEARN", { exact: true })).toBeVisible();
+  const logo = page.locator(".sidebar-header a.plavsky-logo-link");
+  await expect(logo).toBeVisible();
+  await logo.click();
+  await expect(page).toHaveURL(/\/dashboard\/?$/);
+  await expect(page.locator(".sidebar-label").getByText("LEARN", { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("plavsky-demo") || "{}");
+    return state.authenticated === true && state.profile?.role === "Student";
+  })).toBe(true);
+  await expect(page.locator(".notification-bell-trigger")).toBeVisible();
+});

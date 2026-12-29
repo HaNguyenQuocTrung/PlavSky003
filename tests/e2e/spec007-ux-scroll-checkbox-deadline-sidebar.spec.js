@@ -2,12 +2,17 @@ import { expect, test } from "@playwright/test";
 
 let browserErrors = [];
 
+function isExpectedSandboxedPreviewNoise(message) {
+  return message.startsWith("Failed to read the 'localStorage' property from 'Window': The document is sandboxed") ||
+    message.startsWith("Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed");
+}
+
 test.beforeEach(async ({ page }) => {
   browserErrors = [];
   page.on("console", (message) => {
-    if (message.type() === "error") browserErrors.push(message.text());
+    if (message.type() === "error" && !isExpectedSandboxedPreviewNoise(message.text())) browserErrors.push(message.text());
   });
-  page.on("pageerror", (error) => browserErrors.push(error.message));
+  page.on("pageerror", (error) => { if (!isExpectedSandboxedPreviewNoise(error.message)) browserErrors.push(error.message); });
 });
 
 test.afterEach(() => {

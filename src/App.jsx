@@ -1,7 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import { PublicLayout, AppLayout } from "./layouts/Layouts";
-const MejinPage = lazy(() => import("./pages/MejinPage"));
+const PlavSkyAIPage = lazy(() => import("./pages/PlavSkyAIPage"));
 import { useDemo } from "./context/DemoContext";
 const lazyNamed = (loader, name) => lazy(() => loader().then((module) => ({ default: module[name] })));
 const Home = lazyNamed(() => import("./pages/PublicPages"), "Home");
@@ -38,6 +38,7 @@ const AdminActivity = lazyNamed(() => import("./pages/AdminSystemManagement"), "
 const AdminAssignments = lazyNamed(() => import("./pages/AdminSystemManagement"), "AdminAssignments");
 const AdminClassrooms = lazyNamed(() => import("./pages/AdminSystemManagement"), "AdminClassrooms");
 const AdminConnections = lazyNamed(() => import("./pages/AdminSystemManagement"), "AdminConnections");
+const AdminAISettings = lazy(() => import("./pages/AdminAISettings"));
 const TeacherQuestionBank = lazyNamed(() => import("./pages/QuestionBankPage"), "TeacherQuestionBank");
 const StudentAssignmentAttempt = lazyNamed(() => import("./pages/AssignmentPages"), "StudentAssignmentAttempt");
 const StudentAssignments = lazyNamed(() => import("./pages/AssignmentPages"), "StudentAssignments");
@@ -86,6 +87,7 @@ export default function App() {
         <Route path="/admin/assignments" element={<AdminAssignments />} />
         <Route path="/admin/feedback" element={<AdminFeedback />} />
         <Route path="/admin/activity" element={<AdminActivity />} />
+        <Route path="/admin/ai" element={<AdminAISettings />} />
         <Route path="/goals" element={<GoalsPage />} />
         <Route path="/learning-paths" element={<LearningPaths />} />
         <Route path="/learning-paths/:id" element={<PathDetail />} />
@@ -93,7 +95,8 @@ export default function App() {
           path="/learning-paths/:id/lessons/:lessonId"
           element={<Lesson />}
         />
-        <Route path="/mejin" element={<MejinPage />} />
+        <Route path="/ai" element={<PlavSkyAIPage />} />
+        <Route path="/mejin" element={<Navigate to="/ai" replace />} />
         <Route path="/practice" element={<Practice />} />
         <Route path="/quizzes" element={<Quizzes />} />
         <Route path="/quizzes/:quizId" element={<QuizAttempt />} />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
-import { useDemo } from "../context/DemoContext";
+import { getStoredAccounts, useDemo } from "../context/DemoContext";
 import { getAssignableQuestions } from "../data/adminData";
 import { useUiText } from "../context/SettingsContext";
 
@@ -118,14 +118,14 @@ function AssignmentForm({
       };
     });
   };
-  const save = (event) => {
+  const save = async (event) => {
     event.preventDefault();
     setError("");
     if (!initialValue && form.dueDate && form.dueDate < currentLocalDateTime()) {
       setError(t("The due date and time cannot be in the past.", "Ngày và giờ đến hạn không được ở trong quá khứ."));
       return;
     }
-    const result = onSave({
+    const result = await onSave({
       ...form,
       questionSelections: form.questionSelections.map(
         ({ questionId, points }) => ({
@@ -454,6 +454,8 @@ export function TeacherAssignments() {
   const {
     state,
     persistenceStatus,
+    persistenceError,
+    retryWorkspaceLoad,
     getAssignmentsForCurrentUser,
     getTeacherAssignmentSubmissions,
     createAssignment,
@@ -481,10 +483,10 @@ export function TeacherAssignments() {
       statusFilter === "All" ? true : assignment.status === statusFilter,
     )
     .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
-  const save = (details) => {
-    const result = editing?.id
+  const save = async (details) => {
+    const result = await (editing?.id
       ? updateAssignment(editing.id, details)
-      : createAssignment(details);
+      : createAssignment(details));
     if (result.success) {
       setEditing(undefined);
       setMessage(
@@ -493,16 +495,16 @@ export function TeacherAssignments() {
     }
     return result;
   };
-  const publish = (assignment) => {
+  const publish = async (assignment) => {
     if (!window.confirm(`${t("Publish", "Đăng bài")} “${assignment.title}” ${t("to", "cho lớp")} ${assignment.className}?`))
       return;
-    const result = publishAssignment(assignment.id);
+    const result = await publishAssignment(assignment.id);
     setMessage(result.error || t("Assignment published.", "Đã đăng bài tập."));
   };
-  const archive = (assignment) => {
+  const archive = async (assignment) => {
     if (!window.confirm(`${t("Archive", "Lưu trữ")} “${assignment.title}”? ${t("Students will no longer be able to start it.", "Học sinh sẽ không thể bắt đầu bài tập này nữa.")}`))
       return;
-    const result = archiveAssignment(assignment.id);
+    const result = await archiveAssignment(assignment.id);
     setMessage(result.error || t("Assignment archived.", "Đã lưu trữ bài tập."));
   };
   return (
@@ -527,7 +529,8 @@ export function TeacherAssignments() {
       </div>
       {persistenceStatus !== "ready" && (
         <p className="form-error" role="status">
-          Assignment storage is {persistenceStatus}. Changes are unavailable until it is ready.
+          {persistenceError?.message || `Assignment storage is ${persistenceStatus}. Changes are unavailable until it is ready.`}
+          {persistenceStatus === "blocked" && <Button type="button" variant="secondary" onClick={retryWorkspaceLoad}>{t("Retry", "Thử lại")}</Button>}
         </p>
       )}
       {message && <p className="form-success" role="status">{message}</p>}
@@ -732,10 +735,14 @@ export function StudentAssignmentAttempt() {
     startStudentAssignment,
     saveStudentAssignmentProgress,
     submitStudentAssignment,
+    loadAssignmentSubmissionHistory,
   } = useDemo();
+  const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const assignment = getAssignmentForCurrentUser(assignmentId);
   const submission = getStudentAssignmentSubmission(assignmentId);
-  const [answers, setAnswers] = useState({});
+  const [answers, setAnswers] = useState(() => submission?.answers || {});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
@@ -751,21 +758,21 @@ export function StudentAssignmentAttempt() {
   const pastDue = dueTime && Date.now() > dueTime.getTime();
   const canSubmit = assignment.allowLateSubmissions || !pastDue;
   const submitted = submission && submission.status !== "in_progress";
-  const begin = () => {
+  const begin = async () => {
     setError("");
-    const result = startStudentAssignment(assignment.id);
+    const result = await startStudentAssignment(assignment.id);
     if (result.error) setError(result.error);
-    else setMessage(t("Assignment started. Your progress is saved in this browser.", "Đã bắt đầu bài tập. Tiến độ được lưu trong trình duyệt này."));
+    else setMessage(t("Assignment started. Your progress is saved to your workspace.", "Đã bắt đầu bài tập. Tiến độ được lưu vào không gian học tập."));
   };
-  const save = () => {
-    const result = saveStudentAssignmentProgress(assignment.id, answers);
+  const save = async () => {
+    const result = await saveStudentAssignmentProgress(assignment.id, answers);
     setError(result.error || "");
     setMessage(result.error ? "" : t("Progress saved.", "Đã lưu tiến độ."));
   };
-  const submit = () => {
+  const submit = async () => {
     if (!window.confirm(t("Submit your answers? You cannot edit them afterward.", "Nộp câu trả lời? Bạn sẽ không thể chỉnh sửa sau đó.")))
       return;
-    const result = submitStudentAssignment(assignment.id, answers);
+    const result = await submitStudentAssignment(assignment.id, answers);
     setError(result.error || "");
     setMessage(result.error ? "" : t("Assignment submitted successfully.", "Đã nộp bài tập thành công."));
   };
@@ -845,6 +852,18 @@ export function StudentAssignmentAttempt() {
               <p>{submission.feedback}</p>
             </Card>
           )}
+          {submission.status === "submitted" || submission.status === "graded" ? <div className="submission-history-panel">
+            <Button variant="secondary" onClick={async () => {
+              const next = !historyExpanded;
+              setHistoryExpanded(next);
+              if (!next || submission.historyStatus === "ready") return;
+              setHistoryLoading(true); setHistoryError("");
+              const result = await loadAssignmentSubmissionHistory(submission.id);
+              if (result?.error) setHistoryError(result.error);
+              setHistoryLoading(false);
+            }}>{historyExpanded ? t("Hide submission history", "Ẩn lịch sử bài nộp") : t("View submission history", "Xem lịch sử bài nộp")}</Button>
+            {historyExpanded && (historyLoading ? <p role="status">{t("Loading history…", "Đang tải lịch sử…")}</p> : historyError ? <p className="form-error" role="alert">{historyError} <Button variant="secondary" onClick={async () => { setHistoryLoading(true); setHistoryError(""); const result = await loadAssignmentSubmissionHistory(submission.id); if (result?.error) setHistoryError(result.error); setHistoryLoading(false); }}>{t("Retry", "Thử lại")}</Button></p> : submission.historyStatus === "ready" ? submission.history?.length ? <Card className="assignment-teacher-feedback"><h2>{t("Submission and grading history", "Lịch sử nộp bài và chấm điểm")}</h2>{submission.history.map((entry, index) => <p key={`${entry.createdAt || entry.gradedAt || index}:${entry.event || entry.type || index}`}>{entry.event === "manual_grade" || entry.type === "manual_override" ? t("Teacher grading", "Giáo viên chấm điểm") : t("Submission update", "Cập nhật bài nộp")}{entry.createdAt && ` · ${new Date(entry.createdAt).toLocaleString()}`}{entry.grade && ` · ${entry.grade.earned}/${entry.grade.possible}`}</p>)}</Card> : <p>{t("No submission history yet.", "Chưa có lịch sử bài nộp.")}</p> : null)}
+          </div> : null}
           {error && <p className="form-error" role="alert">{error}</p>}
           {message && <p className="form-success" role="status">{message}</p>}
           {!submitted && (
@@ -892,16 +911,21 @@ export function TeacherAssignmentReview() {
     getAssignmentForCurrentUser,
     getTeacherAssignmentSubmissions,
     gradeAssignmentSubmission,
+    loadAssignmentSubmissionHistory,
   } = useDemo();
   const [gradesBySubmission, setGradesBySubmission] = useState({});
   const [feedbackBySubmission, setFeedbackBySubmission] = useState({});
   const [messages, setMessages] = useState({});
+  const [expandedSubmissionId, setExpandedSubmissionId] = useState(null);
+  const [historyLoadingId, setHistoryLoadingId] = useState(null);
+  const [historyErrors, setHistoryErrors] = useState({});
   const assignment = getAssignmentForCurrentUser(assignmentId);
   if (!state.authenticated || state.profile.role !== "Teacher")
     return <Navigate to="/dashboard" replace />;
   if (!assignment) return <Navigate to="/assignments" replace />;
   const submissions = getTeacherAssignmentSubmissions(assignment.id);
-  const saveGrade = (submission, event) => {
+  const studentAccounts = getStoredAccounts(state);
+  const saveGrade = async (submission, event) => {
     event.preventDefault();
     const submittedGrades = gradesBySubmission[submission.id] || {};
     const grades = Object.fromEntries(
@@ -912,7 +936,7 @@ export function TeacherAssignmentReview() {
           { score: Number(value.score), feedback: value.feedback || "" },
         ]),
     );
-    const result = gradeAssignmentSubmission(
+    const result = await gradeAssignmentSubmission(
       assignment.id,
       submission.id,
       grades,
@@ -923,6 +947,15 @@ export function TeacherAssignmentReview() {
       return;
     }
     navigate("/assignments", { replace: true, state: { gradingSaved: true } });
+  };
+  const toggleSubmissionDetails = async (submission, isExpanded) => {
+    setExpandedSubmissionId(isExpanded ? null : submission.id);
+    if (isExpanded || submission.historyStatus === "ready") return;
+    setHistoryLoadingId(submission.id);
+    setHistoryErrors((current) => ({ ...current, [submission.id]: "" }));
+    const result = await loadAssignmentSubmissionHistory(submission.id);
+    if (result?.error) setHistoryErrors((current) => ({ ...current, [submission.id]: result.error }));
+    setHistoryLoadingId(null);
   };
   return (
     <>
@@ -938,27 +971,118 @@ export function TeacherAssignmentReview() {
         <Card><Empty title={t("No submissions yet", "Chưa có bài nộp")}>{t("Student submissions will appear here.", "Bài nộp của học sinh sẽ hiển thị tại đây.")}</Empty></Card>
       ) : (
         <div className="assignment-list">
-          {submissions.map((submission) => (
+          {submissions.map((submission) => {
+            const studentEmail = String(submission.studentEmail || "").trim().toLowerCase();
+            const studentAccount = studentAccounts.find((account) => String(account.email || "").trim().toLowerCase() === studentEmail);
+            const studentProfile = studentAccount?.profile || submission.studentProfile || {};
+            const showDetails = expandedSubmissionId === submission.id;
+            const submissionKey = String(submission.id).replace(/[^a-zA-Z0-9_-]/g, "-");
+            const gradeSectionId = `grade-feedback-${submissionKey}`;
+            return (
             <Card className="assignment-review-card" key={submission.id} data-notification-target={submission.id}>
               <div className="assignment-card-header">
                 <div>
-                  <h2>{submission.studentEmail}</h2>
+                  <h2>{submission.studentName || studentProfile.name || submission.studentEmail}</h2>
                   <span className={`feedback-status ${submission.status === "graded" ? "resolved" : ""}`}>
-                    {difficultyLabels[submission.status]}
+                    {t(difficultyLabels[submission.status], ({ "In Progress": "Đang thực hiện", Submitted: "Đã nộp", Graded: "Đã chấm" })[difficultyLabels[submission.status]])}
                   </span>
                 </div>
                 <b>
                   {submission.score === null
-                    ? `${submission.autoScore} auto points pending manual grading`
+                    ? t(`${submission.autoScore} auto points pending manual grading`, `${submission.autoScore} điểm tự động, đang chờ chấm thủ công`)
                     : `${submission.score}/${submission.totalPoints}`}
                 </b>
               </div>
-              <p>Submitted {new Date(submission.submittedAt).toLocaleString()}</p>
+              <p>{t("Submitted", "Đã nộp")}: {submission.submittedAt ? new Date(submission.submittedAt).toLocaleString() : t("Time unavailable", "Không có thời gian nộp")}</p>
+              {submission.historyStatus === "ready" && submission.history?.length > 0 && (
+                <details className="submission-history">
+                  <summary>{t("Submission and grading history", "Lịch sử nộp bài và chấm điểm")}</summary>
+                  {submission.history.map((entry, index) => (
+                    <p key={`${entry.createdAt || index}:${entry.event || index}`}>
+                      <b>{entry.event === "manual_grade" || entry.type === "manual_override" ? t("Grade updated", "Đã cập nhật điểm") : t("Submission saved", "Đã lưu bài nộp")}</b>
+                      {entry.createdAt && ` · ${new Date(entry.createdAt).toLocaleString()}`}
+                      {entry.grade && ` · ${entry.grade.earned}/${entry.grade.possible}`}
+                      {entry.grade?.feedback && ` · ${entry.grade.feedback}`}
+                    </p>
+                  ))}
+                </details>
+              )}
+              <div className="submission-detail-toolbar">
+                <button
+                  type="button"
+                  className="button secondary submission-detail-toggle"
+                  aria-expanded={showDetails}
+                  onClick={() => toggleSubmissionDetails(submission, showDetails)}
+                >
+                  {showDetails ? t("Hide submission details", "Ẩn chi tiết bài nộp") : t("View submission details", "Xem chi tiết bài nộp")}
+                </button>
+              </div>
+              {showDetails && (
+                <section className="submission-detail" aria-label={t("Submission details", "Chi tiết bài nộp")}>
+                  {historyLoadingId === submission.id && <p role="status">{t("Loading submission history…", "Đang tải lịch sử bài nộp…")}</p>}
+                  {historyErrors[submission.id] && <p className="form-error" role="alert">{historyErrors[submission.id]} <button type="button" className="button secondary" onClick={() => toggleSubmissionDetails(submission, false)}>{t("Retry", "Thử lại")}</button></p>}
+                  {submission.historyStatus === "ready" && !submission.history?.length && <p>{t("No submission history yet.", "Chưa có lịch sử bài nộp.")}</p>}
+                  <div className="submission-detail-overview">
+                    <article>
+                      <h3>{t("Student information", "Thông tin học sinh")}</h3>
+                      <dl>
+                        <div><dt>{t("Name", "Họ tên")}</dt><dd>{submission.studentName || studentProfile.name || t("Name unavailable", "Chưa có tên")}</dd></div>
+                        <div><dt>Email</dt><dd>{submission.studentEmail || t("Unavailable", "Không có dữ liệu")}</dd></div>
+                        <div><dt>{t("Student ID", "Mã học sinh")}</dt><dd>{studentProfile.studentId || t("Not provided", "Chưa cung cấp")}</dd></div>
+                        <div><dt>{t("Enrollment year", "Năm nhập học")}</dt><dd>{studentProfile.enrollmentYear || t("Not provided", "Chưa cung cấp")}</dd></div>
+                        <div><dt>{t("Learning focus", "Lĩnh vực học tập")}</dt><dd>{studentProfile.learningFocus || t("Not provided", "Chưa cung cấp")}</dd></div>
+                      </dl>
+                    </article>
+                    <article>
+                      <h3>{t("Assignment prompt", "Đề bài")}</h3>
+                      <p className="submission-assignment-prompt">{assignment.instructions || t("No assignment instructions were provided.", "Bài tập chưa có hướng dẫn.")}</p>
+                      <dl>
+                        <div><dt>{t("Assignment", "Bài tập")}</dt><dd>{assignment.title}</dd></div>
+                        <div><dt>{t("Class", "Lớp học")}</dt><dd>{assignment.className}</dd></div>
+                        <div><dt>{t("Due date", "Hạn nộp")}</dt><dd>{assignment.dueDate ? new Date(assignment.dueDate).toLocaleString() : t("Not set", "Chưa thiết lập")}</dd></div>
+                        <div><dt>{t("Total points", "Tổng điểm")}</dt><dd>{assignment.totalPoints}</dd></div>
+                      </dl>
+                    </article>
+                  </div>
+                  <div className="submission-answers">
+                    <h3>{t("Submitted answers", "Câu trả lời đã nộp")}</h3>
+                    {submission.questions?.length ? submission.questions.map((question, index) => {
+                      const answer = submission.answers?.[question.questionId];
+                      const hasAnswer = typeof answer === "string" && answer.trim().length > 0;
+                      const typeLabel = t(question.type, ({ "Multiple Choice": "Trắc nghiệm", "True / False": "Đúng / Sai", "Short Answer": "Câu trả lời ngắn" })[question.type]);
+                      return (
+                        <article className="submission-answer" key={question.questionId}>
+                          <div className="submission-answer-heading">
+                            <b>{t("Question", "Câu hỏi")} {index + 1}. {typeLabel}</b>
+                            <span>{question.points} {t("points", "điểm")}</span>
+                          </div>
+                          <p className="submission-question-prompt">{question.question}</p>
+                          {question.choices?.length > 0 && (
+                            <ul className="submission-choice-list">
+                              {question.choices.map((choice, choiceIndex) => (
+                                <li className={answer === choice ? "is-selected" : ""} key={`${question.questionId}-${choiceIndex}`}>
+                                  <span>{choice}</span>
+                                  {answer === choice && <b>{t("Selected answer", "Đáp án đã chọn")}</b>}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <div className="submission-answer-value">
+                            <span>{t("Student response", "Câu trả lời của học sinh")}</span>
+                            {hasAnswer ? <pre>{answer}</pre> : <p className="submission-empty-answer">{t("No answer was submitted for this question.", "Học sinh chưa nộp câu trả lời cho câu hỏi này.")}</p>}
+                          </div>
+                        </article>
+                      );
+                    }) : <p className="submission-empty-answer">{t("No question details are available for this submission.", "Không có thông tin câu hỏi cho bài nộp này.")}</p>}
+                  </div>
+                  <a className="submission-grade-link" href={`#${gradeSectionId}`}>{t("Continue to Grade & Feedback", "Tiếp tục chấm điểm và phản hồi")} ↓</a>
+                </section>
+              )}
               {submission.questions.some(
                 (question) => question.type === "Short Answer",
               ) && (
                 <p className="assignment-grade-progress">
-                  Short answers graded{" "}
+                  {t("Short answers graded", "Câu trả lời ngắn đã chấm")}{" "}
                   {
                     submission.questions.filter(
                       (question) =>
@@ -968,7 +1092,7 @@ export function TeacherAssignmentReview() {
                         ),
                     ).length
                   }{" "}
-                  of{" "}
+                  {t("of", "trên tổng số")}{" "}
                   {
                     submission.questions.filter(
                       (question) => question.type === "Short Answer",
@@ -976,6 +1100,8 @@ export function TeacherAssignmentReview() {
                   }
                 </p>
               )}
+              <div className="submission-grade-section" id={gradeSectionId}>
+                <h3>{t("Grade & Feedback", "Chấm điểm và phản hồi")}</h3>
               <form onSubmit={(event) => saveGrade(submission, event)}>
                 {submission.questions
                   .filter((question) => question.type === "Short Answer")
@@ -990,7 +1116,7 @@ export function TeacherAssignmentReview() {
                         <p><b>{t("Student answer:", "Câu trả lời của học sinh:")}</b> {submission.answers[question.questionId]}</p>
                         <p><b>{t("Accepted answer:", "Đáp án chấp nhận:")}</b> {question.correctAnswer}</p>
                         <label>
-                          Mark (0–{question.points})
+                          {t("Mark", "Điểm")} (0–{question.points})
                           <input
                             type="number"
                             min="0"
@@ -1012,7 +1138,7 @@ export function TeacherAssignmentReview() {
                           />
                         </label>
                         <label>
-                          Question feedback
+                          {t("Question feedback", "Nhận xét cho câu hỏi")}
                           <textarea
                             rows={2}
                             maxLength={2000}
@@ -1035,7 +1161,7 @@ export function TeacherAssignmentReview() {
                     );
                   })}
                 <label className="assignment-overall-feedback">
-                  Overall feedback
+                  {t("Overall feedback", "Nhận xét chung")}
                   <textarea
                     rows={3}
                     maxLength={5000}
@@ -1055,8 +1181,10 @@ export function TeacherAssignmentReview() {
                   )}
                 </div>
               </form>
+              </div>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
     </>

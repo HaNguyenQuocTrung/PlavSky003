@@ -43,7 +43,7 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
     };
   }, [open, setOpen]);
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     if (submitting || submissionGuard.current) return;
     setError("");
@@ -54,13 +54,17 @@ export function GlobalFeedback({ open: controlledOpen, onOpenChange }) {
     }
     submissionGuard.current = true;
     setSubmitting(true);
-    const result = submitFeedback({
-      category,
-      subject,
-      description,
-      route: `${location.pathname}${location.search}${location.hash}`,
-    });
-    setSubmitting(false);
+    let result;
+    try {
+      result = await submitFeedback({
+        category,
+        subject,
+        description,
+        route: `${location.pathname}${location.search}${location.hash}`,
+      });
+    } catch (requestError) {
+      result = { error: requestError.message || t("feedbackUnavailable") };
+    } finally { setSubmitting(false); }
     if (result.error) {
       submissionGuard.current = false;
       setError(result.error);

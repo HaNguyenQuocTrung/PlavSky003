@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import {
@@ -17,6 +17,10 @@ import { TerminalLesson } from "./TerminalLesson";
 import { StudentIdDisplay } from "../components/StudentIdDisplay";
 import { AdminOverview } from "./AdminManagement";
 import { useSettings, useUiText } from "../context/SettingsContext";
+import { IS_AWS_MODE } from "../config/appMode";
+import { CodeExerciseWorkspace } from "../components/CodeExerciseWorkspace";
+import { checkDemoAnswer } from "../services/demoAssessment";
+import { workspaceMutations } from "../repositories/workspaceMutations";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -39,9 +43,11 @@ function choiceIndexFromKey(e, choiceCount) {
   return idx >= 0 && idx < choiceCount ? idx : -1;
 }
 export function Dashboard() {
-  const { state } = useDemo();
+  const { state, persistenceStatus, persistenceError } = useDemo();
   const { t, preferences } = useSettings();
   const tr = (en, vi) => preferences.language === "VI" ? (vi || en) : en;
+  if (persistenceStatus === "initializing") return <Empty title={t("Loading your workspace", "Đang tải không gian học tập")}>{t("Your learning progress and recent activity are being loaded.", "Tiến độ học tập và hoạt động gần đây đang được tải.")}</Empty>;
+  if (persistenceStatus === "blocked") return <Empty title={t("Workspace unavailable", "Không thể tải không gian học tập")}>{persistenceError?.message || t("Your learning records could not be loaded. Please try again.", "Không thể tải dữ liệu học tập. Vui lòng thử lại.")}</Empty>;
   const role = state.profile.role || "Student";
   if (role === "Teacher") return <TeacherDashboard name={state.profile.name} />;
   if (role === "Admin") return <AdminDashboard state={state} />;
@@ -162,7 +168,7 @@ function TeacherDashboard({ name }) {
         </Card>
         <Card className="teacher-overview-panel">
           <div className="section-head compact"><div><span className="eyebrow">{tr("YOUR TEACHING SPACE", "KHÔNG GIAN GIẢNG DẠY")}</span><h2>{tr("Your classrooms", "Lớp học của bạn")}</h2></div><Link to="/classrooms">{tr("Manage", "Quản lý")} →</Link></div>
-          {classrooms.length ? <div className="teacher-overview-list">{classrooms.slice(0, 5).map((classroom) => <Link className="teacher-overview-row" key={classroom.id} to="/classrooms"><span><b>{classroom.name}</b><small>{classroom.subject} · {classroom.gradeLevel}</small></span><span>{(classroom.members || []).length} {tr("students", "học sinh")}</span></Link>)}</div> : <p className="teacher-empty-note">{tr("Create your first classroom to start inviting students.", "Tạo lớp học đầu tiên để bắt đầu mời học sinh.")}</p>}
+          {classrooms.length ? <div className="teacher-overview-list">{classrooms.slice(0, 5).map((classroom) => <Link className="teacher-overview-row" key={classroom.id} to="/classrooms"><span><b>{classroom.name}</b><small>{classroom.subject} · {classroom.gradeLevel}</small></span><span>{(classroom.members || []).length} {tr("students", "học sinh")}</span></Link>)}</div> : <div className="teacher-empty-classroom"><p className="teacher-empty-note">{tr("Your classroom space is ready. Create a class to invite students and organize learning.", "Không gian lớp học đã sẵn sàng. Hãy tạo lớp để mời học sinh và tổ chức việc học.")}</p><Button to="/classrooms">＋ {tr("Create Classroom", "Tạo lớp học")}</Button></div>}
           <div className="teacher-quick-actions"><h3>{tr("Quick actions", "Thao tác nhanh")}</h3><Link to="/assignments">＋ {tr("Create assignment", "Tạo bài tập")}</Link><Link to="/question-bank">＋ {tr("Manage Question Bank", "Quản lý ngân hàng câu hỏi")}</Link><Link to="/classrooms">＋ {tr("Create classroom", "Tạo lớp học")}</Link></div>
         </Card>
       </div>
@@ -186,8 +192,8 @@ function StudentConnections() {
     (connection) => connection.studentEmail === email,
   );
   const accounts = getStoredAccounts(state);
-  const respond = (id, status) => {
-    const result = respondToParentConnection(id, status);
+  const respond = async (id, status) => {
+    const result = await respondToParentConnection(id, status);
     const errorKeys = {
       "This connection response is not available.": "parentConnectionResponseUnavailable",
       "This request is no longer pending.": "parentConnectionNoLongerPending",
@@ -222,7 +228,7 @@ function StudentConnections() {
               <Card className="connection-record" key={connection.id} data-notification-target={connection.id}>
                 <div className="connection-record-heading">
                   <div>
-            <h3>{parent?.profile.name || t("parentAccount")}</h3>
+            <h3>{parent?.profile.name || connection.parentName || t("parentAccount")}</h3>
                     {parent?.profile.email && (
                       <p className="muted">{parent.profile.email}</p>
                     )}
@@ -296,6 +302,7 @@ export function LearningPaths() {
   const { preferences } = useSettings();
   const { state } = useDemo();
   const tr = (en, vi) => preferences.language === "VI" ? (vi || en) : en;
+  const domainVi = { "Web Development": "Phát triển Web", "General Programming": "Lập trình tổng quát", "Game Development": "Phát triển trò chơi", "Mobile Development": "Phát triển ứng dụng di động" };
   const [term, setTerm] = useState("");
   const [level, setLevel] = useState("All");
   const [domain, setDomain] = useState("All");
@@ -322,46 +329,48 @@ export function LearningPaths() {
           <p>{tr("Build programming skills through guided lessons and practical examples.", "Phát triển kỹ năng lập trình qua bài học có hướng dẫn và ví dụ thực tế.")}</p>
         </div>
       </div>
-      <div className="filters">
+      <div className="filters curriculum-filters">
         <input
-          aria-label="Search learning paths"
+          type="search"
+          aria-label={tr("Search learning paths and lessons", "Tìm lộ trình và bài học")}
           placeholder={tr("Search coding paths or lessons", "Tìm lộ trình hoặc bài học lập trình") }
           value={term}
           onChange={(e) => setTerm(e.target.value)}
         />
         <select
-          aria-label="Filter by level"
+          aria-label={tr("Filter by level", "Lọc theo cấp độ")}
           value={level}
           onChange={(e) => setLevel(e.target.value)}
         >
-          <option>All</option>
-          {[...new Set(paths.map((path) => path.level))].map((item) => <option key={item}>{item}</option>)}
+          <option value="All">{tr("All levels", "Tất cả cấp độ")}</option>
+          {[...new Set(paths.map((path) => path.level))].map((item) => <option key={item} value={item}>{tr(item, item === "Beginner" ? "Cơ bản" : item)}</option>)}
         </select>
         <select
-          aria-label="Filter by domain"
+          aria-label={tr("Filter by domain", "Lọc theo lĩnh vực")}
           value={domain}
           onChange={(e) => setDomain(e.target.value)}
         >
-          <option>All</option>
+          <option value="All">{tr("All topics", "Tất cả lĩnh vực")}</option>
           {PATH_DOMAINS.map((label) => (
-            <option key={label}>{label}</option>
+            <option key={label} value={label}>{tr(label, domainVi[label] || label)}</option>
           ))}
         </select>
       </div>
+      <p className="curriculum-result-count" role="status">{tr(`${result.length} learning paths found`, `Tìm thấy ${result.length} lộ trình học`)}</p>
       {grouped.length ? (
         grouped.map((group) => (
-          <section key={group.label} className="path-domain studio-path-domain">
-            <div className="section-head compact"><div><span className="eyebrow">CURRICULUM SECTION</span><h2>{tr(group.label, "Lập trình")}</h2></div></div>
+          <details key={group.label} className="path-domain studio-path-domain curriculum-domain-group" open={query ? true : undefined}>
+            <summary className="curriculum-domain-summary"><span><span className="eyebrow">{tr("CURRICULUM SECTION", "CHỦ ĐỀ HỌC TẬP")}</span><b>{tr(group.label, domainVi[group.label] || group.label)}</b></span><small>{group.items.length} {tr("paths", "lộ trình")}</small></summary>
             {group.items.map((path) => <details className="curriculum-accordion" key={path.id}>
               <summary><span><b>{tr(path.title, path.titleVi)}</b><small>{tr(path.description, path.descriptionVi)}</small></span><span className="curriculum-accordion__progress">{path.lessons.length} {tr("lessons", "bài học")}</span></summary>
               <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => { const complete = (state.progress[path.id] || []).includes(lesson.id); return <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className={`node-dot${complete ? " is-complete" : ""}`}>{complete ? "✓" : index + 1}</span><span>{tr(lesson.title, lesson.titleVi)}</span><small>{complete ? tr("Completed", "Đã hoàn thành") : lesson.time}</small></Link>; })}</div>
               <div className="curriculum-accordion__footer"><Link to={`/learning-paths/${path.id}`}>{tr("Open full progression", "Mở toàn bộ lộ trình")} →</Link></div>
             </details>)}
-          </section>
+          </details>
         ))
       ) : (
-        <Empty title="No paths found">
-          Try another search term or clear the filters.
+        <Empty title={tr("No paths found", "Không tìm thấy lộ trình")}>
+          {tr("Try another search term or clear the filters.", "Hãy thử từ khóa khác hoặc xóa bộ lọc.")}
         </Empty>
       )}
     </>
@@ -372,12 +381,14 @@ export function PathDetail() {
   const tr = useUiText();
   const { id } = useParams();
   const path = findPath(id);
-  const { state, resetPath } = useDemo();
+  const { state, resetPath, persistenceStatus, persistenceError } = useDemo();
   const [confirm, setConfirm] = useState(false);
   if (!path)
     return (
       <Empty title="Path not found">This learning path is not available.</Empty>
     );
+  if (persistenceStatus === "initializing") return <Empty title="Loading learning progress">Your learning path is being loaded.</Empty>;
+  if (persistenceStatus === "blocked") return <Empty title="Learning progress unavailable">{persistenceError?.message || "Your learning progress could not be loaded."}</Empty>;
   const done = state.progress[path.id] || [];
   const pct = pathPercent(state, path);
   const next = path.lessons.find((l) => !done.includes(l.id)) || path.lessons[0];
@@ -404,7 +415,7 @@ export function PathDetail() {
           <h2>{preferences.language === "VI" ? "Bài học" : "Lessons"}</h2>
           <p>{preferences.language === "VI" ? "Học lần lượt theo tiến độ của bạn." : "Move through the sequence at your own pace."}</p>
         </div>
-        {confirm ? (
+        {!IS_AWS_MODE && confirm ? (
           <div className="confirm">
             <span>Reset only this path?</span>
             <Button
@@ -419,11 +430,11 @@ export function PathDetail() {
               Cancel
             </Button>
           </div>
-        ) : (
+        ) : !IS_AWS_MODE ? (
           <Button variant="ghost" onClick={() => setConfirm(true)}>
             Reset path progress
           </Button>
-        )}
+        ) : null}
       </div>
       <div className="progression-track progression-track--detail">
         {path.lessons.map((lesson, index) => {
@@ -444,26 +455,47 @@ export function Lesson() {
   const { id, lessonId } = useParams();
   const path = findPath(id);
   const lesson = findLesson(id, lessonId);
-  const { state, completeLesson } = useDemo();
+  const { state, completeLesson, completePractice, persistenceStatus, persistenceError } = useDemo();
   const nav = useNavigate();
   const [answers, setAnswers] = useState({});
   const [showSummary, setShowSummary] = useState(true);
+  const [completionError, setCompletionError] = useState("");
+  const [completing, setCompleting] = useState(false);
+  const [checkResult, setCheckResult] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const submissionScrollY = useRef(null);
   const selected = answers[lessonId]?.selected ?? null;
   const submitted = answers[lessonId]?.submitted ?? false;
+  useLayoutEffect(() => {
+    if (!submitted || submissionScrollY.current === null) return;
+    window.scrollTo({ top: submissionScrollY.current, left: 0, behavior: "instant" });
+    submissionScrollY.current = null;
+  }, [submitted]);
   const selectAnswer = (i) =>
     setAnswers((a) => {
       if (a[lessonId]?.submitted) return a;
+      if (submissionScrollY.current === null) submissionScrollY.current = window.scrollY;
       return {
         ...a,
         [lessonId]: { ...a[lessonId], selected: i, submitted: false },
       };
     });
-  const submitAnswer = () => {
-    if (selected !== null)
-      setAnswers((a) => ({
-        ...a,
-        [lessonId]: { ...a[lessonId], submitted: true },
-      }));
+  const submitAnswer = async () => {
+    if (selected === null || checking || submitted) return;
+    if (submissionScrollY.current === null) submissionScrollY.current = window.scrollY;
+    setChecking(true);
+    setCompletionError("");
+    try {
+      const result = IS_AWS_MODE
+        ? await workspaceMutations.checkLesson(lessonId, selected)
+        : await checkDemoAnswer("lessonChecks", lessonId, selected);
+      setCheckResult(result);
+      setAnswers((a) => ({ ...a, [lessonId]: { ...a[lessonId], submitted: true } }));
+    } catch (error) {
+      setCompletionError(error.message || "Could not check this answer.");
+    } finally {
+      setChecking(false);
+    }
   };
   const submittedRef = useRef(submitted);
   submittedRef.current = submitted;
@@ -473,14 +505,34 @@ export function Lesson() {
   lessonIdRef.current = lessonId;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
-  const completeAndContinue = () => {
+  const completeAndContinue = async () => {
     if (!path || !lesson) return;
-    if (!(state.progress[id] || []).includes(lesson.id)) completeLesson(id, lesson.id);
+    if (!(state.progress[id] || []).includes(lesson.id)) {
+      setCompleting(true);
+      setCompletionError("");
+      try {
+        const result = await completeLesson(id, lesson.id);
+        if (result?.error) {
+          setCompletionError(result.error);
+          return;
+        }
+      } catch (error) {
+        setCompletionError(error?.message || "Could not save lesson progress.");
+        return;
+      } finally {
+        setCompleting(false);
+      }
+    }
+    setCompletionError("");
     const currentIndex = path.lessons.findIndex((item) => item.id === lesson.id);
+    if (currentIndex < 0) {
+      setCompletionError("Could not locate this lesson in the learning path.");
+      return;
+    }
     const nextLesson = path.lessons[currentIndex + 1];
     nav(nextLesson
       ? `/learning-paths/${id}/lessons/${nextLesson.id}`
-      : `/learning-paths/${id}`);
+      : "/learning-paths");
   };
   useEffect(() => {
     const handler = (e) => {
@@ -491,13 +543,14 @@ export function Lesson() {
       const currentId = lessonIdRef.current;
       if (idx >= 0 && !submittedRef.current) {
         e.preventDefault();
+        if (submissionScrollY.current === null) submissionScrollY.current = window.scrollY;
         setAnswers((a) => ({ ...a, [currentId]: { ...a[currentId], selected: idx, submitted: false } }));
         return;
       }
       if (e.key === "Enter") {
         e.preventDefault();
         if (submittedRef.current) completeAndContinue();
-        else if (selectedRef.current !== null) setAnswers((a) => ({ ...a, [currentId]: { ...a[currentId], submitted: true } }));
+        else if (selectedRef.current !== null) submitAnswer();
       }
     };
     window.addEventListener("keydown", handler);
@@ -509,6 +562,8 @@ export function Lesson() {
         Return to a learning path and select another lesson.
       </Empty>
     );
+  if (persistenceStatus === "initializing") return <Empty title="Loading lesson progress">Your learning records are being loaded.</Empty>;
+  if (persistenceStatus === "blocked") return <Empty title="Lesson unavailable">{persistenceError?.message || "Your learning records could not be loaded."}</Empty>;
   if (id === "terminal")
     return <TerminalLesson path={path} lesson={lesson} />;
   const index = path.lessons.findIndex((l) => l.id === lesson.id);
@@ -527,20 +582,22 @@ export function Lesson() {
         <div className="lesson-workspace">
           <section className="lesson-workspace__theory" aria-label="Lesson theory and guidance">
             <div className="lesson-pane-heading"><span className="eyebrow">01 / THEORY & GUIDANCE</span><button type="button" className="summary-toggle" aria-expanded={showSummary} onClick={() => setShowSummary((value) => !value)}>TL;DR {showSummary ? "−" : "+"}</button></div>
-            {showSummary && <div className="lesson-summary"><b>TL;DR · KEY IDEA</b><p>{preferences.language === "VI" ? (lesson.summaryVi || lesson.check.explanationVi) : (lesson.summary || lesson.check.explanation)}</p></div>}
+            {showSummary && <div className="lesson-summary"><b>TL;DR · KEY IDEA</b><p>{preferences.language === "VI" ? (lesson.summaryVi || lesson.contentVi || lesson.content) : (lesson.summary || lesson.content)}</p></div>}
             <div className="lesson-theory-copy"><h2>Understand the concept</h2><p>{preferences.language === "VI" ? (lesson.contentVi || lesson.content) : lesson.content}</p></div>
             {lesson.example && <div className="lesson-example"><span className="eyebrow">WORKED EXAMPLE</span><div className="lesson-example__problem">{lesson.example.problem}</div><ol>{lesson.example.steps.map((step, stepIndex) => <li key={stepIndex}>{step}</li>)}</ol><strong>{lesson.example.result}</strong></div>}
             {lesson.code && <div className="lesson-example"><span className="eyebrow">WORKED EXAMPLE</span><pre><code>{lesson.code}</code></pre></div>}
-            <div className="lesson-formula-callout"><span className="eyebrow">FORMULA / REMEMBER</span><p>{preferences.language === "VI" ? (lesson.formulaVi || lesson.check.explanationVi) : (lesson.formula || lesson.check.explanation)}</p></div>
+          <CodeExerciseWorkspace exerciseId={`${id}:${lesson.id}`} prompt={`${lesson.title}: ${lesson.content}`} initialCode={lesson.code} language={id === "html-css" ? (lesson.id.includes("css") || lesson.id.includes("layout") || lesson.id.includes("responsive") ? "css" : "html") : id === "python" ? "python" : id === "javascript" ? "javascript" : "logic"} context={{ pathId: id, lessonId: lesson.id, lessonTitle: lesson.title, topic: lesson.title }} onComplete={(value) => completePractice(value)} />
+            <div className="lesson-formula-callout"><span className="eyebrow">FORMULA / REMEMBER</span><p>{preferences.language === "VI" ? (lesson.formulaVi || lesson.contentVi || lesson.content) : (lesson.formula || lesson.content)}</p></div>
           </section>
           <section className="lesson-workspace__practice" aria-label="Interactive practice">
             <div className="lesson-pane-heading"><span className="eyebrow">02 / KNOWLEDGE CHECK</span><span className="studio-mono">01 QUESTION</span></div>
             <div className="lesson-question"><span className="eyebrow">{preferences.language === "VI" ? "KIỂM TRA MỨC ĐỘ HIỂU BÀI" : "CHECK YOUR UNDERSTANDING"}</span><h2>{preferences.language === "VI" ? (lesson.check.questionVi || lesson.check.question) : lesson.check.question}</h2></div>
             <div className="lesson-workspace__options">
-              {(preferences.language === "VI" ? (lesson.check.choicesVi || lesson.check.choices) : lesson.check.choices).slice(0, 4).map((choice, i) => <button type="button" key={choice} className="lesson-workspace__option" aria-pressed={selected === i} disabled={submitted} onClick={() => selectAnswer(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === lesson.check.answer && <b className="option-result">{preferences.language === "VI" ? "ĐÚNG" : "CORRECT"}</b>}</button>)}
+              {(preferences.language === "VI" ? (lesson.check.choicesVi || lesson.check.choices) : lesson.check.choices).slice(0, 4).map((choice, i) => <button type="button" key={choice} className={`lesson-workspace__option ${submitted && i === checkResult?.correctAnswer ? "is-correct" : ""}`} aria-pressed={selected === i} disabled={submitted || checking} onClick={() => selectAnswer(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === checkResult?.correctAnswer && <b className="option-result">{preferences.language === "VI" ? "ĐÚNG" : "CORRECT"}</b>}</button>)}
             </div>
-            {submitted && <div className={`lesson-feedback ${selected === lesson.check.answer ? "is-correct" : "is-incorrect"}`} role="status"><b>{preferences.language === "VI" ? (selected === lesson.check.answer ? "Đáp án chính xác" : "Hãy xem lại bước này") : (selected === lesson.check.answer ? "Correct answer" : "Review this step")}</b><p>{preferences.language === "VI" ? (lesson.check.explanationVi || lesson.check.explanation) : lesson.check.explanation}</p></div>}
-            <button type="button" className="lesson-workspace__submit" disabled={selected === null && !submitted} onClick={submitted ? completeAndContinue : submitAnswer}>{submitted ? "CONTINUE [Enter] →" : "SUBMIT [Enter]"}</button>
+            {submitted && <div className={`lesson-feedback ${checkResult?.correct ? "is-correct" : "is-incorrect"}`} role="status"><b>{preferences.language === "VI" ? (checkResult?.correct ? "Đáp án chính xác" : "Hãy xem lại bước này") : (checkResult?.correct ? "Correct answer" : "Review this step")}</b><p>{preferences.language === "VI" ? (checkResult?.explanationVi || checkResult?.explanation) : checkResult?.explanation}</p></div>}
+            {completionError && <p className="form-error" role="alert">{completionError}</p>}
+            <button type="button" className="lesson-workspace__submit" disabled={completing || checking || (selected === null && !submitted)} onClick={submitted ? completeAndContinue : submitAnswer}>{checking ? "CHECKING…" : completing ? "SAVING…" : submitted ? "CONTINUE [Enter] →" : "SUBMIT [Enter]"}</button>
             <p className="lesson-shortcut-hint">Press <kbd>1</kbd>–<kbd>4</kbd> to choose · <kbd>Enter</kbd> to submit or continue</p>
           </section>
         </div>
@@ -554,7 +611,7 @@ export function Lesson() {
           </Button>
           <div>
             {!complete ? (
-              <Button onClick={completeAndContinue}>
+              <Button onClick={completeAndContinue} disabled={completing}>
                 Mark complete ✓
               </Button>
             ) : (

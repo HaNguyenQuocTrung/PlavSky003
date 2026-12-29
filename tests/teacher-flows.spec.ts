@@ -28,7 +28,7 @@ function question(index: number) {
   };
 }
 
-async function seedTeacher(page: Page, options: { withSubmission?: boolean; withNotifications?: boolean } = {}) {
+async function seedTeacher(page: Page, options: { withSubmission?: boolean; withNotifications?: boolean; language?: "EN" | "VI" } = {}) {
   const studentEmail = "teacher-flows-student@example.test";
   const classroom = {
     id: "teacher-flows-class",
@@ -67,7 +67,7 @@ async function seedTeacher(page: Page, options: { withSubmission?: boolean; with
     studentEmail,
     studentName: "Sam Student",
     status: "submitted",
-    answers: {},
+    answers: { [questions[0].id]: "The student explains the concept with a concrete example." },
     questionSnapshots: [{ ...questions[0], questionId: questions[0].id, points: 2 }],
     autoScore: 0,
     score: null,
@@ -80,12 +80,22 @@ async function seedTeacher(page: Page, options: { withSubmission?: boolean; with
     gradedAt: null,
   }] : [];
 
-  await page.addInitScript(({ profile, classrooms, questions: questionData, assignments: assignmentData, submissions, withNotifications }) => {
-    localStorage.setItem("plavsky-ui-preferences", JSON.stringify({ schemaVersion: 1, theme: "dark", language: "EN" }));
+  await page.addInitScript(({ profile, classrooms, questions: questionData, assignments: assignmentData, submissions, withNotifications, language }) => {
+    localStorage.setItem("plavsky-ui-preferences", JSON.stringify({ schemaVersion: 1, theme: "dark", language }));
     localStorage.setItem("plavsky-demo", JSON.stringify({
       profile,
       authenticated: true,
-      accounts: [],
+      accounts: [{
+        email: "teacher-flows-student@example.test",
+        role: "Student",
+        profile: { id: "teacher-flows-invited-student", name: "Sam Student", email: "teacher-flows-student@example.test", role: "Student", studentId: "PPSE260321", enrollmentYear: "2026", learningFocus: "Programming" },
+        status: "active",
+        progress: {},
+        xp: 0,
+        history: [],
+        quizResults: {},
+        preferences: { compact: false, reminders: true },
+      }],
       progress: {},
       xp: 0,
       history: [],
@@ -102,6 +112,7 @@ async function seedTeacher(page: Page, options: { withSubmission?: boolean; with
       adminActivity: [],
     }));
     localStorage.setItem("plavsky-classrooms", JSON.stringify(classrooms));
+    localStorage.setItem("plavsky-notifications", JSON.stringify([]));
     if (withNotifications) {
       localStorage.setItem("plavsky-notifications", JSON.stringify([
         {
@@ -135,6 +146,7 @@ async function seedTeacher(page: Page, options: { withSubmission?: boolean; with
     assignments,
     submissions: assignmentSubmissions,
     withNotifications: Boolean(options.withNotifications),
+    language: options.language || "EN",
   });
 }
 
@@ -155,7 +167,7 @@ test("@teacher can create a classroom and edit it in the classroom modal", async
   await page.getByLabel("Description").fill("Class created by the Teacher E2E flow.");
   await page.getByRole("button", { name: "Create class" }).click();
 
-  await expect(page.getByRole("status")).toContainText("Classroom created successfully.");
+  await expect(page.locator(".classroom-save-confirmation")).toContainText("Classroom created successfully.");
   const classroomCard = page.locator(".classroom-card").filter({ hasText: "Teacher E2E JavaScript" });
   await expect(classroomCard).toBeVisible();
   await classroomCard.getByRole("button", { name: "Edit" }).click();
@@ -167,7 +179,7 @@ test("@teacher can create a classroom and edit it in the classroom modal", async
   await editor.getByRole("button", { name: "Save changes" }).click();
 
   await expect(editor).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText("Classroom updated successfully.");
+  await expect(page.locator(".classroom-save-confirmation")).toContainText("Classroom updated successfully.");
   await expect(page.locator(".classroom-card").filter({ hasText: "Teacher E2E JavaScript Advanced" })).toBeVisible();
 });
 
@@ -231,3 +243,123 @@ test("@teacher unread notification bell opens the popover and marks all notifica
     return items.filter((item) => item.userId === "teacher-flows@example.test" && !item.readAt).length;
   })).toBe(0);
 });
+
+
+test("@teacher invitation appears in the invited Student notification feed", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "teacher", "Classroom invitation coverage uses the teacher storageState project");
+  await seedTeacher(page);
+  await page.goto("/classrooms");
+  const classroom = page.locator(".classroom-card").filter({ hasText: "Teacher E2E Programming" });
+  await expect(classroom).toBeVisible();
+  await classroom.getByLabel("Invite a Student by Student ID").fill("PPSE260321");
+  await classroom.getByRole("button", { name: "Send invitation" }).click();
+  await expect(classroom.locator(".form-success")).toContainText("Invitation sent");
+  await expect(page.getByRole("status")).toContainText("Invitation sent. The Student can review and accept it from Notifications or Classroom invitations.");
+  await expect.poll(() => page.evaluate(() => {
+    const items = JSON.parse(localStorage.getItem("plavsky-notifications") || "[]");
+    return items.find((item) => item.userId === "teacher-flows-student@example.test" && item.type === "classroom_invitation") || null;
+  })).toMatchObject({
+    userId: "teacher-flows-student@example.test",
+    role: "Student",
+    type: "classroom_invitation",
+    title: { en: "New classroom invitation" },
+    route: "/classrooms",
+    targetId: "teacher-flows-class",
+    focusId: "teacher-flows-class:teacher-flows-student@example.test",
+    entityId: "teacher-flows-class",
+    action: "view-classroom-invitation",
+  });
+
+  await expect.poll(() => page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("plavsky-demo") || "{}");
+    return state.classrooms?.find((item) => item.id === "teacher-flows-class")?.invitations?.some((item) => item.studentEmail === "teacher-flows-student@example.test" && item.status === "pending");
+  })).toBe(true);
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("plavsky-demo") || "{}");
+    state.profile = { id: "teacher-flows-invited-student", name: "Sam Student", email: "teacher-flows-student@example.test", role: "Student", studentId: "PPSE260321" };
+    state.authenticated = true;
+    localStorage.setItem("plavsky-demo", JSON.stringify(state));
+  });
+  const studentPage = await page.context().newPage();
+  await studentPage.goto("/dashboard");
+  await expect(studentPage.locator(".sidebar-label").getByText("LEARN", { exact: true })).toBeVisible();
+  const bell = studentPage.getByRole("button", { name: "Notifications, 1 unread" });
+  await expect(bell).toBeVisible();
+  await bell.click();
+  const notifications = studentPage.getByRole("dialog", { name: "Notifications" });
+  const invitation = notifications.getByRole("button", { name: /New classroom invitation/ });
+  await expect(invitation).toContainText("Teacher E2E Programming");
+  await invitation.click();
+  await expect(studentPage).toHaveURL(/\/classrooms\/?$/);
+  await expect(studentPage.getByRole("button", { name: "Accept invitation" })).toBeVisible();
+  await expect(studentPage.getByRole("button", { name: "Decline" })).toBeVisible();
+
+  await studentPage.evaluate(() => {
+    const preferences = JSON.parse(localStorage.getItem("plavsky-ui-preferences") || "{}");
+    localStorage.setItem("plavsky-ui-preferences", JSON.stringify({ ...preferences, language: "VI" }));
+  });
+  await studentPage.reload();
+  await expect(studentPage.getByRole("button", { name: "Thông báo" })).toBeVisible();
+  await studentPage.getByRole("button", { name: "Thông báo" }).click();
+  const vietnameseNotifications = studentPage.getByRole("dialog", { name: "Thông báo" });
+  const vietnameseInvitation = vietnameseNotifications.getByRole("button", { name: /Lời mời tham gia lớp học mới/ });
+  await expect(vietnameseInvitation).toContainText("Teacher E2E Programming");
+  await vietnameseInvitation.click();
+  await expect(studentPage).toHaveURL(/\/classrooms\/?$/);
+  await expect(studentPage.getByRole("button", { name: "Chấp nhận lời mời" })).toBeVisible();
+  await expect(studentPage.getByRole("button", { name: "Từ chối" })).toBeVisible();
+});
+
+
+for (const language of ["EN", "VI"] as const) {
+  test(`@teacher can inspect and grade a student's assignment submission (${language})`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "teacher", "Teacher submission review uses the teacher storageState project");
+    await seedTeacher(page, { withSubmission: true, language });
+    await page.goto("/assignments/teacher-flows-published-assignment/submissions");
+
+    const submissionCard = page.locator(".assignment-review-card").filter({ hasText: "Sam Student" });
+    await expect(submissionCard).toBeVisible();
+    await expect(submissionCard).toContainText(language === "VI" ? "Đã nộp" : "Submitted");
+    const submittedAt = await page.evaluate(() => new Date("2026-11-20T08:00:00.000Z").toLocaleString());
+    await expect(submissionCard).toContainText(submittedAt);
+    const detailsButton = submissionCard.locator(".submission-detail-toggle");
+    await expect(detailsButton).toHaveAccessibleName(language === "VI" ? "Xem chi tiết bài nộp" : "View submission details");
+    await expect(detailsButton).toHaveAttribute("aria-expanded", "false");
+    await detailsButton.click();
+    await expect(detailsButton).toHaveAttribute("aria-expanded", "true");
+    const details = submissionCard.locator(".submission-detail");
+    await expect(details).toBeVisible();
+    await expect(details).toContainText(language === "VI" ? "Thông tin học sinh" : "Student information");
+    await expect(details).toContainText("Sam Student");
+    await expect(details).toContainText("teacher-flows-student@example.test");
+    await expect(details).toContainText("PPSE260321");
+    await expect(details).toContainText("Programming");
+    await expect(details).toContainText(language === "VI" ? "Đề bài" : "Assignment prompt");
+    await expect(details).toContainText("Teacher KPI assignment");
+    await expect(details).toContainText("Explain the selected programming concept.");
+    await expect(details).toContainText("2026");
+    await expect(details).toContainText("Explain programming concept 1.");
+    await expect(details).toContainText("The student explains the concept with a concrete example.");
+    await expect(details).toContainText(language === "VI" ? "Câu trả lời đã nộp" : "Submitted answers");
+    await expect(details).toContainText(language === "VI" ? "Chưa có lịch sử bài nộp." : "No submission history yet.");
+
+    await details.getByRole("link", { name: language === "VI" ? /Tiếp tục chấm điểm/ : /Continue to Grade & Feedback/ }).click();
+    const grading = submissionCard.locator(".submission-grade-section");
+    await expect(grading).toBeVisible();
+    await grading.locator('input[type="number"]').fill("1.5");
+    await grading.locator("textarea").first().fill("Clear explanation; add one more example.");
+    await grading.locator("textarea").nth(1).fill("Good work. Review the accepted answer for more detail.");
+    await grading.getByRole("button", { name: language === "VI" ? "Lưu kết quả chấm" : "Save grading" }).click();
+
+    await expect(page).toHaveURL(/\/assignments$/);
+    await expect.poll(() => page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("plavsky-demo") || "{}");
+      return state.assignmentSubmissions?.find((item) => item.id === "teacher-flows-published-assignment:teacher-flows-student@example.test") || null;
+    })).toMatchObject({
+      status: "graded",
+      score: 1.5,
+      feedback: "Good work. Review the accepted answer for more detail.",
+      manualGrades: { "teacher-flows-question-1": { score: 1.5, feedback: "Clear explanation; add one more example." } },
+    });
+  });
+}

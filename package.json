@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:aws": "node scripts/build-aws.mjs",
     "preview": "vite preview",
     "api": "node server/index.js",
     "api:dev": "nodemon server/index.js",
-    "test": "vitest run",
+    "test": "vitest run && npm run test:aws-bundle",
+    "test:aws-bundle": "ALLOW_MISSING_AWS_ENV=1 node scripts/verify-aws-answer-key-bundle.mjs",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },

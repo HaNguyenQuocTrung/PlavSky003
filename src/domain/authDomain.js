@@ -38,16 +38,6 @@ export function createLoginLockout(storage = globalThis.sessionStorage, now = ()
   };
 }
 
-export function createCaptchaChallenge(random = Math.random) {
-  const a = Math.floor(random() * 8) + 2;
-  const b = Math.floor(random() * 8) + 2;
-  return { prompt: `${a} + ${b}`, answer: String(a + b) };
-}
-
-export function validateCaptchaAnswer(challenge, answer) {
-  return Boolean(challenge && String(answer).trim() === challenge.answer);
-}
-
 export function getPasswordRequirements(password) {
   return [
     { id: "length", label: "At least 12 characters", met: password.length >= 12 },

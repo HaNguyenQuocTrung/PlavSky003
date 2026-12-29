@@ -20,12 +20,6 @@ function savedAccount(profile) {
   };
 }
 
-async function solveCaptcha(page) {
-  const challenge = await page.locator(".captcha-widget label strong").innerText();
-  const [left, right] = challenge.match(/\d+/g).map(Number);
-  await page.getByLabel(/Verify: solve/).locator("..")
-    .getByRole("textbox").fill(String(left + right));
-}
 
 test("Parent registration queues a pending connection request for the learner email", async ({ page }) => {
   await page.addInitScript((student) => {
@@ -56,7 +50,6 @@ test("Parent registration queues a pending connection request for the learner em
   await page.getByLabel("Relationship to learner").selectOption({ label: "Parent" });
   await page.getByLabel("Password", { exact: true }).fill("SecureParent123!");
   await page.getByLabel("Confirm password", { exact: true }).fill("SecureParent123!");
-  await solveCaptcha(page);
   await page.getByRole("button", { name: "Create account →" }).click();
   await expect(page.getByText("Demo Verification Inbox")).toBeVisible();
   const code = await page.locator(".verification-inbox code").innerText();

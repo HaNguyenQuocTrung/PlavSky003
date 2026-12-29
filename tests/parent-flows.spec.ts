@@ -31,7 +31,7 @@ const assignment = {
   questions: [],
   totalPoints: 10,
   startDate: "2026-11-01T00:00:00.000Z",
-  dueDate: "2026-12-01T00:00:00.000Z",
+  dueDate: "2026-12-31T00:00:00.000Z",
   allowLateSubmissions: false,
   status: "published",
   createdAt: "2026-11-01T00:00:00.000Z",

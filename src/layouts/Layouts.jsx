@@ -9,16 +9,19 @@ import {
 } from "react-router-dom";
 import { Logo } from "../components/BrandLogo";
 import { useDemo } from "../context/DemoContext";
-import { MejinWidget } from "../components/MejinChat";
+import { PlavSkyAIWidget } from "../components/PlavSkyAIChat";
 import { GlobalFeedback } from "../components/GlobalFeedback";
 import { SettingsDrawer } from "../components/SettingsDrawer";
-import { useSettings } from "../context/SettingsContext";
+import { useSettings, useUiText } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
 import { WorkspaceErrorBoundary } from "../components/WorkspaceErrorBoundary";
 import { NotificationBell } from "../components/NotificationBell";
+import { paths, quizzes, practiceQuestions } from "../data/learningData";
+import { useGoals } from "../context/GoalsContext";
+import { IS_AWS_MODE } from "../config/appMode";
 const navTranslationKeys = {
   Overview: "overview", Classrooms: "classrooms", Assignments: "assignments",
-  "My Goals": "goals", "Learning paths": "learningPaths", "Mejin AI Tutor": "mejin",
+  "My Goals": "goals", "Learning paths": "learningPaths", "PlavSky AI": "ai",
   Practice: "practice", Quizzes: "quizzes", Progress: "progress", History: "history",
   Accounts: "accounts", "Parent–Student Connections": "connections", Questions: "questions",
   Feedback: "feedback", "Registration Codes": "registrationCodes", "Activity History": "activity",
@@ -31,7 +34,7 @@ const navIconPaths = {
   Assignments: "M8 4h8l4 4v13H4V4h4m0-1v6h8V3m-8 9h8m-8 4h8",
   "My Goals": "M12 3v18m-9-9h18M5.6 5.6l12.8 12.8m0-12.8L5.6 18.4",
   "Learning paths": "M4 19V5m0 14h16M8 15l4-5 3 3 5-7",
-  "Mejin AI Tutor": "M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1M9 9h6v6H9z",
+  "PlavSky AI": "M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1M9 9h6v6H9z",
   Practice: "m4 17 5-5 3 3 7-8m-5 0h5v5",
   Quizzes: "M9 11l2 2 4-4m5 3a8 8 0 1 1-16 0 8 8 0 0 1 16 0z",
   Progress: "M3 12a9 9 0 1 0 9-9v9zM12 3v9h9",
@@ -57,7 +60,7 @@ const studentNav = [
   ["/assignments", "Assignments", "▣"],
   ["/goals", "My Goals", "◎"],
   ["/learning-paths", "Learning paths", "◫"],
-  ["/mejin", "Mejin AI Tutor", "✦"],
+  ["/ai", "PlavSky AI", "✦"],
   ["/practice", "Practice", "⌁"],
   ["/quizzes", "Quizzes", "✓"],
   ["/progress", "Progress", "◔"],
@@ -66,7 +69,7 @@ const studentNav = [
 const roleNav = {
   Teacher: [
     ["/dashboard", "Overview", "⌂"],
-    ["/mejin", "Mejin AI Tutor", "✦"],
+    ["/ai", "PlavSky AI", "✦"],
     ["/classrooms", "Classrooms", "▦"],
     ["/question-bank", "Question Bank", "▤"],
     ["/assignments", "Assignments", "▣"],
@@ -74,7 +77,7 @@ const roleNav = {
   ],
   Parent: [
     ["/dashboard", "Overview", "⌂"],
-    ["/mejin", "Mejin AI Tutor", "✦"],
+    ["/ai", "PlavSky AI", "✦"],
     ["/parent/connections", "Student connections", "♙"],
     ["/parent/progress", "Learning overview", "◔"],
     ["/parent/assignments", "Assignments", "▣"],
@@ -90,6 +93,7 @@ const roleNav = {
     ["/admin/feedback", "Feedback", "✦"],
     ["/admin/registration-codes", "Registration Codes", "▤"],
     ["/admin/activity", "Activity History", "◷"],
+    ["/admin/ai", "PlavSky AI", "✦"],
   ],
 };
 
@@ -105,6 +109,29 @@ const studentRoutes = [
 const classroomRouteRoles = ["Student", "Teacher"];
 const adminRoutes = ["/admin"];
 const parentRoutes = ["/parent/connections", "/parent/progress", "/parent/assignments", "/parent/goals"];
+const searchLabels = {
+  Overview: ["Overview", "Tổng quan"],
+  Classrooms: ["Classrooms", "Lớp học"],
+  Assignments: ["Assignments", "Bài tập"],
+  "My Goals": ["My Goals", "Mục tiêu của tôi"],
+  "Learning paths": ["Learning paths", "Lộ trình học"],
+  "PlavSky AI": ["PlavSky AI", "Trợ lý AI PlavSky"],
+  Practice: ["Practice", "Luyện tập"],
+  Quizzes: ["Quizzes", "Bài kiểm tra"],
+  Progress: ["Progress", "Tiến độ"],
+  History: ["History", "Lịch sử"],
+  Accounts: ["Accounts", "Tài khoản"],
+  "Parent–Student Connections": ["Parent–Student Connections", "Kết nối phụ huynh – học sinh"],
+  Questions: ["Questions", "Câu hỏi"],
+  Feedback: ["Feedback", "Phản hồi"],
+  "Registration Codes": ["Registration Codes", "Mã đăng ký"],
+  "Activity History": ["Activity History", "Lịch sử hoạt động"],
+  "Question Bank": ["Question Bank", "Ngân hàng câu hỏi"],
+  Analytics: ["Analytics", "Phân tích"],
+  "Student connections": ["Student connections", "Kết nối học sinh"],
+  "Learning overview": ["Learning overview", "Tổng quan học tập"],
+  "Learning goals": ["Learning goals", "Mục tiêu học tập"],
+};
 
 export function PublicLayout() {
   const { preferences } = useSettings();
@@ -138,17 +165,23 @@ export function PublicLayout() {
   );
 }
 export function AppLayout() {
-  const { state, persistenceStatus, logout } = useDemo();
+  const { state, persistenceStatus, persistenceError, retryWorkspaceLoad, logout } = useDemo();
+  const { goals = [] } = useGoals();
   const { signOut } = useAuth();
   const { t } = useSettings();
+  const uiText = useUiText();
   const location = useLocation();
   const navigate = useNavigate();
   const role = state.profile.role || "Student";
   const topbarToolsRef = useRef(null);
+  const workspaceSearchRef = useRef(null);
   const handledNotificationNonce = useRef(null);
-  const [mejinOpen, setMejinOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const focusMode =
     /^\/learning-paths\/[^/]+\/lessons\/[^/]+\/?$/.test(location.pathname) ||
@@ -181,19 +214,19 @@ export function AppLayout() {
   useEffect(() => {
     const closePopovers = (event) => {
       if (event.key === "Escape") {
-        setMejinOpen(false);
+        setAiOpen(false);
         setFeedbackOpen(false);
       }
     };
     const closeOnOutsideClick = (event) => {
       if (
         topbarToolsRef.current?.contains(event.target) &&
-        !event.target.closest(".mejin-widget, .global-feedback")
+        !event.target.closest(".plavsky-ai-widget, .global-feedback")
       ) {
-        setMejinOpen(false);
+        setAiOpen(false);
         setFeedbackOpen(false);
       } else if (!topbarToolsRef.current?.contains(event.target)) {
-        setMejinOpen(false);
+        setAiOpen(false);
         setFeedbackOpen(false);
       }
     };
@@ -204,7 +237,82 @@ export function AppLayout() {
       document.removeEventListener("pointerdown", closeOnOutsideClick);
     };
   }, []);
+  useEffect(() => {
+    const handleSearchShortcut = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+      if (event.key === "Escape") setSearchOpen(false);
+    };
+    const closeSearchOutside = (event) => {
+      const target = event.target;
+      if (!(target instanceof Element) || !target.closest(".workspace-search"))
+        setSearchOpen(false);
+    };
+    document.addEventListener("keydown", handleSearchShortcut);
+    document.addEventListener("pointerdown", closeSearchOutside, true);
+    return () => {
+      document.removeEventListener("keydown", handleSearchShortcut);
+      document.removeEventListener("pointerdown", closeSearchOutside, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (searchOpen) workspaceSearchRef.current?.focus();
+  }, [searchOpen]);
   const appNav = role === "Student" ? studentNav : roleNav[role] || [];
+  const searchCategories = {
+    pages: uiText("Pages & navigation", "Trang & điều hướng"),
+    learning: uiText("Learning paths & lessons", "Lộ trình & bài học"),
+    practice: uiText("Quizzes & practice", "Bài kiểm tra & luyện tập"),
+    assignments: uiText("Assignments", "Bài tập"),
+    classrooms: uiText("Classrooms", "Lớp học"),
+    role: role === "Student" ? uiText("Goals", "Mục tiêu") : role === "Teacher" ? uiText("Question bank & students", "Ngân hàng câu hỏi & học sinh") : role === "Parent" ? uiText("Linked children", "Con đã liên kết") : uiText("Management", "Quản lý"),
+  };
+  const makeSearchItem = (category, title, to, metadata = "", aliases = "") => ({
+    id: `${category}:${to}:${title}`, category, title, to, metadata,
+    searchText: `${title} ${metadata} ${aliases}`.toLocaleLowerCase(),
+  });
+  const searchGroups = {
+    pages: [
+      ...appNav.map(([to, label]) => {
+        const [english, vietnamese] = searchLabels[label] || [label, label];
+        return makeSearchItem("pages", uiText(english, vietnamese), to, "", `${english} ${vietnamese}`);
+      }),
+      makeSearchItem("pages", uiText("Settings", "Cài đặt"), "/profile", "", "profile preferences"),
+    ],
+    learning: role === "Student" ? paths.flatMap((path) => [
+      makeSearchItem("learning", path.title, `/learning-paths/${path.id}`, path.domain, `${path.level} ${path.description}`),
+      ...path.lessons.map((lesson) => makeSearchItem("learning", lesson.title, `/learning-paths/${path.id}/lessons/${lesson.id}`, path.title, `${path.domain} ${lesson.content}`)),
+    ]) : [],
+    practice: role === "Student" ? [
+      ...quizzes.map((quiz) => makeSearchItem("practice", quiz.title, `/quizzes/${quiz.id}`, `${quiz.questions.length} ${uiText("questions", "câu hỏi")}`, quiz.pathId)),
+      ...practiceQuestions.slice(0, 30).map((question, index) => makeSearchItem("practice", question.topic || question.title || question.question || `${uiText("Practice topic", "Chủ đề luyện tập")} ${index + 1}`, "/practice", question.category || "", question.question || "")),
+    ] : [],
+    assignments: (state.assignments || []).filter((item) => role === "Admin" || (role === "Teacher" ? item.teacherEmail === state.profile.email : role === "Student" ? item.status === "published" : false)).map((item) => makeSearchItem("assignments", item.title, role === "Admin" ? "/admin/assignments" : role === "Teacher" ? `/assignments/${item.id}/submissions` : `/assignments/${item.id}`, `${item.className || state.classrooms?.find((room) => room.id === item.classId)?.name || ""} · ${item.status || ""}`, item.description || "")),
+    classrooms: (state.classrooms || []).filter((room) => role === "Admin" || role === "Teacher" ? role === "Admin" || room.teacherEmail === state.profile.email : role === "Student" ? (room.members || []).includes(state.profile.email) : false).map((room) => makeSearchItem("classrooms", room.name, role === "Admin" ? "/admin/classrooms" : "/classrooms", `${uiText("Code", "Mã")}: ${room.code || ""} · ${room.status || ""}`, room.code || "")),
+    role: role === "Student" ? goals.map((goal) => makeSearchItem("role", goal.title, "/goals", goal.type || "", goal.description || ""))
+      : role === "Teacher" ? [
+        ...(state.questionBank || []).filter((question) => !question.archived).map((question) => makeSearchItem("role", question.title || question.question, "/question-bank", question.topic || question.type || "", question.question || "")),
+        ...(state.accounts || []).filter((account) => account.role === "Student" && account.status !== "disabled").map((account) => makeSearchItem("role", account.name || account.profile?.name || account.email, "/teacher-analytics", account.profile?.studentId || account.email, "student learner")),
+      ] : role === "Parent" ? (state.parentStudentConnections || []).filter((connection) => connection.parentEmail === state.profile.email?.toLowerCase() && connection.status === "approved").map((connection) => {
+        const child = (state.accounts || []).find((account) => account.email === connection.studentEmail);
+        return child && makeSearchItem("role", child.name || child.profile?.name || child.email, "/parent/progress", child.profile?.studentId || child.email, "student child");
+      }).filter(Boolean) : [
+        ...(state.accounts || []).map((account) => makeSearchItem("role", account.name || account.profile?.name || account.email, "/admin/accounts", account.role || "", account.email)),
+        ...(state.parentStudentConnections || []).map((connection) => makeSearchItem("role", `${connection.parentEmail} ↔ ${connection.studentEmail}`, "/admin/connections", connection.status || "", "connection")),
+        ...(state.feedback || []).map((item) => makeSearchItem("role", item.subject || item.title || "Feedback", "/admin/feedback", item.status || "", item.message || "")),
+      ],
+  };
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  const filteredSearchGroups = Object.entries(searchGroups).map(([category, items]) => ({
+    category,
+    items: (items || []).filter((item) => item.searchText.includes(normalizedQuery)).slice(0, 5),
+  })).filter((group) => group.items.length);
+  const filteredSearchItems = filteredSearchGroups.flatMap((group) => group.items);
+  const activeItem = filteredSearchItems[Math.min(activeSearchIndex, Math.max(0, filteredSearchItems.length - 1))];
+  useEffect(() => { setActiveSearchIndex(0); }, [searchQuery, role]);
+  const roleHome = { Student: "/dashboard", Teacher: "/dashboard", Parent: "/dashboard", Admin: "/dashboard" }[role] || "/dashboard";
   const studentOnlyRoute = studentRoutes.some(
     (route) =>
       location.pathname === route || location.pathname.startsWith(`${route}/`),
@@ -229,7 +337,9 @@ export function AppLayout() {
       location.pathname === route || location.pathname.startsWith(`${route}/`),
   );
   if (persistenceStatus === "initializing")
-    return <main className="app-main">Loading your demo workspace…</main>;
+    return <main className="app-main">{uiText("Loading your workspace…", "Đang tải không gian làm việc…")}</main>;
+  if (persistenceStatus === "blocked")
+    return <main className="app-main" role="alert"><section className="card" style={{ maxWidth: 680, margin: "48px auto", padding: 24 }}><h1>{uiText("Workspace data unavailable", "Không thể tải dữ liệu không gian làm việc")}</h1><p>{persistenceError?.message || uiText("Your workspace could not be loaded. Please retry.", "Không thể tải không gian làm việc. Vui lòng thử lại.")}</p><button className="button primary" type="button" onClick={retryWorkspaceLoad}>{uiText("Retry", "Thử lại")}</button></section></main>;
   if (!state.authenticated) return <Navigate to="/login" replace />;
   if (!knownRoles.includes(role)) return <Navigate to="/login" replace />;
   if (role !== "Student" && studentOnlyRoute)
@@ -267,7 +377,7 @@ export function AppLayout() {
     <div className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
       <aside className="sidebar">
         <div className="sidebar-header">
-          <Logo variant={collapsed ? "icon" : "full"} />
+          <Logo variant={collapsed ? "icon" : "full"} to={roleHome} />
           <button
             className="sidebar-toggle"
             onClick={() => setCollapsed(!collapsed)}
@@ -299,7 +409,7 @@ export function AppLayout() {
           <div className="settings-profile-card">
             <NavLink to="/profile" aria-label={state.profile.name} data-label={state.profile.name}>
               <span className="avatar">{initials}</span>
-              <span><b>{state.profile.name}</b><small>{role} {t("demoAccount")}</small></span>
+              <span><b>{state.profile.name}</b><small>{role} · {IS_AWS_MODE ? uiText("AWS account", "Tài khoản AWS") : t("demoAccount")}</small></span>
             </NavLink>
             <button type="button" className="settings-profile-trigger" onClick={() => setSettingsOpen(true)} aria-label={t("settings")} title={t("settings")}>⚙</button>
           </div>
@@ -308,16 +418,53 @@ export function AppLayout() {
       <div className="app-content">
         <header className="topbar">
           <div className="mobile-brand">
-            <Logo variant="compact" />
+            <Logo variant="compact" to={roleHome} />
           </div>
-          <span className="demo-chip">● {t("demoWorkspace")}</span>
+          <span className="demo-chip">● {IS_AWS_MODE ? uiText("AWS workspace", "Không gian AWS") : t("demoWorkspace")}</span>
+          <div className={`workspace-search ${searchOpen ? "is-open" : ""}`} onClick={() => setSearchOpen(true)}>
+            <span aria-hidden="true" className="workspace-search-icon">⌕</span>
+            <input
+              ref={workspaceSearchRef}
+              type="search"
+              value={searchQuery}
+              role="combobox"
+              aria-autocomplete="list"
+              aria-label={uiText("Search workspace", "Tìm kiếm không gian làm việc")}
+              aria-expanded={searchOpen}
+              aria-controls="workspace-search-results"
+              aria-activedescendant={searchOpen && activeItem ? `workspace-search-option-${activeSearchIndex}` : undefined}
+              placeholder={uiText("Quick Search…", "Tìm nhanh…")}
+              onFocus={() => setSearchOpen(true)}
+              onChange={(event) => { setSearchQuery(event.target.value); setSearchOpen(true); }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setSearchOpen(false); setActiveSearchIndex(0); }
+                else if (event.key === "ArrowDown" && filteredSearchItems.length) { event.preventDefault(); setActiveSearchIndex((index) => (index + 1) % filteredSearchItems.length); }
+                else if (event.key === "ArrowUp" && filteredSearchItems.length) { event.preventDefault(); setActiveSearchIndex((index) => (index - 1 + filteredSearchItems.length) % filteredSearchItems.length); }
+                else if (event.key === "Enter" && activeItem) { event.preventDefault(); navigate(activeItem.to); setSearchOpen(false); setSearchQuery(""); setActiveSearchIndex(0); }
+              }}
+            />
+            <kbd aria-hidden="true">⌘ / Ctrl K</kbd>
+            <div className="workspace-search-results" id="workspace-search-results" role="listbox" aria-label={uiText("Global content search results", "Kết quả tìm kiếm nội dung toàn hệ thống")} hidden={!searchOpen}>
+                {searchOpen && (filteredSearchItems.length ? <>
+                  {filteredSearchGroups.map((group) => <section className="workspace-search-group" role="group" aria-label={searchCategories[group.category]} key={group.category}>
+                    <h3>{searchCategories[group.category]}</h3>
+                    {group.items.map((item) => {
+                      const index = filteredSearchItems.findIndex((result) => result.id === item.id);
+                      return <button id={`workspace-search-option-${index}`} key={item.id} type="button" role="option" aria-selected={index === activeSearchIndex} className={index === activeSearchIndex ? "is-active" : ""} onMouseEnter={() => setActiveSearchIndex(index)} onClick={(event) => { event.stopPropagation(); navigate(item.to); setSearchOpen(false); setSearchQuery(""); setActiveSearchIndex(0); }}>
+                        <span className="workspace-search-result-copy"><b>{item.title}</b>{item.metadata && <small>{item.metadata}</small>}</span><span aria-hidden="true">↗</span>
+                      </button>;
+                    })}
+                  </section>)}
+                </> : <p>{uiText("No matching content found", "Không tìm thấy nội dung phù hợp")}</p>)}
+            </div>
+          </div>
           <div className="topbar-tools" ref={topbarToolsRef}>
             <NotificationBell userEmail={state.profile.email} role={role} />
             {role === "Student" && (
-              <MejinWidget
-                open={mejinOpen}
+              <PlavSkyAIWidget
+                open={aiOpen}
                 onOpenChange={(nextOpen) => {
-                  setMejinOpen(nextOpen);
+                  setAiOpen(nextOpen);
                   if (nextOpen) setFeedbackOpen(false);
                 }}
               />
@@ -326,7 +473,7 @@ export function AppLayout() {
               open={feedbackOpen}
               onOpenChange={(nextOpen) => {
                 setFeedbackOpen(nextOpen);
-                if (nextOpen) setMejinOpen(false);
+                if (nextOpen) setAiOpen(false);
               }}
             />
             <div className="settings-top-profile">

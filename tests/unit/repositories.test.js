@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createLocalStorageAdapter, createRepository } from "../../src/repositories/createRepository";
 import { createQuizRepository } from "../../src/repositories/quizRepository";
 import { createAssignmentRepository } from "../../src/repositories/assignmentRepository";
@@ -7,7 +7,7 @@ import { createProgressRepository } from "../../src/repositories/progressReposit
 import { createConnectionRepository } from "../../src/repositories/connectionRepository";
 import { createFeedbackRepository } from "../../src/repositories/feedbackRepository";
 import { createNotificationRepository } from "../../src/repositories/notificationRepository";
-import { hydrateWorkspaceRepositories, persistWorkspaceRepositories } from "../../src/services/workspaceRepository";
+import { fetchAllPages, fetchSubmissionHistory, hydrateWorkspaceRepositories, invalidateSubmissionHistory, persistWorkspaceRepositories } from "../../src/services/workspaceRepository";
 
 function memoryStorage() {
   const values = new Map();
@@ -17,6 +17,45 @@ function memoryStorage() {
     removeItem: (key) => values.delete(key),
   };
 }
+
+describe("cursor hydration failures", () => {
+  it("propagates history-fetch failures instead of converting them to empty arrays", async () => {
+    const client = { get: vi.fn().mockRejectedValue(new Error("History service unavailable")) };
+    await expect(fetchAllPages("/api/v1/assignments/a1/submissions/s1/history", client)).rejects.toThrow("History service unavailable");
+  });
+
+  it("loads submission history lazily, deduplicates in-flight requests, caches success and retries failures", async () => {
+    const client = { get: vi.fn().mockResolvedValue({ data: [{ id: "event-1" }], meta: { nextCursor: null } }) };
+    const first = fetchSubmissionHistory("assignment/a", "student-1", client);
+    const duplicate = fetchSubmissionHistory("assignment/a", "student-1", client);
+    expect(first).toBe(duplicate);
+    await expect(first).resolves.toEqual([{ id: "event-1" }]);
+    await expect(fetchSubmissionHistory("assignment/a", "student-1", client)).resolves.toEqual([{ id: "event-1" }]);
+    expect(client.get).toHaveBeenCalledTimes(1);
+    invalidateSubmissionHistory("assignment/a", "student-1");
+    await fetchSubmissionHistory("assignment/a", "student-1", client);
+    expect(client.get).toHaveBeenCalledTimes(2);
+
+    const failing = { get: vi.fn().mockRejectedValueOnce(new Error("temporary outage")).mockResolvedValue({ data: [], meta: {} }) };
+    await expect(fetchSubmissionHistory("assignment-b", "student-2", failing)).rejects.toThrow("temporary outage");
+    await expect(fetchSubmissionHistory("assignment-b", "student-2", failing)).resolves.toEqual([]);
+    expect(failing.get).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not let an invalidated in-flight history response repopulate the cache", async () => {
+    let resolveOld;
+    const client = { get: vi.fn()
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }))
+      .mockResolvedValue({ data: [{ id: "new-history" }], meta: {} }) };
+    const oldRequest = fetchSubmissionHistory("assignment-version", "student-version", client);
+    invalidateSubmissionHistory("assignment-version", "student-version");
+    await expect(fetchSubmissionHistory("assignment-version", "student-version", client)).resolves.toEqual([{ id: "new-history" }]);
+    resolveOld({ data: [{ id: "stale-history" }], meta: {} });
+    await expect(oldRequest).resolves.toEqual([{ id: "stale-history" }]);
+    await expect(fetchSubmissionHistory("assignment-version", "student-version", client)).resolves.toEqual([{ id: "new-history" }]);
+    expect(client.get).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe("local repository adapters", () => {
   it("normalizes entity metadata and supports async CRUD and scoped queries", async () => {
@@ -76,6 +115,29 @@ describe("local repository adapters", () => {
     const reloaded = await hydrateWorkspaceRepositories({ ...legacy, assignments: [], classrooms: [], parentStudentConnections: [], feedback: [], progress: {}, quizResults: {} });
     expect(reloaded.assignments[0].id).toBe("assignment-1");
     expect(reloaded.progress).toEqual({ "html-css": ["html-foundations"] });
+    expect(reloaded.quizResults["html-css-quiz"].score).toBe(2);
+  });
+
+  it("persists and reloads every demo quiz attempt while keeping the latest result per quiz", async () => {
+    const storage = memoryStorage();
+    globalThis.localStorage = storage;
+    const legacy = {
+      profile: { id: "student-attempts", name: "Student", email: "attempts@example.test", role: "Student" },
+      authenticated: true,
+      accounts: [],
+      progress: {},
+      quizResults: { "html-css-quiz": { score: 2, total: 3, date: "2026-12-02T12:00:00.000Z", answers: { q00: 0 } } },
+      quizAttempts: [
+        { id: "attempt-old", quizId: "html-css-quiz", answers: { q00: 1 }, grade: { earned: 1, possible: 3 }, createdAt: "2026-12-01T12:00:00.000Z" },
+        { id: "attempt-new", quizId: "html-css-quiz", answers: { q00: 0 }, grade: { earned: 2, possible: 3 }, createdAt: "2026-12-02T12:00:00.000Z" },
+      ],
+    };
+    const hydrated = await hydrateWorkspaceRepositories(legacy);
+    expect(hydrated.quizAttempts.map((attempt) => attempt.id)).toEqual(["attempt-new", "attempt-old"]);
+    expect(hydrated.quizResults["html-css-quiz"]).toMatchObject({ score: 2, total: 3, answers: { q00: 0 } });
+    await persistWorkspaceRepositories(hydrated);
+    const reloaded = await hydrateWorkspaceRepositories({ ...legacy, quizAttempts: [], quizResults: {} });
+    expect(reloaded.quizAttempts.map((attempt) => attempt.id)).toEqual(["attempt-new", "attempt-old"]);
     expect(reloaded.quizResults["html-css-quiz"].score).toBe(2);
   });
 });

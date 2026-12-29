@@ -63,9 +63,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev -- --host 127.0.0.1 --port 4173",
+    command: "VITE_APP_DATA_MODE=demo npm run dev -- --host 127.0.0.1 --port 4173",
     url: "http://127.0.0.1:4173",
-    reuseExistingServer: !process.env.CI,
+    // Never attach to an already-running Vite process: its mode may be stale or AWS.
+    reuseExistingServer: false,
     timeout: 30000,
   },
 });

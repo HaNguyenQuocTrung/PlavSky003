@@ -39,12 +39,6 @@ export function LessonTheory({ lesson }) {
           </pre>
         </Card>
       )}
-      {lesson.check?.explanation && (
-        <Card>
-          <h2>Rule to remember</h2>
-          <p>{lesson.check.explanation}</p>
-        </Card>
-      )}
     </div>
   );
 }

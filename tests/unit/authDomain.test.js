@@ -6,7 +6,7 @@ const baseState = {
   progress: {}, xp: 0, history: [], quizResults: {}, preferences: {},
 };
 
-describe("Mejin account identity", () => {
+describe("account identity", () => {
   it("creates unique opaque account identifiers", () => {
     const first = createAccountId();
     const second = createAccountId();

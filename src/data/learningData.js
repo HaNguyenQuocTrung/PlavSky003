@@ -19,9 +19,6 @@ const codingPaths = [
         check: {
           question: "Which element represents the main content of a page?",
           choices: ["<main>", "<div>", "<span>"],
-          answer: 0,
-          explanation:
-            "The main element identifies the dominant content of the document.",
         },
       },
       {
@@ -34,8 +31,6 @@ const codingPaths = [
         check: {
           question: "What does a class selector begin with?",
           choices: ["#", ".", ":"],
-          answer: 1,
-          explanation: "A period targets an HTML class.",
         },
       },
       {
@@ -48,8 +43,6 @@ const codingPaths = [
         check: {
           question: "Which property distributes items across the main axis?",
           choices: ["align-items", "justify-content", "flex-wrap"],
-          answer: 1,
-          explanation: "justify-content controls main-axis distribution.",
         },
       },
       {
@@ -66,8 +59,6 @@ const codingPaths = [
             "Only large screens",
             "Print pages",
           ],
-          answer: 0,
-          explanation: "max-width applies up to the stated width.",
         },
       },
     ],
@@ -92,8 +83,6 @@ const codingPaths = [
         check: {
           question: "Which keyword prevents reassignment?",
           choices: ["var", "let", "const"],
-          answer: 2,
-          explanation: "const bindings cannot be reassigned.",
         },
       },
       {
@@ -106,8 +95,6 @@ const codingPaths = [
         check: {
           question: "Which keyword handles an alternative branch?",
           choices: ["else", "case", "return"],
-          answer: 0,
-          explanation: "else runs when the if condition is false.",
         },
       },
       {
@@ -124,8 +111,6 @@ const codingPaths = [
             "Sends a value back",
             "Creates a variable",
           ],
-          answer: 1,
-          explanation: "return finishes the function and provides its result.",
         },
       },
       {
@@ -138,8 +123,6 @@ const codingPaths = [
         check: {
           question: "Which method creates a transformed array?",
           choices: ["push", "map", "find"],
-          answer: 1,
-          explanation: "map returns a new array from each source item.",
         },
       },
     ],
@@ -162,8 +145,6 @@ const codingPaths = [
         check: {
           question: "What should you identify before designing an algorithm?",
           choices: ["Input and expected output", "The editor theme", "The file extension"],
-          answer: 0,
-          explanation: "Knowing the input and expected output defines the problem you need to solve.",
         },
       },
       {
@@ -175,8 +156,6 @@ const codingPaths = [
         check: {
           question: "Why use pseudocode?",
           choices: ["To replace all source code", "To plan logic without language syntax", "To make a program run faster"],
-          answer: 1,
-          explanation: "Pseudocode focuses on the steps and decisions rather than a language's exact syntax.",
         },
       },
       {
@@ -188,8 +167,6 @@ const codingPaths = [
         check: {
           question: "Which value can an if condition evaluate to?",
           choices: ["true or false", "Only text", "Only arrays"],
-          answer: 0,
-          explanation: "A condition is evaluated as a Boolean: true or false.",
         },
       },
       {
@@ -201,8 +178,6 @@ const codingPaths = [
         check: {
           question: "What controls when a while loop stops?",
           choices: ["Its condition becomes false", "The variable name", "The file closes"],
-          answer: 0,
-          explanation: "A while loop continues while its condition is true and stops when it becomes false.",
         },
       },
     ],
@@ -227,8 +202,6 @@ const codingPaths = [
         check: {
           question: "Which function writes text to the console?",
           choices: ["echo()", "print()", "show()"],
-          answer: 1,
-          explanation: "print() outputs a value.",
         },
       },
       {
@@ -241,8 +214,6 @@ const codingPaths = [
         check: {
           question: "Which value is a boolean?",
           choices: ['"True"', "1", "True"],
-          answer: 2,
-          explanation: "True without quotes is a boolean value.",
         },
       },
       {
@@ -255,8 +226,6 @@ const codingPaths = [
         check: {
           question: "What follows the for keyword?",
           choices: ["A sequence variable", "A CSS selector", "A database"],
-          answer: 0,
-          explanation: "for iterates over a sequence through a named variable.",
         },
       },
       {
@@ -269,8 +238,6 @@ const codingPaths = [
         check: {
           question: "Which keyword defines a Python function?",
           choices: ["func", "def", "function"],
-          answer: 1,
-          explanation: "Python uses def to begin a function definition.",
         },
       },
     ],
@@ -295,9 +262,6 @@ const codingPaths = [
         check: {
           question: "Which method is the starting point of a Java application?",
           choices: ["start()", "main()", "run()"],
-          answer: 1,
-          explanation:
-            "The JVM looks for public static void main(String[] args).",
         },
       },
       {
@@ -314,8 +278,6 @@ const codingPaths = [
             "boolean count = true;",
             "int count = 4;",
           ],
-          answer: 2,
-          explanation: "int holds integer values.",
         },
       },
       {
@@ -328,8 +290,6 @@ const codingPaths = [
         check: {
           question: "Which keyword repeats a block while a counter changes?",
           choices: ["for", "switch", "new"],
-          answer: 0,
-          explanation: "A for loop is a compact way to count through a range.",
         },
       },
       {
@@ -346,8 +306,6 @@ const codingPaths = [
             "Sends a value back to the caller",
             "Creates a new class",
           ],
-          answer: 1,
-          explanation: "return finishes the method and provides its result.",
         },
       },
     ],
@@ -372,8 +330,6 @@ const codingPaths = [
         check: {
           question: "Where does a typical C# program start running?",
           choices: ["Console.WriteLine", "Main()", "using System"],
-          answer: 1,
-          explanation: "Execution begins at Main().",
         },
       },
       {
@@ -386,8 +342,6 @@ const codingPaths = [
         check: {
           question: "Which type is a good fit for a whole-number score?",
           choices: ["bool", "int", "void"],
-          answer: 1,
-          explanation: "int stores whole numbers such as a score or health.",
         },
       },
       {
@@ -400,8 +354,6 @@ const codingPaths = [
         check: {
           question: "Which keyword starts an alternative branch?",
           choices: ["else", "using", "return"],
-          answer: 0,
-          explanation: "else runs when the if condition is false.",
         },
       },
       {
@@ -418,9 +370,6 @@ const codingPaths = [
             "Input, update, and render steps",
             "Only printing the score",
           ],
-          answer: 1,
-          explanation:
-            "A game loop repeatedly handles input, updates state, and renders.",
         },
       },
     ],
@@ -450,9 +399,6 @@ const codingPaths = [
             "Deletes the Player class",
             "Changes the player's health to zero",
           ],
-          answer: 0,
-          explanation:
-            "The new keyword creates a new instance (object) of the Player class. The object contains the properties defined in the class, including Name and Health.",
         },
       },
       {
@@ -465,9 +411,6 @@ const codingPaths = [
         check: {
           question: "What is the player's health after taking damage?",
           choices: ["100", "75", "125"],
-          answer: 1,
-          explanation:
-            "The -= operator subtracts a value from the current variable. The player's health starts at 100, and taking 25 damage reduces it to 75.",
         },
       },
       {
@@ -480,9 +423,6 @@ const codingPaths = [
         check: {
           question: "What will the program display?",
           choices: ["Game Running", "Player Alive", "Game Over"],
-          answer: 2,
-          explanation:
-            "The condition playerHealth <= 0 checks whether the player's health is zero or lower. Since the initial health is 0, the condition is true, so the program displays \"Game Over\".",
         },
       },
       {
@@ -496,9 +436,6 @@ const codingPaths = [
           question:
             "What is the player's final X position after calling MoveRight()?",
           choices: ["4", "5", "6"],
-          answer: 2,
-          explanation:
-            "The MoveRight() method increases PositionX by one. The initial position is 5, so after calling the method, the player's new X position becomes 6.",
         },
       },
     ],
@@ -523,8 +460,6 @@ const codingPaths = [
         check: {
           question: "Which type describes a whole-number lesson count?",
           choices: ["string", "number", "boolean"],
-          answer: 1,
-          explanation: "TypeScript uses number for numeric values.",
         },
       },
       {
@@ -537,8 +472,6 @@ const codingPaths = [
         check: {
           question: "Where does a parameter type annotation go?",
           choices: ["After the parameter name", "Before the function name", "After return"],
-          answer: 0,
-          explanation: "Write the parameter name followed by a colon and its type.",
         },
       },
       {
@@ -551,8 +484,6 @@ const codingPaths = [
         check: {
           question: "What does an interface describe?",
           choices: ["An object shape", "A runtime loop", "A CSS rule"],
-          answer: 0,
-          explanation: "An interface describes the properties and types an object should have.",
         },
       },
       {
@@ -565,8 +496,6 @@ const codingPaths = [
         check: {
           question: "Which operator separates alternatives in a union type?",
           choices: ["&", "|", "=>"],
-          answer: 1,
-          explanation: "The vertical bar combines alternative types.",
         },
       },
     ],
@@ -591,8 +520,6 @@ const codingPaths = [
         check: {
           question: "What does playerHealth store?",
           choices: ["The player's health points", "The player's movement speed", "The player's level"],
-          answer: 0,
-          explanation: "playerHealth is an integer variable initialized with the value 100. It represents the amount of health the player currently has in the game.",
         },
       },
       {
@@ -605,8 +532,6 @@ const codingPaths = [
         check: {
           question: "What is the player's final score?",
           choices: ["0", "10", "100"],
-          answer: 1,
-          explanation: "The += operator adds the specified value to the variable.",
         },
       },
       {
@@ -619,8 +544,6 @@ const codingPaths = [
         check: {
           question: "What will the program display?",
           choices: ["Game over", "Game Running", "Nothing"],
-          answer: 1,
-          explanation: "isGameOver is initialized as false. Therefore, the if condition is not satisfied, and the program executes the else block, displaying \"Game Running\"",
         },
       },
       {
@@ -637,9 +560,6 @@ const codingPaths = [
             "It increases by 1",
             "It remains unchanged",
           ],
-          answer: 1,
-          explanation:
-            "The += 1 operation increases the current value of playerX by one. Since the initial position is 5, the new position becomes 6.",
         },
       },
     ],
@@ -664,8 +584,6 @@ const codingPaths = [
         check: {
           question: "Which function is the usual entry point of a C program?",
           choices: ["start()", "main()", "printf()"],
-          answer: 1,
-          explanation: "A hosted C program begins execution in main.",
         },
       },
       {
@@ -678,8 +596,6 @@ const codingPaths = [
         check: {
           question: "Which type is commonly used for a whole-number score?",
           choices: ["int", "char", "void"],
-          answer: 0,
-          explanation: "int represents integer values.",
         },
       },
       {
@@ -692,8 +608,6 @@ const codingPaths = [
         check: {
           question: "Which keyword begins a conditional branch in C?",
           choices: ["if", "when", "choose"],
-          answer: 0,
-          explanation: "C uses if to evaluate a condition.",
         },
       },
       {
@@ -706,8 +620,6 @@ const codingPaths = [
         check: {
           question: "What is the index of the first element in a C array?",
           choices: ["0", "1", "-1"],
-          answer: 0,
-          explanation: "C arrays use zero-based indexing.",
         },
       },
     ],
@@ -732,8 +644,6 @@ const codingPaths = [
         check: {
           question: "Which type represents true or false?",
           choices: ["string", "bool", "int"],
-          answer: 1,
-          explanation: "bool stores Boolean values.",
         },
       },
       {
@@ -746,8 +656,6 @@ const codingPaths = [
         check: {
           question: "What does a method's return type describe?",
           choices: ["Its result", "Its file name", "Its access key"],
-          answer: 0,
-          explanation: "The return type specifies the value a method returns.",
         },
       },
       {
@@ -760,8 +668,6 @@ const codingPaths = [
         check: {
           question: "What is an object created from a class?",
           choices: ["An instance", "A namespace", "A compiler"],
-          answer: 0,
-          explanation: "An object is an instance of a class.",
         },
       },
       {
@@ -774,8 +680,6 @@ const codingPaths = [
         check: {
           question: "What type of values can List<int> hold?",
           choices: ["Strings", "Integers", "Any object without a type"],
-          answer: 1,
-          explanation: "The int type argument makes this a list of integers.",
         },
       },
     ],
@@ -800,8 +704,6 @@ const codingPaths = [
         check: {
           question: "Which character begins a PHP variable name?",
           choices: ["$", "#", "@"],
-          answer: 0,
-          explanation: "PHP variables begin with the dollar sign.",
         },
       },
       {
@@ -814,8 +716,6 @@ const codingPaths = [
         check: {
           question: "How do you read the title in this associative array?",
           choices: ['$lesson["title"]', "$lesson.title", "$lesson->title"],
-          answer: 0,
-          explanation: "Use the key inside square brackets to read an array value.",
         },
       },
       {
@@ -828,8 +728,6 @@ const codingPaths = [
         check: {
           question: "Which keyword sends a function result back?",
           choices: ["echo", "return", "global"],
-          answer: 1,
-          explanation: "return provides the function result to its caller.",
         },
       },
       {
@@ -846,8 +744,6 @@ const codingPaths = [
             "To change the PHP variable type",
             "To load a stylesheet",
           ],
-          answer: 0,
-          explanation: "HTML escaping prevents special characters from being interpreted as markup.",
         },
       },
     ],
@@ -872,8 +768,6 @@ const codingPaths = [
         check: {
           question: "Which package name is used by an executable Go program?",
           choices: ["main", "start", "console"],
-          answer: 0,
-          explanation: "Executable Go programs use package main.",
         },
       },
       {
@@ -886,8 +780,6 @@ const codingPaths = [
         check: {
           question: "Which operator is used for a short variable declaration?",
           choices: [":=", "->", "=="],
-          answer: 0,
-          explanation: "Go uses := to declare and initialize a local variable.",
         },
       },
       {
@@ -900,8 +792,6 @@ const codingPaths = [
         check: {
           question: "Can a Go function return multiple values?",
           choices: ["Yes", "No", "Only from main"],
-          answer: 0,
-          explanation: "A Go function can declare and return multiple results.",
         },
       },
       {
@@ -914,8 +804,6 @@ const codingPaths = [
         check: {
           question: "What does a struct group together?",
           choices: ["Related fields", "Only package imports", "Loop conditions"],
-          answer: 0,
-          explanation: "A struct combines named fields into one composite value.",
         },
       },
     ],
@@ -940,8 +828,6 @@ const codingPaths = [
         check: {
           question: "Which keyword displays a line of text in Ruby?",
           choices: ["puts", "echo", "printline"],
-          answer: 0,
-          explanation: "puts writes a value followed by a newline.",
         },
       },
       {
@@ -954,8 +840,6 @@ const codingPaths = [
         check: {
           question: "Which collection maps keys to values?",
           choices: ["Array", "Hash", "Range"],
-          answer: 1,
-          explanation: "A Hash stores values associated with keys.",
         },
       },
       {
@@ -968,8 +852,6 @@ const codingPaths = [
         check: {
           question: "Which keyword begins a Ruby method definition?",
           choices: ["def", "function", "method"],
-          answer: 0,
-          explanation: "Ruby uses def to define a method.",
         },
       },
       {
@@ -986,8 +868,6 @@ const codingPaths = [
             "Sorts the source file",
             "Changes every value into a class",
           ],
-          answer: 0,
-          explanation: "each invokes its block for every element in the collection.",
         },
       },
     ],
@@ -1012,8 +892,6 @@ const codingPaths = [
         check: {
           question: "Which keyword declares a value that cannot be reassigned?",
           choices: ["var", "let", "func"],
-          answer: 1,
-          explanation: "Use let for a constant binding.",
         },
       },
       {
@@ -1030,8 +908,6 @@ const codingPaths = [
             "The value is a Boolean",
             "The value is immutable",
           ],
-          answer: 0,
-          explanation: "String? is an optional String that may contain no value.",
         },
       },
       {
@@ -1044,8 +920,6 @@ const codingPaths = [
         check: {
           question: "What do properties describe on a struct?",
           choices: ["Its stored data", "Its import path", "Its compiler version"],
-          answer: 0,
-          explanation: "Properties store or compute information associated with a value.",
         },
       },
       {
@@ -1058,8 +932,6 @@ const codingPaths = [
         check: {
           question: "What kind of order does an array preserve?",
           choices: ["Insertion order", "Alphabetical order only", "No order"],
-          answer: 0,
-          explanation: "An array preserves the order of its elements.",
         },
       },
     ],
@@ -1102,8 +974,6 @@ const codingPaths = [
         check: {
           question: "Which command prints your current directory?",
           choices: ["pwd", "ls", "cat"],
-          answer: 0,
-          explanation: "pwd prints the current working directory.",
         },
       },
       {
@@ -1134,8 +1004,6 @@ const codingPaths = [
         check: {
           question: "Which command moves up one directory?",
           choices: ["cd ..", "pwd ..", "ls .."],
-          answer: 0,
-          explanation: "cd .. changes the current directory to its parent.",
         },
       },
       {
@@ -1166,8 +1034,6 @@ const codingPaths = [
         check: {
           question: "Which command creates a new directory?",
           choices: ["touch", "mkdir", "cat"],
-          answer: 1,
-          explanation: "mkdir creates a directory in the virtual workspace.",
         },
       },
       {
@@ -1198,8 +1064,6 @@ const codingPaths = [
         check: {
           question: "Which command displays the contents of a file?",
           choices: ["rm", "cd", "cat"],
-          answer: 2,
-          explanation: "cat prints a file's contents to the terminal.",
         },
       },
       {
@@ -1211,8 +1075,6 @@ const codingPaths = [
         check: {
           question: "Which command records staged changes in the repository history?",
           choices: ["git status", "git commit", "git init"],
-          answer: 1,
-          explanation: "git commit creates a snapshot from the changes currently staged in the index.",
         },
       },
     ],
@@ -1240,12 +1102,12 @@ const vietnameseLessonNotes = {
 };
 
 const practiceQuestionBank = [
-  { id: "p1", topic: "HTML", question: "Which tag creates a hyperlink?", choices: ["<a>", "<link>", "<href>"], answer: 0, explanation: "The anchor element, <a>, creates a hyperlink." },
-  { id: "p2", topic: "CSS", question: "Which CSS property changes text color?", choices: ["font-style", "color", "text-color"], answer: 1, explanation: "The color property controls text color." },
-  { id: "p3", topic: "JavaScript", question: 'What is the result of typeof "sky"?', choices: ["string", "text", "object"], answer: 0, explanation: "A quoted value is a string." },
-  { id: "p4", topic: "Python", question: "Which collection is ordered and mutable?", choices: ["tuple", "list", "set"], answer: 1, explanation: "Python lists are ordered and mutable." },
-  { id: "p5", topic: "Java", question: "Which keyword defines a class in Java?", choices: ["class", "struct", "object"], answer: 0, explanation: "Java types are declared with the class keyword." },
-  { id: "p6", topic: "C#", question: "Which namespace is commonly included for console output in C#?", choices: ["System.IO", "System.Console", "System.Text"], answer: 1, explanation: "System.Console provides Console.WriteLine for writing to the console." },
+  { id: "p1", topic: "HTML", question: "Which tag creates a hyperlink?", choices: ["<a>", "<link>", "<href>"] },
+  { id: "p2", topic: "CSS", question: "Which CSS property changes text color?", choices: ["font-style", "color", "text-color"] },
+  { id: "p3", topic: "JavaScript", question: 'What is the result of typeof "sky"?', choices: ["string", "text", "object"] },
+  { id: "p4", topic: "Python", question: "Which collection is ordered and mutable?", choices: ["tuple", "list", "set"] },
+  { id: "p5", topic: "Java", question: "Which keyword defines a class in Java?", choices: ["class", "struct", "object"] },
+  { id: "p6", topic: "C#", question: "Which namespace is commonly included for console output in C#?", choices: ["System.IO", "System.Console", "System.Text"] },
 ];
 
 const pathDomains = [
@@ -1304,8 +1166,6 @@ export const quizzes = paths.map((path, index) => ({
       lessonId: lesson.id,
       question: lesson.check.question,
       choices: lesson.check.choices,
-      answer: lesson.check.answer,
-      explanation: lesson.check.explanation,
     })),
 }));
 export const findPath = (id) =>

@@ -7,14 +7,19 @@ const roles = [
   ["Admin", "/admin/accounts"],
 ];
 
+function isExpectedSandboxedPreviewNoise(message) {
+  return message.startsWith("Failed to read the 'localStorage' property from 'Window': The document is sandboxed") ||
+    message.startsWith("Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed");
+}
+
 for (const [role, route] of roles) {
   for (const theme of ["dark", "light"]) {
     test(`${role} workspace renders in ${theme} mode without browser errors`, async ({ page }) => {
       const errors = [];
       page.on("console", (message) => {
-        if (message.type() === "error") errors.push(message.text());
+        if (message.type() === "error" && !isExpectedSandboxedPreviewNoise(message.text())) errors.push(message.text());
       });
-      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("pageerror", (error) => { if (!isExpectedSandboxedPreviewNoise(error.message)) errors.push(error.message); });
       await page.addInitScript(({ role, theme }) => {
         const profile = {
           id: `spec008-${role.toLowerCase()}`,
@@ -51,24 +56,28 @@ for (const [role, route] of roles) {
   }
 }
 
-test("public pages keep the same light brand theme regardless of saved workspace preference", async ({ page }) => {
+test("public pages honor the saved appearance preference", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("plavsky-ui-preferences", JSON.stringify({ schemaVersion: 1, language: "EN", theme: "dark" }));
     localStorage.setItem("plavsky-demo", JSON.stringify({ profile: { id: "public-user", name: "Public Visitor", email: "public@example.test", role: "Student" }, authenticated: false, accounts: [], progress: {}, xp: 0, history: [], quizResults: {}, preferences: { compact: false, reminders: true } }));
   });
-  for (const route of ["/", "/login", "/register", "/forgot-password"]) {
-    await page.goto(route);
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await expect(page.locator("body")).toBeVisible();
+  for (const theme of ["light", "dark"]) {
+    await page.addInitScript((savedTheme) => {
+      localStorage.setItem("plavsky-ui-preferences", JSON.stringify({ schemaVersion: 1, language: "EN", theme: savedTheme }));
+    }, theme);
+    for (const route of ["/", "/login", "/register", "/forgot-password"]) {
+      await page.goto(route);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.locator("body")).toBeVisible();
+    }
   }
 });
 
 test("lesson quiz submission returns to PathDetail without crashing and lesson stays focused", async ({ page }) => {
   const errors = [];
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
+    if (message.type() === "error" && !isExpectedSandboxedPreviewNoise(message.text())) errors.push(message.text());
   });
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => { if (!isExpectedSandboxedPreviewNoise(error.message)) errors.push(error.message); });
   await page.addInitScript(() => {
     const profile = { id: "spec008-path-student", name: "Path Student", email: "path.student@example.test", role: "Student", studentId: "PPSE260321" };
     localStorage.setItem("plavsky-demo", JSON.stringify({ profile, authenticated: true, accounts: [], progress: {}, xp: 0, history: [], quizResults: {}, preferences: { compact: false, reminders: true }, parentStudentConnections: [], classrooms: [], assignments: [], assignmentSubmissions: [], parentGoals: [] }));
@@ -76,7 +85,7 @@ test("lesson quiz submission returns to PathDetail without crashing and lesson s
   await page.goto("/learning-paths/html-css/lessons/html-foundations");
   await expect(page.locator(".lesson-workspace__theory")).toBeVisible();
   await expect(page.locator(".lesson-workspace__practice")).toBeVisible();
-  await expect(page.locator(".lesson-mejin")).toHaveCount(0);
+  await expect(page.locator(".lesson-plavsky-ai")).toHaveCount(0);
   await expect(page.locator(".lesson-workspace__options .lesson-workspace__option")).toHaveCount(4);
   await page.locator(".lesson-workspace__option").first().click();
   await page.getByRole("button", { name: /SUBMIT/ }).click();
