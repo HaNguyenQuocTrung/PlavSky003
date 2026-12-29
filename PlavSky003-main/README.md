@@ -69,4 +69,4 @@ Deploy sẽ tạo hoặc cập nhật tài nguyên AWS và có thể phát sinh 
 
 ## Trạng thái và giới hạn
 
-Build local không triển khai tài nguyên AWS. Chế độ demo và dữ liệu local không chứng minh rằng backend hoặc dịch vụ bên ngoài đã được triển khai. Cần kiểm tra stack outputs và chạy smoke tests riêng sau khi deploy staging.
+Build local không triển khai tài nguyên AWS. Chế độ demo và dữ liệu local không chứng minh rằng backend hoặc dịch vụ bên ngoài đã được triển khai. Cần kiểm tra stack outputs và chạy smoke tests riêng sau khi deploy staging..
