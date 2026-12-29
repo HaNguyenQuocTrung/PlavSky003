@@ -241,6 +241,17 @@ describe("Phase 1 — account provisioning and registration governance", () => {
     expect(send.mock.calls.some(([command]) => command.constructor.name === "TransactWriteCommand")).toBe(true);
   });
 
+  it("answers CORS preflight without requiring Cognito claims or touching DynamoDB", async () => {
+    const send = vi.fn();
+    const api = createHandler({ client: { send } });
+    const response = await api({
+      rawPath: "/api/v1/users/me",
+      requestContext: { http: { method: "OPTIONS" } },
+    });
+    expect(response).toMatchObject({ statusCode: 204, body: "" });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("dispatches newly implemented Phase 2B assignment routes instead of returning 501", async () => {
     const send = vi.fn().mockResolvedValue({ Item: { ...profile, role: "Student", status: "active" } });
     const api = createHandler({ client: { send } });

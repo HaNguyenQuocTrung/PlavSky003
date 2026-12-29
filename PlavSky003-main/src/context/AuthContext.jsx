@@ -76,7 +76,7 @@ export function AuthProvider({ children }) {
         setProfile(user.profile); setSession((current) => current ? { ...current, user } : current);
         return activated;
       },
-      signInWithGoogle: async () => { try { await startHostedUi("Google"); return { data: null, error: null }; } catch (error) { return awsError(error); } },
+      signInWithGoogle: async () => { setAuthError(null); try { await startHostedUi("Google"); return { data: null, error: null }; } catch (error) { return awsError(error); } },
       signInWithPassword: async (credentials) => { try { const next = await cognitoSignIn(credentials); const user = await loadAuthoritativeProfile(); const hydrated = { ...next, user }; setSession(hydrated); setProfile(user.profile); setAuthError(null); return { data: { user }, error: null }; } catch (error) { return awsError(error); } },
       signUp: async (credentials) => { try { return { data: await cognitoSignUp(credentials), error: null }; } catch (error) { return awsError(error); } },
       verifyOtp: async (credentials) => { try { const data = await cognitoVerifyOtp(credentials); return { data, error: null }; } catch (error) { return awsError(error); } },

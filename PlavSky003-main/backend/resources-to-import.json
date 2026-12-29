@@ -1,0 +1,16 @@
+﻿[
+  {
+    "ResourceType": "AWS::DynamoDB::Table",
+    "LogicalResourceId": "PlavSkyAccounts",
+    "ResourceIdentifier": {
+      "TableName": "plavsky003-accounts"
+    }
+  },
+  {
+    "ResourceType": "AWS::DynamoDB::Table",
+    "LogicalResourceId": "PlavSkyRecords",
+    "ResourceIdentifier": {
+      "TableName": "plavsky003-records"
+    }
+  }
+]

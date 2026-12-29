@@ -41,9 +41,14 @@ function routeIsProfile(method, path) {
 }
 
 export function createHandler({ client = documentClient } = {}) {
-  return async function apiHandler(event) {
+  return async function apiHandler(event, lambdaContext) {
     const method = String(event?.requestContext?.http?.method ?? event?.httpMethod ?? "GET").toUpperCase();
     const path = event?.rawPath ?? event?.path ?? "/";
+    // CORS preflight requests must be unauthenticated; the actual API request
+    // remains protected by the API Gateway Cognito JWT authorizer.
+    if (method === "OPTIONS") {
+      return { statusCode: 204, headers: { "cache-control": "no-store" }, body: "" };
+    }
     if (method === "GET" && path.endsWith("/health")) {
       return successResponse({ status: "ok", service: "plavsky-api" });
     }
@@ -60,7 +65,7 @@ export function createHandler({ client = documentClient } = {}) {
         account = (await requireAccount(event, { documentClient: client, tableName: accountsTable() })).account;
       }
       const context = {
-        method, path, event, claims, account, documentClient: client,
+        method, path, event, claims, account, documentClient: client, lambdaContext,
         body: parseBody(event), query: event?.queryStringParameters ?? {},
       };
       for (const dispatch of [

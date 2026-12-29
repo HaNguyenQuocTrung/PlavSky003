@@ -5,8 +5,8 @@ Description: PlavSky serverless backend foundation (Cognito, HTTP API, Lambda, D
 Parameters:
   GoogleClientId:
     Type: String
-    Default: ''
-    Description: Google OAuth client ID. Leave empty to disable Google federation until configured.
+    Default: '1033342262090-dl061j9rm5j1n7kv2r0m6ut7clmjp3ep.apps.googleusercontent.com'
+    Description: Google OAuth client ID (public identifier). Leave empty to disable Google federation until configured.
   GoogleClientSecret:
     Type: String
     Default: ''
@@ -34,12 +34,23 @@ Parameters:
     Description: Optional ACM certificate ARN in us-east-1; required together with FrontendDomainName.
   CognitoDomainPrefix:
     Type: String
+    Default: plavsky003-2026-unique
     Description: Globally unique Cognito hosted UI domain prefix.
-  MejinApiKey:
+  GeminiApiKey:
     Type: String
     Default: ''
     NoEcho: true
-    Description: Required for live Mejin tutoring. Leave empty only for explicit local/demo use; production requests fail closed.
+    Description: Gemini API key for the Mejin AI tutor integration. Leave empty only for explicit local/demo use; production requests fail closed.
+  GeminiModel:
+    Type: String
+    Default: gemini-3.8-flash
+    AllowedPattern: '^[A-Za-z0-9._-]+$'
+    Description: Gemini generateContent model identifier used by the Mejin tutor.
+  GeminiFallbackModel:
+    Type: String
+    Default: gemini-3.5-flash-lite
+    AllowedPattern: '^[A-Za-z0-9._-]+$'
+    Description: Gemini model used for Mejin only when the primary model returns HTTP 503.
   EnableNotificationOutboxSchedule:
     Type: String
     Default: 'false'
@@ -76,7 +87,7 @@ Globals:
     Runtime: nodejs22.x
     Architectures: [arm64]
     MemorySize: 256
-    Timeout: 15
+    Timeout: 28
     Tracing: Active
     Environment:
       Variables:
@@ -84,7 +95,6 @@ Globals:
         RECORDS_TABLE: !Ref PlavSkyRecords
         COGNITO_USER_POOL_ID: !Ref PlavSkyUserPool
         COGNITO_CLIENT_ID: !If [HasGoogleCredentials, !Ref PlavSkyGoogleUserPoolClient, !Ref PlavSkyUserPoolClient]
-        MEJIN_API_KEY: !Ref MejinApiKey
         APP_DATA_MODE: aws
         AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1'
 
@@ -247,8 +257,16 @@ Resources:
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email, profile]
-      CallbackURLs: !If [HasFrontendBaseUrl, [!Sub '${FrontendBaseUrl}/login'], !Ref AWS::NoValue]
-      LogoutURLs: !If [HasFrontendBaseUrl, [!Sub '${FrontendBaseUrl}/login'], !Ref AWS::NoValue]
+      CallbackURLs:
+        - !If
+          - HasCustomFrontendDomain
+          - !Sub 'https://${FrontendDomainName}/login'
+          - !Sub 'https://${PlavSkyFrontendDistribution.DomainName}/login'
+      LogoutURLs:
+        - !If
+          - HasCustomFrontendDomain
+          - !Sub 'https://${FrontendDomainName}/login'
+          - !Sub 'https://${PlavSkyFrontendDistribution.DomainName}/login'
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
       AccessTokenValidity: 15
@@ -275,8 +293,16 @@ Resources:
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email, profile]
-      CallbackURLs: !If [HasFrontendBaseUrl, [!Sub '${FrontendBaseUrl}/login'], !Ref AWS::NoValue]
-      LogoutURLs: !If [HasFrontendBaseUrl, [!Sub '${FrontendBaseUrl}/login'], !Ref AWS::NoValue]
+      CallbackURLs:
+        - !If
+          - HasCustomFrontendDomain
+          - !Sub 'https://${FrontendDomainName}/login'
+          - !Sub 'https://${PlavSkyFrontendDistribution.DomainName}/login'
+      LogoutURLs:
+        - !If
+          - HasCustomFrontendDomain
+          - !Sub 'https://${FrontendDomainName}/login'
+          - !Sub 'https://${PlavSkyFrontendDistribution.DomainName}/login'
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
       AccessTokenValidity: 15
@@ -298,7 +324,7 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      TableName: PlavSkyAccounts
+      TableName: !Sub '${AWS::StackName}-accounts'
       BillingMode: PAY_PER_REQUEST
       PointInTimeRecoverySpecification:
         PointInTimeRecoveryEnabled: true
@@ -344,7 +370,7 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      TableName: PlavSkyRecords
+      TableName: !Sub '${AWS::StackName}-records'
       BillingMode: PAY_PER_REQUEST
       TimeToLiveSpecification:
         AttributeName: expiresAt
@@ -467,6 +493,11 @@ Resources:
     Properties:
       CodeUri: ./
       Handler: src/handler.handler
+      Environment:
+        Variables:
+          GEMINI_API_KEY: !Ref GeminiApiKey
+          GEMINI_MODEL: !Ref GeminiModel
+          GEMINI_FALLBACK_MODEL: !Ref GeminiFallbackModel
       Policies:
         - Statement:
             - Sid: AccountsDataAccess
@@ -520,12 +551,26 @@ Resources:
             Method: POST
             Auth:
               Authorizer: NONE
+        MejinChat:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlavSkyHttpApi
+            Path: /api/v1/mejin/chat
+            Method: POST
         ApiProxy:
           Type: HttpApi
           Properties:
             ApiId: !Ref PlavSkyHttpApi
             Path: /api/v1/{proxy+}
             Method: ANY
+        OptionsProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PlavSkyHttpApi
+            Path: /api/v1/{proxy+}
+            Method: OPTIONS
+            Auth:
+              Authorizer: NONE
 
   NotificationOutboxDeadLetterQueue:
     Type: AWS::SQS::Queue

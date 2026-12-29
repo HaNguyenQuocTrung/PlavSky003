@@ -6,7 +6,7 @@ import { IS_AWS_MODE } from "../config/appMode";
 import { apiClient } from "../services/apiClient";
 
 const MejinContext = createContext(null);
-const REQUEST_TIMEOUT_MS = 20000;
+const REQUEST_TIMEOUT_MS = 29000;
 const MAX_MESSAGE_LENGTH = 4000;
 const MEJIN_CHAT_ENDPOINT = String(import.meta.env.VITE_MEJIN_CHAT_ENDPOINT || import.meta.env.VITE_MEJIN_API_URL || "/api/mejin/chat").trim() || "/api/mejin/chat";
 
@@ -156,7 +156,7 @@ export function MejinProvider({ children }) {
 
     const controller = new AbortController();
     activeRequest.current = controller;
-    const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeout = window.setTimeout(() => controller.abort(new DOMException("Mejin request timed out.", "TimeoutError")), REQUEST_TIMEOUT_MS);
     const conversationId = readConversationId(currentUserId, scopeKey) || (IS_AWS_MODE ? (globalThis.crypto?.randomUUID?.() || `mejin-${Date.now()}-${Math.random().toString(36).slice(2)}`) : null);
     const body = {
       ...(IS_AWS_MODE ? {

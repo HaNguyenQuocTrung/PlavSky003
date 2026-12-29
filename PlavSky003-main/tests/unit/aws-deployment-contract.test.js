@@ -16,15 +16,17 @@ describe("AWS deployment contract", () => {
     expect(cognito).toContain('code_challenge_method: "S256"');
     expect(cognito).toContain('code_verifier: saved.verifier');
     expect(sam).toContain("AllowedPattern: '^$|^https://[^/]+$'");
-    expect(sam).toContain("!Sub '${FrontendBaseUrl}/login'");
+    expect(sam).toContain("!Sub 'https://${PlavSkyFrontendDistribution.DomainName}/login'");
     expect(sam).not.toContain("/auth/callback");
     expect(authContext).toContain("completeHostedUiCallback()");
   });
 
-  it("exempts only health and public feedback submission at the API Gateway route level", () => {
+  it("exempts health, public feedback, and CORS preflight while protecting API data routes", () => {
     expect(sam).toMatch(/PublicFeedback:[\s\S]*?Path: \/api\/v1\/feedback[\s\S]*?Method: POST[\s\S]*?Authorizer: NONE/);
     expect(sam).toMatch(/Health:[\s\S]*?Path: \/api\/v1\/health[\s\S]*?Method: GET[\s\S]*?Authorizer: NONE/);
+    expect(sam).toMatch(/OptionsProxy:[\s\S]*?Path: \/api\/v1\/\{proxy\+\}[\s\S]*?Method: OPTIONS[\s\S]*?Authorizer: NONE/);
     expect(sam).toMatch(/DefaultAuthorizer: CognitoJwtAuthorizer[\s\S]*?ApiProxy:[\s\S]*?Path: \/api\/v1\/\{proxy\+\}[\s\S]*?Method: ANY/);
+    expect(read("backend/src/handler.js")).toContain('method === "OPTIONS"');
     expect(read("backend/src/handler.js")).toContain('method === "POST" && path === "/api/v1/feedback"');
     expect(read("backend/src/domains/feedback.js")).toMatch(/Admin|admin/);
   });
@@ -35,7 +37,8 @@ describe("AWS deployment contract", () => {
     expect(sam).toContain("AllowOrigins: [!Ref AllowedOrigin]");
     expect(sam).toContain("AllowOrigins: [!Ref FrontendBaseUrl]");
     expect(sam).toContain("HasFrontendBaseUrl: !Not [!Equals [!Ref FrontendBaseUrl, '']]");
-    expect(sam).toContain("CallbackURLs: !If [HasFrontendBaseUrl, [!Sub '${FrontendBaseUrl}/login'], !Ref AWS::NoValue]");
+    expect(sam).toMatch(/CallbackURLs:[\s\S]*?HasCustomFrontendDomain[\s\S]*?PlavSkyFrontendDistribution\.DomainName/);
+    expect(sam).toMatch(/LogoutURLs:[\s\S]*?HasCustomFrontendDomain[\s\S]*?PlavSkyFrontendDistribution\.DomainName/);
     expect(appMode).toContain('resolveAppMode(env.VITE_APP_DATA_MODE)');
     expect(appMode).toContain('if (config.dataMode !== "aws") return [];');
     expect(appMode).toContain("AWS mode configuration is incomplete");
@@ -92,7 +95,11 @@ describe("AWS deployment contract", () => {
     expect(sam).toContain("COGNITO_CLIENT_ID: !If [HasGoogleCredentials, !Ref PlavSkyGoogleUserPoolClient, !Ref PlavSkyUserPoolClient]");
     expect(sam).toContain("audience: !If [HasGoogleCredentials, [!Ref PlavSkyUserPoolClient, !Ref PlavSkyGoogleUserPoolClient], [!Ref PlavSkyUserPoolClient]]");
     expect(sam).toMatch(/GoogleClientSecret:[\s\S]*?Default: ''[\s\S]*?NoEcho: true/);
-    expect(sam).toMatch(/MejinApiKey:[\s\S]*?NoEcho: true/);
+    expect(sam).toMatch(/GeminiApiKey:[\s\S]*?NoEcho: true/);
+    expect(sam).toContain("GEMINI_API_KEY: !Ref GeminiApiKey");
+    expect(sam).toContain("Default: plavsky003-2026-unique");
+    expect(sam).toMatch(/CallbackURLs:[\s\S]*?PlavSkyFrontendDistribution\.DomainName/);
+    expect(sam).toMatch(/LogoutURLs:[\s\S]*?PlavSkyFrontendDistribution\.DomainName/);
     expect(sam).not.toMatch(/PlavSkyApiLogGroup:[\s\S]*?DependsOn:/);
   });
 

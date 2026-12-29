@@ -289,7 +289,7 @@ function AuthForm({ register = false }) {
   const nav = useNavigate();
   const { preferences } = useSettings();
   const language = preferences.language;
-  const { configured, session, signInWithGoogle, signInWithPassword, signUp, verifyOtp, resendOtp, signOut, refreshProfile, activateParent } = useAuth();
+  const { configured, session, authError, signInWithGoogle, signInWithPassword, signUp, verifyOtp, resendOtp, signOut, refreshProfile, activateParent } = useAuth();
   const {
     state,
     setState,
@@ -482,8 +482,10 @@ function AuthForm({ register = false }) {
     setBusy(true);
     try {
       const { error: oauthError } = await signInWithGoogle();
-    if (oauthError) setGoogleError(t("Google sign-in failed. Please try again.", "Đăng nhập Google thất bại. Vui lòng thử lại."));
-  } catch { setGoogleError(t("Google sign-in failed. Please try again.", "Đăng nhập Google thất bại. Vui lòng thử lại.")); }
+      if (oauthError) setGoogleError(oauthError.message || t("Google sign-in failed. Please try again.", "Đăng nhập Google thất bại. Vui lòng thử lại."));
+    } catch (oauthError) {
+      setGoogleError(oauthError?.message || t("Google sign-in failed. Please try again.", "Đăng nhập Google thất bại. Vui lòng thử lại."));
+    }
     finally { setBusy(false); }
   };
 
@@ -856,6 +858,7 @@ function AuthForm({ register = false }) {
           </button>
           {!configured && <small>{t("Demo Google account picker", "Bộ chọn tài khoản Google mô phỏng")}</small>}
           {googleError && <p className="form-error" role="alert">{googleError}</p>}
+          {configured && authError?.message && <p className="form-error" role="alert">{t("Google sign-in could not complete: ", "Đăng nhập Google chưa hoàn tất: ")}{authError.message}</p>}
         </div>
         <p className="form-foot">
           {register ? t("Already exploring? ", "Đã sẵn sàng khám phá? ") : t("New to PlavSky? ", "Mới đến với PlavSky? ")}

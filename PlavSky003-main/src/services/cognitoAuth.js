@@ -67,7 +67,14 @@ export async function startHostedUi(provider = "Google") {
   window.location.assign(url.toString());
 }
 export async function completeHostedUiCallback() {
-  const params = new URLSearchParams(window.location.search); const code = params.get("code"); if (!code) return null;
+  const params = new URLSearchParams(window.location.search); const code = params.get("code");
+  const oauthError = params.get("error");
+  if (oauthError) {
+    const description = params.get("error_description");
+    window.history.replaceState({}, "", window.location.pathname);
+    throw new Error(description || `Cognito OAuth sign-in failed (${oauthError}).`);
+  }
+  if (!code) return null;
   const saved = JSON.parse(sessionStorage.getItem(PKCE_KEY) || "null");
   if (!saved || params.get("state") !== saved.state) throw new Error("Cognito OAuth state validation failed.");
   const redirect = `${window.location.origin}/login`;

@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const outDir = join(root, "dist-aws");
-const build = spawnSync("npm", ["run", "build:aws"], { cwd: root, encoding: "utf8" });
+// Invoke the package's build entry point through the current Node executable.
+// On Windows, `npm` may resolve to npm.ps1, which spawnSync cannot execute directly.
+const build = spawnSync(process.execPath, [join(root, "scripts", "build-aws.mjs")], { cwd: root, encoding: "utf8" });
 if (build.status !== 0) throw new Error(`${build.stdout}\n${build.stderr}`);
 if (!existsSync(outDir)) throw new Error("build:aws completed without creating dist-aws/.");
 const files = [];

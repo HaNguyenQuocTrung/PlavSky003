@@ -8,7 +8,7 @@ const request = (id, body, documentClient = { send: vi.fn().mockResolvedValue({}
 const parse = (response) => JSON.parse(response.body);
 
 afterEach(() => {
-  for (const key of ["MEJIN_API_KEY", "MEJIN_ALLOW_MOCK", "APP_DATA_MODE", "NODE_ENV", "AWS_LAMBDA_FUNCTION_NAME"]) delete process.env[key];
+  for (const key of ["GEMINI_API_KEY", "MEJIN_ALLOW_MOCK", "APP_DATA_MODE", "NODE_ENV", "AWS_LAMBDA_FUNCTION_NAME"]) delete process.env[key];
   vi.unstubAllGlobals();
 });
 
@@ -32,17 +32,20 @@ describe("Mejin production hardening", () => {
   });
 
   it("forwards bounded tutoring context while rejecting answer-key fields", async () => {
-    process.env.MEJIN_API_KEY = "server-only-key";
+    process.env.GEMINI_API_KEY = "server-only-key";
     process.env.APP_DATA_MODE = "aws";
-    const provider = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ choices: [{ message: { content: "Check the loop condition." } }] }) });
+    const provider = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "Check the loop condition." }] } }] }) });
     vi.stubGlobal("fetch", provider);
     const context = { lessonTitle: "Loops", topic: "While loops", language: "javascript", exerciseId: "loop-1", code: "while (x < 3) { x++; }", failingOutput: "Expected x to reach 3" };
     const response = await request("context-safe", { messages: [{ role: "user", content: "Why does this fail?" }], context });
     expect(response.statusCode).toBe(200);
-    const sent = JSON.parse(provider.mock.calls[0][1].body).messages;
+    const sent = JSON.parse(provider.mock.calls[0][1].body).contents;
     expect(JSON.stringify(sent)).toContain("Expected x to reach 3");
     expect(JSON.stringify(sent)).toContain("while (x < 3)");
     expect(JSON.stringify(sent)).not.toContain("server-only-key");
+    expect(provider.mock.calls[0][0]).toContain("/models/gemini-3.8-flash:generateContent");
+    expect(provider.mock.calls[0][1].headers["x-goog-api-key"]).toBe("server-only-key");
+    expect(JSON.parse(provider.mock.calls[0][1].body).systemInstruction.parts[0].text).toContain("Socratic coding tutor");
 
     const rejected = await request("context-key-reject", { messages: [{ role: "user", content: "Help" }], context: { ...context, answerKey: "PRIVATE-ANSWER" } });
     expect(rejected.statusCode).toBe(400);
