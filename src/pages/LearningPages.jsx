@@ -22,7 +22,7 @@ import { CodeExerciseWorkspace } from "../components/CodeExerciseWorkspace";
 import { checkDemoAnswer } from "../services/demoAssessment";
 import { workspaceMutations } from "../repositories/workspaceMutations";
 import { selectTopicDrillQuestions } from "../data/topicDrills";
-import { estimateLessonMinutes, getDueReviews, getActiveTrackId, readLearningProfile, scorePlacement, setActiveTrackId, transitionAdaptiveSkill, writeLearningProfile, chooseAdaptiveDifficulty } from "../services/learningExperience";
+import { estimateLessonMinutes, getDueReviews, getActiveTrackId, readLearningProfile, scorePlacement, setActiveTrackId, transitionAdaptiveSkill, writeLearningProfile, chooseAdaptiveDifficulty, getCodeLabLanguages } from "../services/learningExperience";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -347,7 +347,7 @@ export function LearningPaths() {
         <div className="path-hero-action"><label>{tr("Active track", "Lộ trình hiện tại")} <select aria-label={tr("Active track", "Lộ trình hiện tại")} value={recommended.id} onChange={(event) => setProfile(setActiveTrackId(profile, event.target.value))}>{paths.map((path) => <option key={path.id} value={path.id}>{tr(path.title, path.titleVi)}</option>)}</select></label><strong className="studio-mono studio-path-percent">{pct}%</strong><span>{tr("TRACK PROGRESS", "TIẾN ĐỘ LỘ TRÌNH")}</span><div className="studio-progress"><i style={{ width: `${pct}%` }} /></div><Button to={`/learning-paths/${recommended.id}/lessons/${next.id}`}>{done.length ? tr("Continue learning", "Học tiếp") : tr("Start learning", "Bắt đầu học")} →</Button></div>
       </section>
       <section className="progression-section"><div className="section-head compact"><div><span className="eyebrow">{tr("YOUR SKILL MAP", "BẢN ĐỒ KỸ NĂNG")}</span><h2>{tr(recommended.title, recommended.titleVi)}</h2></div><Link to={`/learning-paths/${recommended.id}`}>{tr("View track", "Xem lộ trình")} →</Link></div><div className="progression-track">{recommended.lessons.map((lesson, index) => { const complete = done.includes(lesson.id); const current = lesson.id === next.id; return <Link key={lesson.id} to={`/learning-paths/${recommended.id}/lessons/${lesson.id}`} className={`progression-node ${complete ? "is-complete" : current ? "is-current" : "is-upcoming"}`} aria-current={current ? "step" : undefined}><span className="progression-node__marker">{complete ? "✓" : String(index + 1).padStart(2, "0")}</span><span className="progression-node__copy"><b>{tr(lesson.title, lesson.titleVi)}</b><small>{lesson.time} · {complete ? tr("Mastered", "Đã nắm vững") : current ? tr("Ready", "Sẵn sàng") : tr("Up next", "Tiếp theo")}</small></span><span className="progression-node__action">{complete ? "✓" : current ? "START →" : "LOCKED"}</span></Link>; })}</div></section>
-      <section className="curriculum-overview"><button type="button" className="summary-toggle" aria-expanded={showAllTracks} onClick={() => setShowAllTracks((open) => !open)}>{showAllTracks ? tr("Hide tracks", "Ẩn lộ trình") : tr("Browse all tracks", "Xem tất cả lộ trình")} · {paths.length}</button>{showAllTracks && <div className="curriculum-accordion__body">{paths.map((path) => <button type="button" key={path.id} onClick={() => setProfile(setActiveTrackId(profile, path.id))}><span className="node-dot">{path.id === recommended.id ? "✓" : "↗"}</span><span>{tr(path.title, path.titleVi)}</span><small>{path.lessons.length} {tr("lessons", "bài học")}</small></button>)}</div>}<Link className="summary-toggle" to="/learning-placement">{tr("Optional quick placement · estimate where to begin", "Đánh giá đầu vào tùy chọn · tìm điểm bắt đầu phù hợp")} →</Link></section>
+      <section className="curriculum-overview student-track-actions"><div className="student-track-actions__buttons"><button type="button" className="summary-toggle student-track-action" aria-expanded={showAllTracks} onClick={() => setShowAllTracks((open) => !open)}>{showAllTracks ? tr("Hide tracks", "Ẩn lộ trình") : tr("Browse all tracks", "Xem tất cả lộ trình")} · {paths.length}</button><Link className="summary-toggle student-track-action" to="/learning-placement">{tr("Optional quick placement · estimate where to begin", "Đánh giá đầu vào tùy chọn · tìm điểm bắt đầu phù hợp")} →</Link></div>{showAllTracks && <div className="student-track-grid">{paths.map((path) => <button className="student-track-card" type="button" key={path.id} aria-pressed={path.id === recommended.id} onClick={() => setProfile(setActiveTrackId(profile, path.id))}><span className="node-dot">{path.id === recommended.id ? "✓" : "↗"}</span><span>{tr(path.title, path.titleVi)}</span><small>{path.lessons.length} {tr("lessons", "bài học")}</small></button>)}</div>}</section>
     </>
   );
 }
@@ -384,8 +384,39 @@ export function LearningReview() {
     } catch (error) { setResult({ correct: false, explanation: error.message || "Could not check this question." }); }
   };
   const advance = () => { if (round >= 4) { setCompleted(true); return; } setAnswers((value) => value + 1); setRound((value) => value + 1); setSelected(null); setResult(null); };
-  return <><Link className="back-link" to="/">← Dashboard</Link><section className="path-hero studio-path-hero"><div><span className="eyebrow">{adaptive ? "ADAPTIVE DRILL" : "MIXED REVIEW"}</span><h1>{adaptive ? "Practice at your pace." : "Connect skills across topics."}</h1><p>{adaptive ? "Five active System Bank questions, selected near your current difficulty." : "Five active System Bank questions sampled across available topics."}</p></div><div className="path-hero-action"><strong className="studio-mono studio-path-percent">{Math.min(answers + 1, 5)} / 5</strong><span>{adaptive ? `DIFFICULTY ${difficulty}` : "MIXED TOPICS"}</span><div className="studio-progress"><i style={{ width: `${Math.min(answers, 5) * 20}%` }} /></div></div></section>
-    {completed ? <Card><Empty title="Session complete">Your skill mastery and review schedule have been updated.</Empty><Button to="/">Return to dashboard</Button></Card> : question ? <Card><div className="lesson-question"><h2>{question.question || question.prompt || question.title}</h2><small>{question.topic || question.skill || question.subject || "Core skill"}</small></div><div className="lesson-workspace__options">{(question.choices || question.options || []).slice(0, 4).map((choice, index) => <button type="button" key={index} className="lesson-workspace__option" aria-pressed={selected === index} disabled={!!result} onClick={() => setSelected(index)}><kbd>{index + 1}</kbd><span>{typeof choice === "string" ? choice : choice.text}</span></button>)}</div>{result && <div className={`lesson-feedback ${result.correct ? "is-correct" : "is-incorrect"}`} role="status"><b>{result.correct ? "Correct" : "Review this answer"}</b><p>{result.explanation}</p></div>}<Button disabled={selected === null && !result} onClick={result ? advance : submit}>{result ? round >= 4 ? "Finish session" : "Next question →" : "Check answer"}</Button></Card> : <Card><Empty title="No active System Bank questions">Return later when your System Bank has active questions for practice.</Empty></Card>}
+  const reviewSelectedRef = useRef(null);
+  reviewSelectedRef.current = selected;
+  const reviewResultRef = useRef(null);
+  reviewResultRef.current = result;
+  const reviewCompletedRef = useRef(false);
+  reviewCompletedRef.current = completed;
+  const reviewQuestionsRef = useRef([]);
+  reviewQuestionsRef.current = questions;
+  const reviewRoundRef = useRef(0);
+  reviewRoundRef.current = round;
+  useEffect(() => {
+    const handler = (e) => {
+      if (isTypingTarget() || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (reviewCompletedRef.current) return;
+      const q = reviewQuestionsRef.current[reviewRoundRef.current];
+      const choiceCount = Math.min((q?.choices || q?.options || []).length, 4);
+      const idx = choiceIndexFromKey(e, choiceCount);
+      if (idx >= 0 && !reviewResultRef.current) {
+        e.preventDefault();
+        setSelected(idx);
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (reviewResultRef.current) { advance(); }
+        else if (reviewSelectedRef.current !== null) { submit(); }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  });
+  return <><Link className="back-link" to="/learning-paths">← Learning paths</Link><section className="path-hero studio-path-hero"><div><span className="eyebrow">{adaptive ? "ADAPTIVE DRILL" : "MIXED REVIEW"}</span><h1>{adaptive ? "Practice at your pace." : "Connect skills across topics."}</h1><p>{adaptive ? "Five active System Bank questions, selected near your current difficulty." : "Five active System Bank questions sampled across available topics."}</p></div><div className="path-hero-action"><strong className="studio-mono studio-path-percent">{Math.min(answers + 1, 5)} / 5</strong><span>{adaptive ? `DIFFICULTY ${difficulty}` : "MIXED TOPICS"}</span><div className="studio-progress"><i style={{ width: `${Math.min(answers, 5) * 20}%` }} /></div></div></section>
+    {completed ? <Card><Empty title="Session complete">Your skill mastery and review schedule have been updated.</Empty><Button to="/learning-paths">Return to dashboard</Button></Card> : question ? <Card><div className="lesson-question"><h2>{question.question || question.prompt || question.title}</h2><small>{question.topic || question.skill || question.subject || "Core skill"}</small></div><div className="lesson-workspace__options">{(question.choices || question.options || []).slice(0, 4).map((choice, index) => <button type="button" key={index} className="lesson-workspace__option" aria-pressed={selected === index} disabled={!!result} onClick={() => setSelected(index)}><kbd>{index + 1}</kbd><span>{typeof choice === "string" ? choice : choice.text}</span></button>)}</div>{result && <div className={`lesson-feedback ${result.correct ? "is-correct" : "is-incorrect"}`} role="status"><b>{result.correct ? "Correct" : "Review this answer"}</b><p>{result.explanation}</p></div>}<Button disabled={selected === null && !result} onClick={result ? advance : submit}>{result ? round >= 4 ? "Finish session" : "Next question →" : "Check answer"}</Button></Card> : <Card><Empty title="No active System Bank questions">Return later when your System Bank has active questions for practice.</Empty></Card>}
     <p className="muted">{preferences.language === "VI" ? "Tiến độ phiên luyện tập được lưu trong hồ sơ học tập trên thiết bị." : "Session answers update your device’s learning profile and review schedule."}</p></>;
 }
 export function PathDetail() {
@@ -462,8 +493,188 @@ export function PathDetail() {
     </>
   );
 }
+export const PLACEMENT_QUESTIONS = [
+  {
+    topicId: "html-css",
+    question: "Which element represents the main content of a page?",
+    choices: ["<main>", "<div>", "<span>", "<section>"],
+    correctAnswer: "<main>",
+    explanation: "The <main> element identifies the dominant content of the document.",
+  },
+  {
+    topicId: "html-css",
+    question: "What does a class selector begin with in CSS?",
+    choices: ["#", ".", ":", "@"],
+    correctAnswer: ".",
+    explanation: "A period (.) targets an HTML class. The hash (#) targets an id.",
+  },
+  {
+    topicId: "javascript",
+    question: "Which keyword prevents a variable from being reassigned?",
+    choices: ["var", "let", "const", "static"],
+    correctAnswer: "const",
+    explanation: "const declares a binding that cannot be reassigned after initialisation.",
+  },
+  {
+    topicId: "javascript",
+    question: "Which array method creates a new transformed array without mutating the original?",
+    choices: ["push", "splice", "map", "sort"],
+    correctAnswer: "map",
+    explanation: "map returns a new array by applying a function to each element.",
+  },
+];
 export function LearningPlacement() {
-  return <><div className="page-title"><div><span className="eyebrow">OPTIONAL PLACEMENT</span><h1>Find your starting point</h1><p>Choose a track and estimate where to begin.</p></div></div><StudentLearningContinuity /></>;
+  const [step, setStep] = useState("intro");
+  const [qIndex, setQIndex] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [responses, setResponses] = useState([]);
+  const [result, setResult] = useState(null);
+  const [profile, setProfile] = useState(readLearningProfile);
+  const q = PLACEMENT_QUESTIONS[qIndex];
+  const selectedRef = useRef(null);
+  selectedRef.current = selected;
+  const submittedRef = useRef(false);
+  submittedRef.current = submitted;
+  const submitAnswer = () => {
+    if (selectedRef.current === null || submittedRef.current) return;
+    setSubmitted(true);
+  };
+  const advance = () => {
+    const correct = selected === q.choices.indexOf(q.correctAnswer) ? 1 : 0;
+    const next = [...responses, { topicId: q.topicId, correct, total: 1 }];
+    if (qIndex < PLACEMENT_QUESTIONS.length - 1) {
+      setResponses(next);
+      setQIndex((i) => i + 1);
+      setSelected(null);
+      setSubmitted(false);
+    } else {
+      const scored = scorePlacement(next);
+      const weakSkills = {};
+      scored.topics.forEach((t) => {
+        weakSkills[t.topicId] = transitionAdaptiveSkill(profile.skills?.[t.topicId] || {}, t.accuracy >= 60);
+      });
+      const updated = { ...profile, skills: { ...(profile.skills || {}), ...weakSkills }, placement: { accuracy: scored.accuracy, weakAreas: scored.weakAreas, completedAt: Date.now() } };
+      setProfile(updated);
+      writeLearningProfile(updated);
+      setResult(scored);
+      setStep("result");
+    }
+  };
+  useEffect(() => {
+    if (step !== "quiz") return;
+    const handler = (e) => {
+      if (isTypingTarget() || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (step === "result") return;
+      const idx = choiceIndexFromKey(e, Math.min(q.choices.length, 4));
+      if (idx >= 0 && !submittedRef.current) {
+        e.preventDefault();
+        setSelected(idx);
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (submittedRef.current) { advance(); }
+        else if (selectedRef.current !== null) { submitAnswer(); }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  });
+  if (step === "result" && result) {
+    return (
+      <>
+        <div className="page-title">
+          <div>
+            <span className="eyebrow">PLACEMENT COMPLETE</span>
+            <h1>Your starting point is set.</h1>
+            <p>Score: {result.accuracy}% · {result.weakAreas.length ? `Review recommended: ${result.weakAreas.join(", ")}` : "Strong foundation detected."}</p>
+          </div>
+        </div>
+        <Card>
+          <Empty title="Placement complete">
+            Your skill profile has been updated. Head to your learning paths to begin.
+          </Empty>
+          <Button to="/learning-paths">Return to dashboard</Button>
+        </Card>
+      </>
+    );
+  }
+  if (step === "quiz" && q) {
+    const isCorrect = submitted && selected === q.choices.indexOf(q.correctAnswer);
+    return (
+      <>
+        <div className="page-title">
+          <div>
+            <span className="eyebrow">OPTIONAL PLACEMENT · {qIndex + 1} / {PLACEMENT_QUESTIONS.length}</span>
+            <h1>Find your starting point</h1>
+          </div>
+        </div>
+        <Card>
+          <div className="lesson-question">
+            <span className="eyebrow">CHECK YOUR UNDERSTANDING</span>
+            <h2>{q.question}</h2>
+          </div>
+          <div className="lesson-workspace__options">
+            {q.choices.map((choice, i) => (
+              <button
+                type="button"
+                key={choice}
+                className={`lesson-workspace__option${submitted && i === q.choices.indexOf(q.correctAnswer) ? " is-correct" : ""}`}
+                aria-pressed={selected === i}
+                disabled={submitted}
+                onClick={() => setSelected(i)}
+              >
+                <kbd>{i + 1}</kbd>
+                <span>{choice}</span>
+                {submitted && i === q.choices.indexOf(q.correctAnswer) && <b className="option-result">CORRECT</b>}
+              </button>
+            ))}
+          </div>
+          {submitted && (
+            <div className={`lesson-feedback ${isCorrect ? "is-correct" : "is-incorrect"}`} role="status">
+              <b>{isCorrect ? "Correct" : "Review this answer"}</b>
+              <p>{q.explanation}</p>
+            </div>
+          )}
+          {!submitted ? (
+            <button
+              type="button"
+              className="lesson-workspace__submit"
+              disabled={selected === null}
+              onClick={submitAnswer}
+            >
+              SUBMIT [Enter]
+            </button>
+          ) : (
+            <button type="button" className="lesson-workspace__submit" onClick={advance}>
+              {qIndex < PLACEMENT_QUESTIONS.length - 1 ? "Next question →" : "Finish placement →"}
+            </button>
+          )}
+          <p className="lesson-shortcut-hint">Press <kbd>1</kbd>–4 to choose · <kbd>Enter</kbd> to submit</p>
+        </Card>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="page-title">
+        <div>
+          <span className="eyebrow">OPTIONAL PLACEMENT</span>
+          <h1>Find your starting point</h1>
+          <p>Four quick questions to estimate where to begin. This does not affect your learning history.</p>
+        </div>
+      </div>
+      <StudentLearningContinuity />
+      <Card>
+        <h3>Quick placement check · about 2 minutes</h3>
+        <p>Answer four multiple-choice questions covering HTML, CSS, and JavaScript basics. Your results adjust your starting difficulty — nothing is locked.</p>
+        <Button onClick={() => { setStep("quiz"); setQIndex(0); setSelected(null); setSubmitted(false); setResponses([]); }}>
+          Start placement →
+        </Button>
+      </Card>
+    </>
+  );
 }
 
 export function Lesson() {
@@ -653,7 +864,7 @@ export function Lesson() {
         <nav className="lesson-step-indicator" aria-label="Lesson stages"><button type="button" aria-current={lessonStep === 1 ? "step" : undefined} onClick={() => setLessonStep(1)}>1 · Concept</button>{lessonChecks.length > 0 && <button type="button" aria-current={lessonStep === 2 ? "step" : undefined} disabled={maxLessonStep < 2} onClick={() => setLessonStep(2)}>2 · Knowledge Check</button>}{lesson.code && <button type="button" aria-current={lessonStep === 3 ? "step" : undefined} disabled={maxLessonStep < 3} onClick={() => setLessonStep(3)}>{lessonChecks.length ? "3" : "2"} · Code Lab</button>}<button type="button" aria-current={lessonStep === 4 ? "step" : undefined} disabled={maxLessonStep < 4} onClick={() => setLessonStep(4)}>{lessonChecks.length && lesson.code ? "4" : lessonChecks.length || lesson.code ? "3" : "2"} · Wrap-up</button></nav>
         {lessonStep === 1 && <section className="lesson-workspace lesson-workspace--single-step lesson-stage-shell lesson-concept-stage" aria-label="Lesson concept"><div className="lesson-pane-heading"><span className="eyebrow">01 / CONCEPT</span></div><div className="lesson-summary"><b>KEY TAKEAWAY</b><p>{preferences.language === "VI" ? (lesson.summaryVi || lesson.contentVi || lesson.content) : (lesson.summary || lesson.content)}</p></div><div className="lesson-theory-copy"><h2>Understand the concept</h2><p>{preferences.language === "VI" ? (lesson.contentVi || lesson.content) : lesson.content}</p></div>{lesson.example && <div className="lesson-example"><span className="eyebrow">WORKED EXAMPLE</span><div className="lesson-example__problem">{lesson.example.problem}</div><ol>{lesson.example.steps.map((step, stepIndex) => <li key={stepIndex}>{step}</li>)}</ol><strong>{lesson.example.result}</strong></div>}<div className="lesson-navigation-actions"><button type="button" className="lesson-workspace__submit" onClick={() => setLessonStep(lessonChecks.length ? 2 : lesson.code ? 3 : 4)}>{lessonChecks.length ? "Start Knowledge Check →" : lesson.code ? "Continue to Code Lab →" : "Continue to Wrap-up →"}</button></div></section>}
         {lessonStep === 2 && activeCheck && <section className="lesson-workspace lesson-workspace--single-step lesson-stage-shell" aria-label="Knowledge check"><div className="lesson-pane-heading"><span className="eyebrow">02 / KNOWLEDGE CHECK</span><span className="studio-mono">{String(questionIndex + 1).padStart(2, "0")} / {String(lessonChecks.length).padStart(2, "0")} QUESTIONS</span></div><div className="lesson-question"><span className="eyebrow">CHECK YOUR UNDERSTANDING</span><h2>{preferences.language === "VI" ? (activeCheck.questionVi || activeCheck.question) : activeCheck.question}</h2></div><div className="lesson-workspace__options">{(preferences.language === "VI" ? (activeCheck.choicesVi || activeCheck.choices) : activeCheck.choices).slice(0, 4).map((choice, i) => <button type="button" key={choice} className={`lesson-workspace__option ${submitted && i === checkResult?.correctAnswer ? "is-correct" : ""}`} aria-pressed={selected === i} disabled={submitted || checking} onClick={() => selectAnswer(i)}><kbd>{i + 1}</kbd><span>{choice}</span>{submitted && i === checkResult?.correctAnswer && <b className="option-result">CORRECT</b>}</button>)}</div>{submitted && <div className={`lesson-feedback ${checkResult?.correct ? "is-correct" : "is-incorrect"}`} role="status"><b>{checkResult?.correct ? "Correct answer" : "Review this step"}</b><p>{checkResult?.explanation}</p></div>}{completionError && <p className="form-error" role="alert">{completionError}</p>}<button type="button" className="lesson-back-button" onClick={() => questionIndex > 0 ? setQuestionIndex((value) => value - 1) : setLessonStep(1)}>{questionIndex > 0 ? "← Previous question" : "← Back to Concept"}</button>{!submitted ? <button type="button" className="lesson-workspace__submit" disabled={checking || selected === null} onClick={submitAnswer}>{checking ? "CHECKING…" : "SUBMIT [Enter]"}</button> : <button type="button" className="lesson-workspace__submit" onClick={() => questionIndex < lessonChecks.length - 1 ? setQuestionIndex((value) => value + 1) : setLessonStep(lesson.code ? 3 : 4)}>{questionIndex < lessonChecks.length - 1 ? "Next question →" : lesson.code ? "Continue to Code Lab →" : "Continue to Wrap-up →"}</button>}<p className="lesson-shortcut-hint">Press <kbd>1</kbd>–<kbd>4</kbd> to choose · <kbd>Enter</kbd> to submit</p></section>}
-        {lesson.code && <section className="lesson-code-stage lesson-stage-shell" aria-label="Code Lab" hidden={lessonStep !== 3}><div className="lesson-pane-heading"><span className="eyebrow">CODE LAB</span></div><CodeExerciseWorkspace exerciseId={`${id}:${lesson.id}`} prompt={`${lesson.title}: ${lesson.content}`} initialCode={lesson.code} expectedOutput={id === "html-css" ? lesson.code : undefined} language={id === "html-css" ? (lesson.id.includes("css") || lesson.id.includes("layout") || lesson.id.includes("responsive") ? "css" : "html") : id === "python" ? "python" : id === "javascript" ? "javascript" : "logic"} context={{ pathId: id, lessonId: lesson.id, lessonTitle: lesson.title, topic: lesson.title }} onComplete={(value) => completePractice(value)} onCheckResult={setLabPassed}/><div className="lesson-navigation-actions"><button type="button" className="lesson-workspace__submit" disabled={!labPassed} onClick={() => setLessonStep(4)}>Continue to Wrap-up →</button><button type="button" className="lesson-skip-button" onClick={() => setLessonStep(4)}>Skip Code Lab and continue</button></div></section>}
+        {lesson.code && <section className="lesson-code-stage lesson-stage-shell" aria-label="Code Lab" hidden={lessonStep !== 3}><div className="lesson-pane-heading"><span className="eyebrow">CODE LAB</span></div><CodeExerciseWorkspace exerciseId={`${id}:${lesson.id}`} prompt={`${lesson.title}: ${lesson.content}`} initialCode={lesson.code} expectedOutput={id === "html-css" ? lesson.code : undefined} language={getCodeLabLanguages(id, lesson.id)[0]} allowedLanguages={getCodeLabLanguages(id, lesson.id)} context={{ pathId: id, lessonId: lesson.id, lessonTitle: lesson.title, topic: lesson.title }} onComplete={(value) => completePractice(value)} onCheckResult={setLabPassed}/><div className="lesson-navigation-actions"><button type="button" className="lesson-workspace__submit" disabled={!labPassed} onClick={() => setLessonStep(4)}>Continue to Wrap-up →</button><button type="button" className="lesson-skip-button" onClick={() => setLessonStep(4)}>Skip Code Lab and continue</button></div></section>}
         {lessonStep === 4 && <section className="lesson-wrap-up lesson-stage-shell" aria-label="Lesson wrap-up"><span className="eyebrow">LESSON WRAP-UP</span><h2>{checkResult?.correct ? "Well done — you got it." : "Review complete — keep building your understanding."}</h2><p>{checkResult?.explanation}</p>{lessonChecks.length > 0 && <button type="button" className="lesson-back-button" onClick={() => { setQuestionIndex(lessonChecks.length - 1); setLessonStep(2); }}>← Back to Knowledge Check</button>}<div className="lesson-terms"><h3>Terms you saw</h3><dl>{(id === "html-css" ? [["html", "The root element that contains the page."], ["head", "Metadata and resources for the page."], ["body", "Visible content shown in the browser."], ["header", "Introductory content for a page or section."], ["div", "A generic container used to group content."]] : [["Concept", "The key idea practiced in this lesson."], ["Example", "A small demonstration of the concept."]]).map(([term, definition]) => <div key={term}><dt><code>{`<${term}>`}</code></dt><dd>{definition}</dd></div>)}</dl></div>{completionError && <p className="form-error" role="alert">{completionError}</p>}{complete && <span className="completed-note">✓ Lesson completed</span>}<Button variant="secondary" disabled={completing} onClick={nextLesson}>{completing ? "SAVING…" : "Next lesson →"}</Button>{drillQuestions.length > 0 && <Button to={`/learning-paths/${id}/lessons/${lessonId}/drills`} variant="secondary">Optional topic drills →</Button>}</section>}
       </article>
     </>
