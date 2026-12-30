@@ -5,55 +5,59 @@ const source = readFileSync(new URL("../../src/pages/LearningPages.jsx", import.
 const codeWorkspaceSource = readFileSync(new URL("../../src/components/CodeExerciseWorkspace.jsx", import.meta.url), "utf8");
 
 describe("lesson player stages", () => {
-  it("advances on Enter after feedback and submits before feedback", () => {
-    expect(source).toContain("if (!submittedRef.current && selectedRef.current !== null) submitAnswer()");
-    expect(source).toContain("else if (submittedRef.current)");
-    expect(source).toContain("setQuestionIndex((value) => value + 1)");
-    expect(source).toContain("else setLessonStep(3)");
+  it("starts with the concept, then checks, Code Lab, and Wrap-up", () => {
+    expect(source).toContain("const [lessonStep, setLessonStep] = useState(1)");
+    expect(source).toContain("1 · Concept");
+    expect(source).toContain("2 · Knowledge Check");
+    expect(source).toContain("· Code Lab");
+    expect(source).toContain("LESSON WRAP-UP");
+    expect(source).toContain("Start Knowledge Check →");
+    expect(source).toContain("Continue to Code Lab →");
   });
 
-  it("does not let Enter skip an unpassed Code Lab and unlocks after passing checks", () => {
-    expect(source).toContain("const [labPassed, setLabPassed] = useState(false)");
-    expect(source).toContain("onCheckResult={setLabPassed}");
-    expect(source).toContain("if (!lessonRef.current?.code || labPassed) setLessonStep");
-    expect(source).toContain("disabled={!!lesson.code && !labPassed}");
-    expect(source).toContain("Skip Code Lab and continue");
-    expect(source).toContain("className=\"lesson-skip-button\"");
-    expect(source).toContain("className=\"lesson-navigation-actions\"");
-    expect(codeWorkspaceSource).toContain("onCheckResult?.(checks.length > 0 && checks.every((item) => item.passed))");
+  it("uses one stage shell, disables upcoming stages, and removes the overlapping toggle", () => {
+    expect(source).toContain("lesson-stage-shell");
+    expect(source).toContain("maxLessonStep < 2");
+    expect(source).toContain("maxLessonStep < 3");
+    expect(source).toContain("maxLessonStep < 4");
+    expect(source).toContain("setMaxLessonStep((visited) => Math.max(visited, lessonStep))");
+    expect(source).toContain("KEY TAKEAWAY");
+    expect(source).not.toContain("TL;DR {showSummary");
   });
 
-  it("supports Back and clickable stage navigation while preserving question state", () => {
-    expect(source).toContain("← Back to Theory / Code Lab");
-    expect(source).toContain("← Back to Knowledge Check");
-    expect(source).toContain("← Previous question");
-    expect(source).toContain("onClick={() => setLessonStep(1)}");
-    expect(source).toContain("onClick={() => setLessonStep(2)}");
-    expect(source).toContain("onClick={() => setLessonStep(3)}");
+  it("isolates visible stages and skips Code Lab directly to Wrap-up", () => {
+    expect(source).toContain("{lessonStep === 1 && <section");
+    expect(source).toContain("{lessonStep === 2 && activeCheck && <section");
+    expect(source).toContain("hidden={lessonStep !== 3}");
+    expect(source).toContain("onClick={() => setLessonStep(4)}>Skip Code Lab and continue");
+    expect(source).toContain("{lessonStep === 4 && <section className=\"lesson-wrap-up lesson-stage-shell\"");
+    expect(source).toContain("window.scrollTo({ top: 0, left: 0, behavior: \"instant\" })");
+  });
+
+  it("keeps answers and editor state while navigating between isolated stages", () => {
     expect(source).toContain("[answerKey]: { ...a[answerKey], selected: i, submitted: false }");
     expect(source).toContain("[answerKey]: { ...a[answerKey], submitted: true, result }");
+    expect(source).toContain('<section className="lesson-code-stage lesson-stage-shell" aria-label="Code Lab" hidden={lessonStep !== 3}');
     expect(source).toContain("answers[answerKey]?.result");
   });
 
-  it("keeps Enter progression scoped to submitted questions in multi-question checks", () => {
+  it("shows a terms glossary in Wrap-up", () => {
+    expect(source).toContain("Terms you saw");
+    for (const term of ["html", "head", "body", "header", "div"]) expect(source).toContain(`[\"${term}\"`);
+  });
+
+  it("renders Expected Output beside the live preview", () => {
+    expect(codeWorkspaceSource).toContain("Expected Output");
+    expect(codeWorkspaceSource).toContain("className=\"code-exercise__preview-pair\"");
+    expect(codeWorkspaceSource).toContain("Live preview");
+    expect(codeWorkspaceSource).toContain("expectedOutput ||");
+  });
+
+  it("preserves per-question feedback and Enter progression", () => {
     expect(source).toContain("if (lessonStep === 2)");
     expect(source).toContain("if (!submittedRef.current && selectedRef.current !== null) submitAnswer()");
-    expect(source).toContain("if (questionIndex < lessonChecks.length - 1) { setQuestionIndex((value) => value + 1); }");
-    expect(source).toContain("else setLessonStep(3)");
-    expect(source).toContain("if (isTypingTarget() || e.metaKey || e.ctrlKey || e.altKey) return;");
-  });
-
-  it("automatically completes when advancing to the next lesson", () => {
-    expect(source).toContain("const nextLesson = async () =>");
-    expect(source).toContain("await completeLesson(id, lesson.id)");
-    expect(source).toContain("onClick={nextLesson}");
-    expect(source).not.toContain("Mark complete ✓");
-  });
-
-  it("supports optional code labs and any number of checks", () => {
-    expect(source).toContain("Array.isArray(lesson?.checks) ? lesson.checks : lesson?.check ? [lesson.check] : []");
-    expect(source).toContain("{lesson.code && <CodeExerciseWorkspace");
-    expect(source).toContain("lessonChecks.length ? 2 : 3");
-    expect(source).toContain("lessonChecks.length - 1");
+    expect(source).toContain("setQuestionIndex((value) => value + 1)");
+    expect(source).toContain("else setLessonStep(lessonRef.current?.code ? 3 : 4)");
+    expect(source).toContain("onCheckResult={setLabPassed}");
   });
 });

@@ -534,6 +534,22 @@ body:has(.public-header) main .quote p, body:has(.public-header) main .contact-n
 .lesson-skip-button:hover, .lesson-back-button:hover { border-color: var(--studio-cyan); background: var(--studio-hover); }
 .lesson-back-button { align-self: flex-start; }
 .lesson-wrap-up { display: grid; max-width: 760px; gap: 14px; padding: clamp(22px, 4vw, 44px); border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-panel); }
+.lesson-stage-shell { box-sizing: border-box; width: min(100%, 900px); max-width: 900px; min-width: 0; margin: 0 auto; padding: clamp(20px, 3vw, 32px); border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-panel); color: var(--studio-text); }
+.lesson-stage-shell.lesson-workspace { display: flex; flex-direction: column; gap: 16px; }
+.lesson-stage-shell .lesson-pane-heading { margin: 0; }
+.lesson-stage-shell .lesson-navigation-actions { margin-top: auto; padding-top: 12px; }
+.lesson-stage-shell .lesson-summary, .lesson-stage-shell .lesson-terms, .lesson-stage-shell .lesson-question, .lesson-stage-shell .lesson-feedback, .lesson-stage-shell .lesson-workspace__option { box-sizing: border-box; min-width: 0; padding: 16px; }
+.lesson-stage-shell .lesson-navigation-actions button, .lesson-stage-shell > .lesson-workspace__submit, .lesson-stage-shell > .button { min-width: 0; max-width: 100%; white-space: normal; }
+.lesson-stage-shell.lesson-code-stage { display: flex; flex-direction: column; gap: 16px; }
+.lesson-stage-shell[hidden] { display: none; }
+.lesson-step-indicator button:disabled { opacity: .48; cursor: not-allowed; }
+.lesson-step-indicator button:disabled:hover { border-color: var(--studio-border); color: var(--studio-text-muted); background: var(--studio-raised); }
+.lesson-stage-shell .lesson-terms dl > div { min-width: 0; }
+@media (max-width: 620px) {
+  .lesson-stage-shell { padding: 18px; }
+  .lesson-stage-shell .lesson-navigation-actions { flex-direction: column; }
+  .lesson-stage-shell .lesson-terms dl > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
 .lesson-wrap-up .button { justify-self: start; }
 .stat-strip { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-panel); }
 .stat-strip__item { display: grid; min-width: 120px; flex: 1; gap: 4px; padding: 11px 14px; border-right: 1px solid var(--studio-border); }
@@ -1240,3 +1256,16 @@ html[data-theme="light"] .code-exercise__error { border-color: #b91c1c; backgrou
   .app-shell .history-toolbar > .button { flex: 1 1 calc(50% - 8px); }
   .app-shell .history-toolbar > span { flex-basis: 100%; margin: 3px 0; }
 }
+
+/* Stage isolation and side-by-side code output comparison. */
+.lesson-code-stage[hidden] { display: none; }
+.lesson-code-stage { padding: clamp(18px, 2.4vw, 32px); border: 1px solid var(--studio-border); border-radius: 6px; background: var(--studio-panel); }
+.lesson-terms { padding: 14px 16px; border: 1px solid var(--studio-border); border-radius: 5px; background: var(--studio-raised); }
+.lesson-terms h3 { margin: 0 0 10px; }
+.lesson-terms dl { display: grid; gap: 8px; margin: 0; }
+.lesson-terms dl > div { display: grid; grid-template-columns: minmax(70px, .25fr) 1fr; gap: 12px; }
+.lesson-terms dt, .lesson-terms dd { margin: 0; }
+.lesson-terms dd { color: var(--studio-text-secondary); }
+.code-exercise__preview-pair { display: grid; grid-column: 1/-1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.code-exercise__preview-pair .code-exercise__preview { grid-column: auto; }
+@media (max-width: 640px) { .code-exercise__preview-pair { grid-template-columns: 1fr; } }
