@@ -1102,12 +1102,50 @@ const vietnameseLessonNotes = {
 };
 
 const practiceQuestionBank = [
-  { id: "p1", topic: "HTML", question: "Which tag creates a hyperlink?", choices: ["<a>", "<link>", "<href>"] },
-  { id: "p2", topic: "CSS", question: "Which CSS property changes text color?", choices: ["font-style", "color", "text-color"] },
-  { id: "p3", topic: "JavaScript", question: 'What is the result of typeof "sky"?', choices: ["string", "text", "object"] },
-  { id: "p4", topic: "Python", question: "Which collection is ordered and mutable?", choices: ["tuple", "list", "set"] },
-  { id: "p5", topic: "Java", question: "Which keyword defines a class in Java?", choices: ["class", "struct", "object"] },
-  { id: "p6", topic: "C#", question: "Which namespace is commonly included for console output in C#?", choices: ["System.IO", "System.Console", "System.Text"] },
+  // ── HTML ─────────────────────────────────────────────────────────────────
+  { id: "p1",  topic: "HTML", correctAnswer: "<a>",         question: "Which tag creates a hyperlink?",                                       choices: ["<a>", "<link>", "<href>", "<nav>"] },
+  { id: "p7",  topic: "HTML", correctAnswer: "<ul>",        question: "Which element wraps an unordered list?",                               choices: ["<ol>", "<ul>", "<li>", "<dl>"] },
+  { id: "p8",  topic: "HTML", correctAnswer: "<img>",       question: "Which tag embeds an image?",                                           choices: ["<img>", "<src>", "<picture>", "<figure>"] },
+  { id: "p9",  topic: "HTML", correctAnswer: "<form>",      question: "Which element groups input fields for submission?",                    choices: ["<form>", "<input>", "<fieldset>", "<label>"] },
+  // ── CSS ──────────────────────────────────────────────────────────────────
+  { id: "p2",  topic: "CSS",  correctAnswer: "color",       question: "Which CSS property changes text color?",                               choices: ["font-style", "color", "text-color", "foreground"] },
+  { id: "p10", topic: "CSS",  correctAnswer: "margin",      question: "Which property adds space outside an element's border?",               choices: ["padding", "margin", "border", "gap"] },
+  { id: "p11", topic: "CSS",  correctAnswer: "flex",        question: "Which display value enables a Flexbox container?",                    choices: ["grid", "flex", "block", "inline"] },
+  { id: "p12", topic: "CSS",  correctAnswer: "rem",         question: "Which unit scales relative to the root element's font-size?",         choices: ["px", "em", "rem", "%"] },
+  // ── JavaScript ───────────────────────────────────────────────────────────
+  { id: "p3",  topic: "JavaScript", correctAnswer: "string",  question: 'What does typeof "sky" return?',                                   choices: ["string", "text", "object", "char"] },
+  { id: "p13", topic: "JavaScript", correctAnswer: "===",     question: "Which operator checks value AND type equality?",                    choices: ["==", "===", "=", "!="] },
+  { id: "p14", topic: "JavaScript", correctAnswer: "length",  question: "Which array property returns the number of elements?",             choices: ["size", "count", "length", "total"] },
+  { id: "p15", topic: "JavaScript", correctAnswer: "const",   question: "Which keyword declares a block-scoped constant?",                  choices: ["var", "let", "const", "static"] },
+  { id: "p16", topic: "JavaScript", correctAnswer: "=>",      question: "Which syntax defines an arrow function?",                          choices: ["function()", "=>", "fun()", "lambda"] },
+  // ── Python ───────────────────────────────────────────────────────────────
+  { id: "p4",  topic: "Python", correctAnswer: "list",   question: "Which collection is ordered and mutable?",                              choices: ["tuple", "list", "set", "frozenset"] },
+  { id: "p17", topic: "Python", correctAnswer: "def",    question: "Which keyword begins a function definition in Python?",                 choices: ["function", "def", "fun", "fn"] },
+  { id: "p18", topic: "Python", correctAnswer: "range",  question: "Which built-in produces an integer sequence for iteration?",           choices: ["seq", "range", "list", "iter"] },
+  { id: "p19", topic: "Python", correctAnswer: "in",     question: "Which keyword tests membership in a collection?",                      choices: ["has", "in", "contains", "includes"] },
+  // ── PHP ──────────────────────────────────────────────────────────────────
+  { id: "p20", topic: "PHP",    correctAnswer: "$",          question: "PHP variable names begin with which character?",                    choices: ["@", "$", "#", "&"] },
+  { id: "p21", topic: "PHP",    correctAnswer: "echo",       question: "Which statement outputs text in PHP?",                             choices: ["print_line", "echo", "say", "output"] },
+  { id: "p22", topic: "PHP",    correctAnswer: "foreach",    question: "Which loop iterates over every element in a PHP array?",          choices: ["for", "while", "foreach", "each"] },
+  { id: "p23", topic: "PHP",    correctAnswer: "array()",    question: "Which syntax creates an array in older PHP versions?",             choices: ["list()", "array()", "new Array()", "{}"] },
+  // ── C# ───────────────────────────────────────────────────────────────────
+  { id: "p6",  topic: "C#", correctAnswer: "System.Console", question: "Which namespace provides Console.WriteLine in C#?",               choices: ["System.IO", "System.Console", "System.Text", "System.Net"] },
+  { id: "p24", topic: "C#", correctAnswer: "int",            question: "Which C# type stores whole numbers?",                             choices: ["float", "int", "string", "bool"] },
+  { id: "p25", topic: "C#", correctAnswer: "new",            question: "Which keyword instantiates a class in C#?",                       choices: ["create", "new", "make", "init"] },
+  { id: "p26", topic: "C#", correctAnswer: "List<T>",        question: "Which generic collection preserves insertion order in C#?",       choices: ["Dictionary<K,V>", "HashSet<T>", "List<T>", "Queue<T>"] },
+  // ── C++ ──────────────────────────────────────────────────────────────────
+  { id: "p27", topic: "C++", correctAnswer: "cout",    question: "Which C++ object prints to standard output?",                           choices: ["printf", "cout", "print", "write"] },
+  { id: "p28", topic: "C++", correctAnswer: "int main()", question: "Which function is the entry point of a C++ program?",               choices: ["void start()", "int main()", "void main()", "run()"] },
+  { id: "p29", topic: "C++", correctAnswer: "vector",  question: "Which C++ STL container works like a resizable array?",                choices: ["list", "deque", "vector", "array"] },
+  { id: "p30", topic: "C++", correctAnswer: "->",      question: "Which operator accesses a member through a pointer in C++?",           choices: [".", "->", "::", "=>"] },
+  // ── Programming Logic ────────────────────────────────────────────────────
+  { id: "p5",  topic: "Programming Logic", correctAnswer: "class",   question: "Which keyword defines a class in Java?",                  choices: ["class", "struct", "object", "interface"] },
+  { id: "p31", topic: "Programming Logic", correctAnswer: "false",   question: "What is the result of NOT true?",                        choices: ["true", "false", "null", "undefined"] },
+  { id: "p32", topic: "Programming Logic", correctAnswer: "O(n)",    question: "What is the time complexity of a simple linear search?", choices: ["O(1)", "O(n)", "O(n²)", "O(log n)"] },
+  { id: "p33", topic: "Programming Logic", correctAnswer: "stack",   question: "Which data structure follows Last-In-First-Out order?",  choices: ["queue", "stack", "heap", "tree"] },
+  { id: "p34", topic: "Programming Logic", correctAnswer: "boolean", question: "Which data type holds a true/false value?",              choices: ["integer", "string", "boolean", "float"] },
+  { id: "p35", topic: "Programming Logic", correctAnswer: "recursion", question: "What describes a function that calls itself?",        choices: ["iteration", "recursion", "delegation", "polymorphism"] },
+  { id: "p36", topic: "Programming Logic", correctAnswer: "binary search", question: "Which algorithm requires a sorted list to work?", choices: ["linear search", "binary search", "bubble sort", "hash lookup"] },
 ];
 
 const pathDomains = [

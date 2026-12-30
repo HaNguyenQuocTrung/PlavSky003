@@ -327,30 +327,42 @@ export const lessonChecks = {
   }
 };
 export const practiceQuestions = {
-  "p1": {
-    "answer": 0,
-    "explanation": "The anchor element, <a>, creates a hyperlink."
-  },
-  "p2": {
-    "answer": 1,
-    "explanation": "The color property controls text color."
-  },
-  "p3": {
-    "answer": 0,
-    "explanation": "A quoted value is a string."
-  },
-  "p4": {
-    "answer": 1,
-    "explanation": "Python lists are ordered and mutable."
-  },
-  "p5": {
-    "answer": 0,
-    "explanation": "Java types are declared with the class keyword."
-  },
-  "p6": {
-    "answer": 1,
-    "explanation": "System.Console provides Console.WriteLine for writing to the console."
-  }
+  "p1":  { "answer": 0, "explanation": "The <a> (anchor) tag creates hyperlinks; href is its attribute, not a tag." },
+  "p2":  { "answer": 1, "explanation": "color sets the foreground text colour; font-style controls italics." },
+  "p3":  { "answer": 0, "explanation": "Any value surrounded by quotes is a string; typeof returns 'string'." },
+  "p4":  { "answer": 1, "explanation": "Python lists maintain insertion order and allow item mutation." },
+  "p5":  { "answer": 0, "explanation": "The class keyword introduces a class definition in Java." },
+  "p6":  { "answer": 1, "explanation": "System.Console provides Console.WriteLine for output." },
+  "p7":  { "answer": 1, "explanation": "<ul> marks an unordered list; each item is wrapped in <li>." },
+  "p8":  { "answer": 0, "explanation": "<img> is a void element that embeds an image via its src attribute." },
+  "p9":  { "answer": 0, "explanation": "<form> groups controls and defines where and how data is submitted." },
+  "p10": { "answer": 1, "explanation": "margin adds space outside the border; padding adds space inside." },
+  "p11": { "answer": 1, "explanation": "display: flex turns the element into a Flexbox container." },
+  "p12": { "answer": 2, "explanation": "rem units scale relative to the root <html> font-size, not the parent." },
+  "p13": { "answer": 1, "explanation": "=== checks value and type; == coerces types before comparing." },
+  "p14": { "answer": 2, "explanation": "array.length returns the count of elements in the array." },
+  "p15": { "answer": 2, "explanation": "const is block-scoped and cannot be reassigned after initialisation." },
+  "p16": { "answer": 1, "explanation": "Arrow functions use the => syntax introduced in ES6." },
+  "p17": { "answer": 1, "explanation": "Python uses def to begin a function definition followed by its name." },
+  "p18": { "answer": 1, "explanation": "range() produces an integer sequence used in for loops." },
+  "p19": { "answer": 1, "explanation": "The in operator tests whether a value is a member of a sequence." },
+  "p20": { "answer": 1, "explanation": "PHP variable names start with a dollar sign, e.g. $name." },
+  "p21": { "answer": 1, "explanation": "echo outputs one or more strings to the response in PHP." },
+  "p22": { "answer": 2, "explanation": "foreach iterates over every key-value pair in a PHP array." },
+  "p23": { "answer": 1, "explanation": "array() is the traditional constructor syntax for PHP arrays." },
+  "p24": { "answer": 1, "explanation": "int stores whole-number values in C#." },
+  "p25": { "answer": 1, "explanation": "new allocates memory and calls the constructor to create an instance." },
+  "p26": { "answer": 2, "explanation": "List<T> is a generic ordered collection that grows dynamically." },
+  "p27": { "answer": 1, "explanation": "cout (with <<) writes to standard output in C++." },
+  "p28": { "answer": 1, "explanation": "int main() is the required entry point for a standard C++ program." },
+  "p29": { "answer": 2, "explanation": "std::vector is a resizable sequence container in the C++ STL." },
+  "p30": { "answer": 1, "explanation": "The -> operator dereferences a pointer and accesses its member." },
+  "p31": { "answer": 1, "explanation": "NOT true evaluates to false in boolean logic." },
+  "p32": { "answer": 1, "explanation": "Linear search inspects each element once, giving O(n) complexity." },
+  "p33": { "answer": 1, "explanation": "A stack is a LIFO structure: the last item pushed is the first popped." },
+  "p34": { "answer": 2, "explanation": "A boolean holds exactly two values: true or false." },
+  "p35": { "answer": 1, "explanation": "A recursive function solves a problem by calling itself with a simpler input." },
+  "p36": { "answer": 1, "explanation": "Binary search halves the search space each step and requires sorted data." }
 };
 export const quizQuestions = {
   "q00": {

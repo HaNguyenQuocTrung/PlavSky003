@@ -40,6 +40,7 @@ function choiceIndexFromKey(e, choiceCount) {
 }
 export function Practice() {
   const [practiceSet, setPracticeSet] = useState("built-in");
+  const [practiceMode, setPracticeMode] = useState("mc");
   const [localeFilter, setLocaleFilter] = useState("EN");
   const [gradeFilter, setGradeFilter] = useState("All");
   const [topicFilter, setTopicFilter] = useState("All");
@@ -50,6 +51,8 @@ export function Practice() {
     [checkResult, setCheckResult] = useState(null),
     [checking, setChecking] = useState(false),
     [checkError, setCheckError] = useState("");
+  // Preserve per-mode MC state so switching to Code Lab and back keeps answers
+  const mcStateRef = useRef({ index: 0, selected: null, submitted: false, done: false, checkResult: null, checkError: "" });
   const { state, addActivity, completePractice } = useDemo();
   const uiText = useUiText();
   const { preferences } = useSettings();
@@ -69,6 +72,20 @@ export function Practice() {
   useEffect(() => {
     setIndex(0); setSelected(null); setSubmitted(false); setDone(false); setCheckResult(null); setCheckError("");
   }, [practiceSet]);
+  const switchMode = (nextMode) => {
+    if (nextMode === practiceMode) return;
+    if (practiceMode === "mc") {
+      // Save current MC state before leaving
+      mcStateRef.current = { index, selected, submitted, done, checkResult, checkError };
+    }
+    if (nextMode === "mc") {
+      // Restore saved MC state
+      const s = mcStateRef.current;
+      setIndex(s.index); setSelected(s.selected); setSubmitted(s.submitted);
+      setDone(s.done); setCheckResult(s.checkResult); setCheckError(s.checkError);
+    }
+    setPracticeMode(nextMode);
+  };
   const recorded = useRef(false);
   const submissionScrollY = useRef(null);
   useLayoutEffect(() => {
@@ -169,6 +186,11 @@ export function Practice() {
         <p>Use short sessions to strengthen your recall across each foundation. System Bank sessions include up to 10 questions.</p>
         </div>
       </div>
+      <div className="section-head compact" role="tablist" aria-label="Practice mode">
+        <button type="button" role="tab" aria-selected={practiceMode === "mc"} data-testid="tab-mc" onClick={() => switchMode("mc")}>Multiple-choice questions</button>
+        <button type="button" role="tab" aria-selected={practiceMode === "code-lab"} data-testid="tab-code-lab" onClick={() => switchMode("code-lab")}>Code Lab</button>
+      </div>
+      {practiceMode === "mc" && <>
       <div className="section-head compact" role="tablist" aria-label="Practice question set">
         <button type="button" role="tab" aria-selected={practiceSet === "built-in"} onClick={() => setPracticeSet("built-in")}>Core practice ({practiceQuestions.length})</button>
         <button type="button" role="tab" aria-selected={practiceSet === "system"} onClick={() => setPracticeSet("system")}>System Question Bank ({allSystemQuestions.length})</button>
@@ -297,7 +319,8 @@ export function Practice() {
         </section>
       </div>
       </>}
-      <CodeExerciseWorkspace exerciseId="practice:foundations" prompt={uiText("Write a greet function that accepts a name and returns a friendly Hello greeting.", "Viết hàm greet nhận tên và trả về lời chào Hello thân thiện.")} onComplete={(value) => completePractice(value)} context={{ topic: uiText("Functions and return values", "Hàm và giá trị trả về") }} />
+      </>}
+      {practiceMode === "code-lab" && <CodeExerciseWorkspace exerciseId="practice:foundations" prompt={uiText("Write a greet function that accepts a name and returns a friendly Hello greeting.", "Viết hàm greet nhận tên và trả về lời chào Hello thân thiện.")} onComplete={(value) => completePractice(value)} context={{ topic: uiText("Functions and return values", "Hàm và giá trị trả về") }} />}
     </div>
   );
 }
