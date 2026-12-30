@@ -1,5 +1,14 @@
 export const LEARNING_PROFILE_KEY = "plavsky:student-learning:v1";
 export const MASTERY_STATES = ["Unseen", "In Progress", "Needs Review", "Mastered"];
+export function getActiveTrackId(profile = {}, availableTrackIds = []) {
+  return availableTrackIds.includes(profile.activeTrackId) ? profile.activeTrackId : (availableTrackIds[0] || "");
+}
+
+export function setActiveTrackId(profile = {}, activeTrackId, storage) {
+  const next = { ...profile, activeTrackId };
+  writeLearningProfile(next, storage);
+  return next;
+}
 
 export function scorePlacement(responses = []) {
   const topics = responses.map((item) => {
@@ -42,3 +51,11 @@ export function writeLearningProfile(profile, storage) {
 }
 
 export function chooseAdaptiveDifficulty(skill = {}) { return Math.max(1, Math.min(5, skill.difficulty || 2)); }
+
+export function estimateLessonMinutes({ content = "", code = "", hasCheckpoint = true, drillCount = 0 } = {}) {
+  const conceptMinutes = Math.max(1, Math.ceil(String(content).trim().split(/\s+/).filter(Boolean).length / 120));
+  const codeMinutes = Math.max(1, Math.ceil(String(code).split("\n").filter((line) => line.trim()).length / 5));
+  const checkpointMinutes = hasCheckpoint ? 2 : 0;
+  const drillMinutes = Math.max(0, Number(drillCount) || 0);
+  return conceptMinutes + codeMinutes + checkpointMinutes + drillMinutes;
+}

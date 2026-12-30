@@ -16,6 +16,7 @@ const LearningPaths = lazyNamed(() => import("./pages/LearningPages"), "Learning
 const PathDetail = lazyNamed(() => import("./pages/LearningPages"), "PathDetail");
 const Lesson = lazyNamed(() => import("./pages/LearningPages"), "Lesson");
 const LearningReview = lazyNamed(() => import("./pages/LearningPages"), "LearningReview");
+const LearningPlacement = lazyNamed(() => import("./pages/LearningPages"), "LearningPlacement");
 const Practice = lazyNamed(() => import("./pages/ActivityPages"), "Practice");
 const Quizzes = lazyNamed(() => import("./pages/ActivityPages"), "Quizzes");
 const QuizAttempt = lazyNamed(() => import("./pages/ActivityPages"), "QuizAttempt");
@@ -90,9 +91,10 @@ export default function App() {
         <Route path="/goals" element={<GoalsPage />} />
         <Route path="/learning-paths" element={<LearningPaths />} />
         <Route path="/learning-review/:mode" element={<LearningReview />} />
+        <Route path="/learning-placement" element={<LearningPlacement />} />
         <Route path="/learning-paths/:id" element={<PathDetail />} />
         <Route
-          path="/learning-paths/:id/lessons/:lessonId"
+          path="/learning-paths/:id/lessons/:lessonId/:view?"
           element={<Lesson />}
         />
         <Route path="/ai" element={<PlavSkyAIPage />} />

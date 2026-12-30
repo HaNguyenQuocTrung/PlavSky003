@@ -22,7 +22,7 @@ import { CodeExerciseWorkspace } from "../components/CodeExerciseWorkspace";
 import { checkDemoAnswer } from "../services/demoAssessment";
 import { workspaceMutations } from "../repositories/workspaceMutations";
 import { selectTopicDrillQuestions } from "../data/topicDrills";
-import { getDueReviews, readLearningProfile, scorePlacement, transitionAdaptiveSkill, writeLearningProfile, chooseAdaptiveDifficulty } from "../services/learningExperience";
+import { estimateLessonMinutes, getDueReviews, getActiveTrackId, readLearningProfile, scorePlacement, setActiveTrackId, transitionAdaptiveSkill, writeLearningProfile, chooseAdaptiveDifficulty } from "../services/learningExperience";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -100,13 +100,6 @@ export function Dashboard() {
           })}
         </div>
         <div className="progression-footer"><span>{active.lessons.filter((lesson) => (state.progress[active.id] || []).includes(lesson.id)).length} / {active.lessons.length} {t("nodesComplete")}</span><div className="studio-progress"><i style={{ width: `${pct}%` }} /></div><span className="studio-mono">{pct}%</span></div>
-      </section>
-      <section className="curriculum-overview">
-        <div className="section-head compact"><div><span className="eyebrow">{t("yourCurriculum")}</span><h2>{t("learningPaths")}</h2></div><Link to="/learning-paths">{t("browseAll")} →</Link></div>
-        {paths.map((path) => <details className="curriculum-accordion" key={path.id} open={path.id === active.id}>
-          <summary><span><b>{tr(path.title, path.titleVi)}</b><small>{tr(path.domain, "Lập trình")} · {path.duration}</small></span><span className="curriculum-accordion__progress">{(state.progress[path.id] || []).length}/{path.lessons.length} · {pathPercent(state, path)}%</span></summary>
-          <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => { const complete = (state.progress[path.id] || []).includes(lesson.id); return <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className={`node-dot ${complete ? "is-complete" : ""}`}>{complete ? "✓" : index + 1}</span><span>{tr(lesson.title, lesson.titleVi)}</span><small>{complete ? t("completed") : lesson.time}</small></Link>; })}</div>
-        </details>)}
       </section>
       <StudentLearningContinuity />
       <section className="recent-ledger"><div className="section-head compact"><h2>{t("recentActivity")}</h2><Link to="/history">{t("openHistory")} →</Link></div>{state.history.length ? state.history.slice(0, 5).map((item) => <div className="studio-ledger-row" key={item.id}><span className="ledger-state">✓</span><div><b>{item.label}</b><small>{item.detail}</small></div><time>{new Date(item.date).toLocaleDateString()}</time></div>) : <Empty title={t("noActivity")}>{t("completeLesson")}</Empty>}</section>
@@ -300,118 +293,61 @@ function AdminDashboard({ state }) {
   );
 }
 
-function StudentLearningContinuity() {
+export function StudentLearningContinuity() {
   const { preferences } = useSettings();
   const tr = (en, vi) => preferences.language === "VI" ? vi : en;
   const [profile, setProfile] = useState(readLearningProfile);
-  const [ratings, setRatings] = useState({});
-  const [diagnostic, setDiagnostic] = useState(false);
-  const save = (next) => { setProfile(next); writeLearningProfile(next); };
-  const skills = profile.skills || {};
-  const due = getDueReviews(skills);
-  const assessed = !!profile.placement;
-  const place = () => {
-    const responses = paths.map((path) => ({ topicId: path.id, correct: Number(ratings[path.id] || 0), total: 4 }));
-    const result = scorePlacement(responses);
-    const nextSkills = { ...skills };
-    result.topics.forEach((topic) => { nextSkills[topic.topicId] = { ...(nextSkills[topic.topicId] || {}), mastery: topic.weak ? "Needs Review" : "In Progress", accuracy: topic.accuracy, difficulty: topic.accuracy >= 75 ? 3 : 2, attempts: 0, dueAt: Date.now() }; });
-    save({ ...profile, skills: nextSkills, placement: { ...result, completedAt: Date.now() } });
-    setDiagnostic(false);
+  const [confidence, setConfidence] = useState("");
+  const activeTrackId = getActiveTrackId(profile, paths.map((item) => item.id));
+  const path = paths.find((item) => item.id === activeTrackId) || paths[0];
+  const skill = profile.skills?.[path.id] || {};
+  const due = getDueReviews(profile.skills || {});
+  const placement = () => {
+    const score = Number(confidence);
+    const accuracy = Math.round(score * 25);
+    const nextSkill = { ...skill, mastery: accuracy < 60 ? "Needs Review" : "In Progress", accuracy, difficulty: accuracy >= 75 ? 3 : 2, attempts: 0, dueAt: Date.now() };
+    const next = { ...profile, activeTrackId: path.id, skills: { ...(profile.skills || {}), [path.id]: nextSkill }, placement: { accuracy, weakAreas: accuracy < 60 ? [path.id] : [], completedAt: Date.now() } };
+    setProfile(next);
+    writeLearningProfile(next);
+    setConfidence("");
   };
-  const masteryTopics = paths.map((path) => ({ path, skill: skills[path.id] || { mastery: "Unseen" } }));
-  const reviewItems = due.length ? due : masteryTopics.filter(({ skill }) => skill.mastery === "Needs Review");
-  const drills = masteryTopics.filter(({ skill }) => skill.mastery !== "Mastered");
-  const destinations = (reviewItems.length ? reviewItems : masteryTopics).slice(0, 5);
-  return <section className="curriculum-overview" aria-label={tr("Skill mastery and review", "Mức độ thành thạo và ôn tập")}>
-    <div className="section-head compact"><div><span className="eyebrow">{tr("KEEP LEARNING", "TIẾP TỤC HỌC")}</span><h2>{tr("Skill mastery", "Mức độ thành thạo")}</h2></div><span>{due.length} {tr("due for review", "chủ đề cần ôn")}</span></div>
-    <p className="muted">{tr("Your curriculum stays available. Practice adjusts with your recent answers and brings topics back when they need review.", "Lộ trình luôn sẵn sàng. Bài luyện tập điều chỉnh theo câu trả lời gần đây và đưa chủ đề cần ôn tập trở lại.")}</p>
-    {((!assessed && !profile.placementSkipped) || diagnostic) && <Card><div className="section-head compact"><div><h3>{tr("Optional placement check", "Đánh giá đầu vào tùy chọn")}</h3><p>{tr("Rate your confidence in each core topic from 0 (new) to 4 (confident). You can retake or skip this anytime.", "Tự đánh giá mỗi chủ đề từ 0 (mới bắt đầu) đến 4 (tự tin). Bạn có thể làm lại hoặc bỏ qua bất cứ lúc nào.")}</p></div>{(assessed || profile.placementSkipped) && <Button variant="secondary" onClick={() => setDiagnostic(false)}>{tr("Close", "Đóng")}</Button>}</div>
-      <div className="curriculum-accordion__body">{paths.map((path) => <label key={path.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0" }}>{tr(path.title, path.titleVi || path.title)}<select aria-label={`${path.title} confidence`} value={ratings[path.id] ?? 0} onChange={(event) => setRatings({ ...ratings, [path.id]: Number(event.target.value) })}>{[0,1,2,3,4].map((score) => <option key={score} value={score}>{score}</option>)}</select></label>)}</div><Button onClick={place}>{tr("Save placement", "Lưu đánh giá")}</Button>{!assessed && <Button variant="ghost" onClick={() => { save({ ...profile, placementSkipped: true }); setDiagnostic(false); }}>{tr("Skip", "Bỏ qua")}</Button>}
-    </Card>}
-    {assessed && <p role="status">{tr("Placement estimate", "Kết quả đánh giá")}: {profile.placement.accuracy}% · {tr("Weak areas", "Chủ đề cần củng cố")}: {profile.placement.weakAreas.length ? profile.placement.weakAreas.map((id) => paths.find((path) => path.id === id)?.title || id).join(", ") : tr("none identified", "chưa có")}. <button type="button" className="summary-toggle" onClick={() => setDiagnostic(true)}>{tr("Retake", "Làm lại")}</button></p>}
-    {!assessed && profile.placementSkipped && <button type="button" className="summary-toggle" onClick={() => setDiagnostic(true)}>{tr("Start placement check", "Bắt đầu đánh giá")}</button>}
-    <div className="curriculum-accordion__body">{masteryTopics.map(({ path, skill }) => { const lesson = path.lessons[0]; return <Link key={path.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className={`node-dot ${skill.mastery === "Mastered" ? "is-complete" : ""}`}>{skill.mastery === "Mastered" ? "✓" : "•"}</span><span>{tr(path.title, path.titleVi || path.title)}</span><small>{tr(skill.mastery, skill.mastery)}{skill.accuracy != null ? ` · ${skill.accuracy}%` : ""}</small></Link>; })}</div>
-    <div className="section-head compact" style={{ marginTop: 18 }}><h3>{due.length ? tr("Due for Review", "Đến hạn ôn tập") : tr("Adaptive practice", "Luyện tập thích ứng")}</h3><span>{due.length ? due.length : 5} {tr("topics", "chủ đề")}</span></div>
-    <div className="curriculum-accordion__body">{destinations.map(({ path, skill }) => <Link key={path.id} to={`/learning-paths/${path.id}/lessons/${path.lessons[0].id}`}><span className="node-dot">↻</span><span>{tr(path.title, path.titleVi || path.title)}</span><small>{tr(skill.mastery, skill.mastery)} · {tr("review now", "ôn tập ngay")}</small></Link>)}</div>
-    <div className="lesson-actions"><Button to="/learning-review/adaptive">{tr("Adaptive Drill · 5 questions", "Luyện tập thích ứng · 5 câu")}</Button><Button variant="secondary" to="/learning-review/mixed">{tr("Mixed Review · 5 questions", "Ôn tập tổng hợp · 5 câu")}</Button></div>
+  return <section className="curriculum-overview" aria-label={tr("Learning continuity", "Tiếp tục học tập")}>
+    <div className="section-head compact"><div><span className="eyebrow">{tr("YOUR MOMENTUM", "ĐÀ TIẾN BỘ")}</span><h2>{tr("Keep your streak going", "Tiếp tục duy trì chuỗi học")}</h2></div><span>{due.length} {tr("reviews due", "bài ôn đến hạn")}</span></div>
+    <label>{tr("Choose your track", "Chọn lộ trình")} <select aria-label={tr("Placement track", "Lộ trình đánh giá")} value={path.id} onChange={(event) => { const next = setActiveTrackId(profile, event.target.value); setProfile(next); }}>
+      {paths.map((item) => <option key={item.id} value={item.id}>{tr(item.title, item.titleVi)}</option>)}
+    </select></label>
+    <p className="muted">{tr(`Your placement check will estimate where to begin in ${path.title}.`, `Bài đánh giá sẽ tìm điểm bắt đầu trong ${path.titleVi || path.title}.`)}</p>
+    {profile.placement ? <p role="status">{tr("Placement estimate", "Kết quả đánh giá")}: {profile.placement.accuracy}% · {tr(skill.mastery || "In Progress", skill.mastery || "Đang học")} <button type="button" className="summary-toggle" onClick={() => setProfile((current) => ({ ...current, placement: null }))}>{tr("Retake", "Làm lại")}</button></p> : <Card><h3>{tr("Quick placement · about 1 minute", "Đánh giá nhanh · khoảng 1 phút")}</h3><p>{tr("How familiar are you with building a webpage using HTML and CSS?", "Bạn quen thuộc đến mức nào với việc tạo trang web bằng HTML và CSS?")}</p><label>{tr("Choose your confidence", "Chọn mức độ tự tin")} <select aria-label={tr("Placement confidence", "Mức độ tự tin đánh giá đầu vào")} value={confidence} onChange={(event) => setConfidence(event.target.value)}><option value="">{tr("Select a level", "Chọn mức độ")}</option><option value="0">{tr("New to this", "Mới bắt đầu")}</option><option value="1">{tr("Know a little", "Biết một chút")}</option><option value="2">{tr("Some practice", "Đã thực hành")}</option><option value="3">{tr("Comfortable", "Khá tự tin")}</option><option value="4">{tr("Very confident", "Rất tự tin")}</option></select></label><Button disabled={confidence === ""} onClick={placement}>{tr("Set my starting point", "Chọn điểm bắt đầu")}</Button></Card>}
+    <div className="lesson-actions"><Button to={`/learning-paths/${path.id}`}>{tr("Open my skill map", "Mở bản đồ kỹ năng")} →</Button>{due.length > 0 && <Button variant="secondary" to="/learning-review/adaptive">{tr("Review due skills", "Ôn kỹ năng đến hạn")} · {due.length}</Button>}</div>
   </section>;
 }
 
 export function LearningPaths() {
   const { preferences } = useSettings();
   const { state } = useDemo();
+  const [profile, setProfile] = useState(readLearningProfile);
+  const [showAllTracks, setShowAllTracks] = useState(false);
   const tr = (en, vi) => preferences.language === "VI" ? (vi || en) : en;
-  const domainVi = { "Web Development": "Phát triển Web", "General Programming": "Lập trình tổng quát", "Game Development": "Phát triển trò chơi", "Mobile Development": "Phát triển ứng dụng di động" };
-  const [term, setTerm] = useState("");
-  const [level, setLevel] = useState("All");
-  const [domain, setDomain] = useState("All");
-  const query = term.trim().toLowerCase();
-  const result = paths.filter((p) => {
-    const matchesLevel = level === "All" || p.level === level;
-    const matchesDomain = domain === "All" || p.domain === domain;
-    const matchesSearch =
-      !query ||
-      `${p.title} ${p.titleVi || ""}`.toLowerCase().includes(query) ||
-      p.lessons.some((l) => `${l.title} ${l.titleVi || ""}`.toLowerCase().includes(query));
-    return matchesLevel && matchesDomain && matchesSearch;
-  });
-  const grouped = PATH_DOMAINS.map((label) => ({
-    label,
-    items: result.filter((p) => p.domain === label),
-  })).filter((group) => group.items.length);
+  const activeTrackId = getActiveTrackId(profile, paths.map((path) => path.id));
+  const recommended = paths.find((path) => path.id === activeTrackId) || paths[0];
+  const done = state.progress[recommended.id] || [];
+  const next = recommended.lessons.find((lesson) => !done.includes(lesson.id)) || recommended.lessons[0];
+  const pct = pathPercent(state, recommended);
   return (
     <>
       <div className="page-title studio-page-heading">
         <div>
-          <span className="eyebrow">{tr("CODING & PROGRAMMING", "LẬP TRÌNH & PHÁT TRIỂN PHẦN MỀM")}</span>
-          <h1>{tr("Choose a learning path.", "Chọn lộ trình học tập.")}</h1>
-          <p>{tr("Build programming skills through guided lessons and practical examples.", "Phát triển kỹ năng lập trình qua bài học có hướng dẫn và ví dụ thực tế.")}</p>
+          <span className="eyebrow">{tr("YOUR LEARNING TRACK", "LỘ TRÌNH CỦA BẠN")}</span>
+          <h1>{tr("One step at a time.", "Tiến từng bước một.")}</h1>
+          <p>{tr("A focused track keeps your next lesson clear. You can explore other tracks after you build momentum.", "Lộ trình tập trung giúp bạn luôn biết bài tiếp theo. Bạn có thể khám phá lộ trình khác sau khi đã bắt nhịp.")}</p>
         </div>
       </div>
-      <div className="filters curriculum-filters">
-        <input
-          type="search"
-          aria-label={tr("Search learning paths and lessons", "Tìm lộ trình và bài học")}
-          placeholder={tr("Search coding paths or lessons", "Tìm lộ trình hoặc bài học lập trình") }
-          value={term}
-          onChange={(e) => setTerm(e.target.value)}
-        />
-        <select
-          aria-label={tr("Filter by level", "Lọc theo cấp độ")}
-          value={level}
-          onChange={(e) => setLevel(e.target.value)}
-        >
-          <option value="All">{tr("All levels", "Tất cả cấp độ")}</option>
-          {[...new Set(paths.map((path) => path.level))].map((item) => <option key={item} value={item}>{tr(item, item === "Beginner" ? "Cơ bản" : item)}</option>)}
-        </select>
-        <select
-          aria-label={tr("Filter by domain", "Lọc theo lĩnh vực")}
-          value={domain}
-          onChange={(e) => setDomain(e.target.value)}
-        >
-          <option value="All">{tr("All topics", "Tất cả lĩnh vực")}</option>
-          {PATH_DOMAINS.map((label) => (
-            <option key={label} value={label}>{tr(label, domainVi[label] || label)}</option>
-          ))}
-        </select>
-      </div>
-      <p className="curriculum-result-count" role="status">{tr(`${result.length} learning paths found`, `Tìm thấy ${result.length} lộ trình học`)}</p>
-      {grouped.length ? (
-        grouped.map((group) => (
-          <details key={group.label} className="path-domain studio-path-domain curriculum-domain-group" open={query ? true : undefined}>
-            <summary className="curriculum-domain-summary"><span><span className="eyebrow">{tr("CURRICULUM SECTION", "CHỦ ĐỀ HỌC TẬP")}</span><b>{tr(group.label, domainVi[group.label] || group.label)}</b></span><small>{group.items.length} {tr("paths", "lộ trình")}</small></summary>
-            {group.items.map((path) => <details className="curriculum-accordion" key={path.id}>
-              <summary><span><b>{tr(path.title, path.titleVi)}</b><small>{tr(path.description, path.descriptionVi)}</small></span><span className="curriculum-accordion__progress">{path.lessons.length} {tr("lessons", "bài học")}</span></summary>
-              <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => { const complete = (state.progress[path.id] || []).includes(lesson.id); return <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className={`node-dot${complete ? " is-complete" : ""}`}>{complete ? "✓" : index + 1}</span><span>{tr(lesson.title, lesson.titleVi)}</span><small>{complete ? tr("Completed", "Đã hoàn thành") : lesson.time}</small></Link>; })}</div>
-              <div className="curriculum-accordion__footer"><Link to={`/learning-paths/${path.id}`}>{tr("Open full progression", "Mở toàn bộ lộ trình")} →</Link></div>
-            </details>)}
-          </details>
-        ))
-      ) : (
-        <Empty title={tr("No paths found", "Không tìm thấy lộ trình")}>
-          {tr("Try another search term or clear the filters.", "Hãy thử từ khóa khác hoặc xóa bộ lọc.")}
-        </Empty>
-      )}
+      <section className="path-hero studio-path-hero">
+        <div><span className="eyebrow">{tr("RECOMMENDED TRACK · BEGINNER", "LỘ TRÌNH ĐỀ XUẤT · CƠ BẢN")}</span><h2>{tr(recommended.title, recommended.titleVi)}</h2><p>{tr(recommended.description, recommended.descriptionVi)}</p><span>{recommended.lessons.length} {tr("short lessons", "bài học ngắn")} · {done.length}/{recommended.lessons.length} {tr("complete", "hoàn tất")}</span></div>
+        <div className="path-hero-action"><label>{tr("Active track", "Lộ trình hiện tại")} <select aria-label={tr("Active track", "Lộ trình hiện tại")} value={recommended.id} onChange={(event) => setProfile(setActiveTrackId(profile, event.target.value))}>{paths.map((path) => <option key={path.id} value={path.id}>{tr(path.title, path.titleVi)}</option>)}</select></label><strong className="studio-mono studio-path-percent">{pct}%</strong><span>{tr("TRACK PROGRESS", "TIẾN ĐỘ LỘ TRÌNH")}</span><div className="studio-progress"><i style={{ width: `${pct}%` }} /></div><Button to={`/learning-paths/${recommended.id}/lessons/${next.id}`}>{done.length ? tr("Continue learning", "Học tiếp") : tr("Start learning", "Bắt đầu học")} →</Button></div>
+      </section>
+      <section className="progression-section"><div className="section-head compact"><div><span className="eyebrow">{tr("YOUR SKILL MAP", "BẢN ĐỒ KỸ NĂNG")}</span><h2>{tr(recommended.title, recommended.titleVi)}</h2></div><Link to={`/learning-paths/${recommended.id}`}>{tr("View track", "Xem lộ trình")} →</Link></div><div className="progression-track">{recommended.lessons.map((lesson, index) => { const complete = done.includes(lesson.id); const current = lesson.id === next.id; return <Link key={lesson.id} to={`/learning-paths/${recommended.id}/lessons/${lesson.id}`} className={`progression-node ${complete ? "is-complete" : current ? "is-current" : "is-upcoming"}`} aria-current={current ? "step" : undefined}><span className="progression-node__marker">{complete ? "✓" : String(index + 1).padStart(2, "0")}</span><span className="progression-node__copy"><b>{tr(lesson.title, lesson.titleVi)}</b><small>{lesson.time} · {complete ? tr("Mastered", "Đã nắm vững") : current ? tr("Ready", "Sẵn sàng") : tr("Up next", "Tiếp theo")}</small></span><span className="progression-node__action">{complete ? "✓" : current ? "START →" : "LOCKED"}</span></Link>; })}</div></section>
+      <section className="curriculum-overview"><button type="button" className="summary-toggle" aria-expanded={showAllTracks} onClick={() => setShowAllTracks((open) => !open)}>{showAllTracks ? tr("Hide tracks", "Ẩn lộ trình") : tr("Browse all tracks", "Xem tất cả lộ trình")} · {paths.length}</button>{showAllTracks && <div className="curriculum-accordion__body">{paths.map((path) => <button type="button" key={path.id} onClick={() => setProfile(setActiveTrackId(profile, path.id))}><span className="node-dot">{path.id === recommended.id ? "✓" : "↗"}</span><span>{tr(path.title, path.titleVi)}</span><small>{path.lessons.length} {tr("lessons", "bài học")}</small></button>)}</div>}<Link className="summary-toggle" to="/learning-placement">{tr("Optional quick placement · estimate where to begin", "Đánh giá đầu vào tùy chọn · tìm điểm bắt đầu phù hợp")} →</Link></section>
     </>
   );
 }
@@ -526,9 +462,13 @@ export function PathDetail() {
     </>
   );
 }
+export function LearningPlacement() {
+  return <><div className="page-title"><div><span className="eyebrow">OPTIONAL PLACEMENT</span><h1>Find your starting point</h1><p>Choose a track and estimate where to begin.</p></div></div><StudentLearningContinuity /></>;
+}
+
 export function Lesson() {
   const { preferences } = useSettings();
-  const { id, lessonId } = useParams();
+  const { id, lessonId, view } = useParams();
   const path = findPath(id);
   const lesson = findLesson(id, lessonId);
   const { state, completeLesson, completePractice, persistenceStatus, persistenceError } = useDemo();
@@ -681,8 +621,8 @@ export function Lesson() {
     );
   if (persistenceStatus === "initializing") return <Empty title="Loading lesson progress">Your learning records are being loaded.</Empty>;
   if (persistenceStatus === "blocked") return <Empty title="Lesson unavailable">{persistenceError?.message || "Your learning records could not be loaded."}</Empty>;
-  if (id === "terminal")
-    return <TerminalLesson path={path} lesson={lesson} />;
+  if (id === "terminal") return <TerminalLesson path={path} lesson={lesson} />;
+  if (view === "drills") return <><Link className="back-link" to={`/learning-paths/${id}/lessons/${lessonId}`}>← Back to lesson</Link><article className="lesson-page lesson-studio-page"><h1>Topic Drills · {lesson.title}</h1>{drillQuestions.length ? <section className="lesson-topic-drill" aria-label="Topic drill"><p>{drillAnswered.length} answered · {drillMastered.length} mastered</p>{drillQuestion ? <><div className="lesson-question"><h2>{drillQuestion.question || drillQuestion.prompt || drillQuestion.title}</h2></div><div className="lesson-workspace__options">{(drillQuestion.choices || drillQuestion.options || []).slice(0, 4).map((choice, i) => <button type="button" key={`${i}-${choice}`} className="lesson-workspace__option" aria-pressed={drillSelected === i} disabled={!!drillResult || drillChecking} onClick={() => setDrillSelected(i)}><kbd>{i + 1}</kbd><span>{typeof choice === "string" ? choice : choice.text}</span></button>)}</div>{drillResult && <div className={`lesson-feedback ${drillResult.correct ? "is-correct" : "is-incorrect"}`} role="status"><b>{drillResult.correct ? "Correct" : "Review this answer"}</b><p>{drillResult.explanation}</p></div>}<button type="button" className="lesson-workspace__submit" disabled={drillSelected === null || drillChecking || !!drillResult} onClick={submitDrill}>{drillChecking ? "CHECKING…" : "CHECK ANSWER"}</button>{drillResult && <button type="button" className="lesson-workspace__submit" onClick={() => { const next = [...new Set([...drillAnswered, drillQuestion.id])]; setDrillAnswered(next); localStorage.setItem(`topic-drill:${id}:${lessonId}`, JSON.stringify(next)); setDrillSelected(null); setDrillResult(null); setDrillRound((value) => value + 1); }}>Next question →</button>}<button type="button" className="summary-toggle" onClick={() => { setDrillShuffle((value) => value + 1); setDrillRound(0); setDrillSelected(null); setDrillResult(null); }}>New set / shuffle</button></> : <p>No matching active questions are available.</p>}</section> : <p>No extra practice is available.</p>}<Link to={`/learning-paths/${id}/lessons/${lessonId}`}>Return to lesson</Link></article></>;
   const index = path.lessons.findIndex((l) => l.id === lesson.id);
   const complete = (state.progress[id] || []).includes(lesson.id);
   const move = (offset) => {
@@ -695,7 +635,7 @@ export function Lesson() {
         ← {preferences.language === "VI" ? (path.titleVi || path.title) : path.title}
       </Link>
       <article className="lesson-page lesson-studio-page">
-        <div className="lesson-studio-heading"><div><span className="eyebrow">{preferences.language === "VI" ? `BÀI ${index + 1}/${path.lessons.length} · ${path.titleVi || path.title}` : `LESSON ${index + 1} OF ${path.lessons.length} · ${path.title}`}</span><h1>{preferences.language === "VI" ? (lesson.titleVi || lesson.title) : lesson.title}</h1></div><span className="studio-mono">{lesson.time}</span></div>
+        <div className="lesson-studio-heading"><div><span className="eyebrow">{preferences.language === "VI" ? `BÀI ${index + 1}/${path.lessons.length} · ${path.titleVi || path.title}` : `LESSON ${index + 1} OF ${path.lessons.length} · ${path.title}`}</span><h1>{preferences.language === "VI" ? (lesson.titleVi || lesson.title) : lesson.title}</h1></div><span className="studio-mono">{estimateLessonMinutes({ content: lesson.content, code: lesson.code, hasCheckpoint: Boolean(lesson.check), })} min</span></div>
         <div className="lesson-workspace">
           <section className="lesson-workspace__theory" aria-label="Lesson theory and guidance">
             <div className="lesson-pane-heading"><span className="eyebrow">01 / THEORY & GUIDANCE</span><button type="button" className="summary-toggle" aria-expanded={showSummary} onClick={() => setShowSummary((value) => !value)}>TL;DR {showSummary ? "−" : "+"}</button></div>
@@ -705,19 +645,7 @@ export function Lesson() {
             {lesson.code && <div className="lesson-example"><span className="eyebrow">WORKED EXAMPLE</span><pre><code>{lesson.code}</code></pre></div>}
           <CodeExerciseWorkspace exerciseId={`${id}:${lesson.id}`} prompt={`${lesson.title}: ${lesson.content}`} initialCode={lesson.code} language={id === "html-css" ? (lesson.id.includes("css") || lesson.id.includes("layout") || lesson.id.includes("responsive") ? "css" : "html") : id === "python" ? "python" : id === "javascript" ? "javascript" : "logic"} context={{ pathId: id, lessonId: lesson.id, lessonTitle: lesson.title, topic: lesson.title }} onComplete={(value) => completePractice(value)} />
             <div className="lesson-formula-callout"><span className="eyebrow">FORMULA / REMEMBER</span><p>{preferences.language === "VI" ? (lesson.formulaVi || lesson.contentVi || lesson.content) : (lesson.formula || lesson.content)}</p></div>
-            <section className="lesson-topic-drill" aria-label="Topic drill">
-              <div className="lesson-pane-heading"><span className="eyebrow">03 / EXTRA PRACTICE</span><span className="studio-mono">TOPIC DRILL</span></div>
-              <h2>{preferences.language === "VI" ? "Luyện tập thêm theo chủ đề" : "Topic Drill / Extra Practice"}</h2>
-              {drillQuestion ? <>
-                <p>{drillAnswered.length} {preferences.language === "VI" ? "câu đã thử" : "answered"} · {drillMastered.length} {preferences.language === "VI" ? "đã nắm vững" : "mastered"} · {drillQuestions.length} {preferences.language === "VI" ? "câu trong bộ này" : "in this set"}</p>
-                <div className="lesson-question"><h3>{drillQuestion.question || drillQuestion.prompt || drillQuestion.title}</h3></div>
-                <div className="lesson-workspace__options">{(drillQuestion.choices || drillQuestion.options || []).slice(0, 4).map((choice, i) => <button type="button" key={`${i}-${choice}`} className="lesson-workspace__option" aria-pressed={drillSelected === i} disabled={!!drillResult || drillChecking} onClick={() => setDrillSelected(i)}><kbd>{i + 1}</kbd><span>{typeof choice === "string" ? choice : choice.text}</span></button>)}</div>
-                {drillResult && <div className={`lesson-feedback ${drillResult.correct ? "is-correct" : "is-incorrect"}`} role="status"><b>{drillResult.correct ? "Correct" : "Review this answer"}</b><p>{drillResult.explanation}</p></div>}
-                <button type="button" className="lesson-workspace__submit" disabled={drillSelected === null || drillChecking || !!drillResult} onClick={submitDrill}>{drillChecking ? "CHECKING…" : "CHECK ANSWER"}</button>
-                {drillResult && <button type="button" className="lesson-workspace__submit" onClick={() => { const next = [...new Set([...drillAnswered, drillQuestion.id])]; setDrillAnswered(next); localStorage.setItem(`topic-drill:${id}:${lessonId}`, JSON.stringify(next)); setDrillSelected(null); setDrillResult(null); setDrillRound((value) => value + 1); }}>Next question →</button>}
-                <button type="button" className="summary-toggle" onClick={() => { setDrillShuffle((value) => value + 1); setDrillRound(0); setDrillSelected(null); setDrillResult(null); }}>New set / shuffle</button>
-              </> : <p role="status">{systemQuestions.length ? "You have answered all matching active questions. Choose New set / shuffle after the bank changes to refresh." : "No active System Bank questions match this topic and language yet."}</p>}
-            </section>
+
           </section>
           <section className="lesson-workspace__practice" aria-label="Interactive practice">
             <div className="lesson-pane-heading"><span className="eyebrow">02 / KNOWLEDGE CHECK</span><span className="studio-mono">01 QUESTION</span></div>
@@ -732,6 +660,7 @@ export function Lesson() {
           </section>
         </div>
         <div className="lesson-actions">
+          {drillQuestions.length > 0 && <Button to={`/learning-paths/${id}/lessons/${lessonId}/drills`} variant="secondary">Topic drills →</Button>}
           <Button
             variant="secondary"
             disabled={!index}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getDueReviews, readLearningProfile, scorePlacement, transitionAdaptiveSkill, writeLearningProfile } from "../../src/services/learningExperience.js";
+import { estimateLessonMinutes, getActiveTrackId, getDueReviews, readLearningProfile, scorePlacement, setActiveTrackId, transitionAdaptiveSkill, writeLearningProfile } from "../../src/services/learningExperience.js";
 
 describe("student learning experience", () => {
   it("scores placement by topic and identifies weak areas", () => {
@@ -26,5 +26,19 @@ describe("student learning experience", () => {
     const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
     expect(readLearningProfile(blocked)).toEqual({});
     expect(writeLearningProfile({ skills: {} }, blocked)).toBe(false);
+  });
+
+  it("switches tracks and persists a valid active track while falling back from stale ids", () => {
+    const values = new Map();
+    const storage = { getItem: (key) => values.get(key) || null, setItem: (key, value) => values.set(key, value) };
+    const profile = setActiveTrackId({}, "python", storage);
+    expect(getActiveTrackId(readLearningProfile(storage), ["html-css", "javascript", "python"])).toBe("python");
+    expect(getActiveTrackId({ activeTrackId: "removed-track" }, ["html-css", "python"])).toBe("html-css");
+    expect(profile.activeTrackId).toBe("python");
+  });
+
+  it("estimates lesson time from the actual concept, code, checkpoint, and drill blocks", () => {
+    expect(estimateLessonMinutes({ content: "one two three", code: "a\nb", hasCheckpoint: true, drillCount: 4 })).toBe(8);
+    expect(estimateLessonMinutes({ content: "short concept", code: "a", hasCheckpoint: true })).toBe(4);
   });
 });
