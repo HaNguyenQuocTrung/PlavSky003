@@ -26,7 +26,7 @@ function createPreviewDocument(html, css) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data: blob: https:; font-src data: https:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"><style>body{font:16px system-ui;padding:16px}${safeCss}</style></head><body>${sanitizePreviewHtml(html)}</body></html>`;
 }
 
-export function CodeExerciseWorkspace({ exerciseId, prompt, initialCode, language: initialLanguage = "javascript", onComplete, context = {} }) {
+export function CodeExerciseWorkspace({ exerciseId, prompt, initialCode, language: initialLanguage = "javascript", onComplete, onCheckResult, context = {} }) {
   const t = useUiText();
   const { state } = useDemo();
   const [language, setLanguage] = useState(context.language || initialLanguage);
@@ -62,6 +62,7 @@ export function CodeExerciseWorkspace({ exerciseId, prompt, initialCode, languag
     setChecked(false);
     setResult([]);
     setCompleted(false);
+    onCheckResult?.(false);
   };
   const runChecks = async () => {
     if (checking) return;
@@ -74,6 +75,7 @@ export function CodeExerciseWorkspace({ exerciseId, prompt, initialCode, languag
         : (await loadDemoCodeEvaluator()).evaluateCodeExercise(payload);
       setResult(checks);
       setChecked(true);
+      onCheckResult?.(checks.length > 0 && checks.every((item) => item.passed));
     } catch (error) {
       setCompletionError(error.message || "Could not run exercise checks.");
     } finally {
@@ -97,10 +99,10 @@ export function CodeExerciseWorkspace({ exerciseId, prompt, initialCode, languag
       <label>{t("Language", "Ngôn ngữ")} <select value={language} onChange={(event) => chooseLanguage(event.target.value)}>{languageOptions.map((item) => <option value={item} key={item}>{item.toUpperCase()}</option>)}</select></label>
     </header>
     {language === "html" || language === "css" ? <div className="code-exercise__split">
-      <label>{t("HTML", "HTML")}<textarea spellCheck="false" aria-label="HTML code" value={html} onChange={(event) => { setHtml(event.target.value); setChecked(false); setResult([]); }} /></label>
-      <label>{t("CSS", "CSS")}<textarea spellCheck="false" aria-label="CSS code" value={css} onChange={(event) => { setCss(event.target.value); setChecked(false); setResult([]); }} /></label>
+      <label>{t("HTML", "HTML")}<textarea spellCheck="false" aria-label="HTML code" value={html} onChange={(event) => { setHtml(event.target.value); setChecked(false); setResult([]); onCheckResult?.(false); }} /></label>
+      <label>{t("CSS", "CSS")}<textarea spellCheck="false" aria-label="CSS code" value={css} onChange={(event) => { setCss(event.target.value); setChecked(false); setResult([]); onCheckResult?.(false); }} /></label>
       <div className="code-exercise__preview"><b>{t("Live preview", "Xem trước trực tiếp")}</b><iframe title={t("HTML and CSS preview", "Bản xem trước HTML và CSS")} sandbox="" referrerPolicy="no-referrer" srcDoc={createPreviewDocument(html, css)} /></div>
-    </div> : <label className="code-exercise__editor">{t("Your code", "Mã nguồn của bạn")}<textarea spellCheck="false" value={code} onChange={(event) => { setCode(event.target.value); setChecked(false); setResult([]); }} /></label>}
+    </div> : <label className="code-exercise__editor">{t("Your code", "Mã nguồn của bạn")}<textarea spellCheck="false" value={code} onChange={(event) => { setCode(event.target.value); setChecked(false); setResult([]); onCheckResult?.(false); }} /></label>}
     <div className="code-exercise__actions"><button type="button" onClick={runChecks} disabled={checking}>{checking ? t("Checking…", "Đang kiểm tra…") : t("Run checks", "Chạy kiểm thử")}</button><button type="button" className="secondary" onClick={() => setHintOpen((open) => !open)} aria-expanded={hintOpen}>{t("Hint", "Gợi ý")}</button><button type="button" className="secondary" onClick={askPlavSkyAI} disabled={typing}>{t("Ask PlavSky AI about my code", "Hỏi PlavSky AI về mã nguồn")}</button></div>
     {!checked && completionError && <p className="code-exercise__error" role="alert" aria-live="assertive">{completionError}</p>}
     {hintOpen && <p className="code-exercise__hint" role="note">{t(...getExerciseHint(language))}</p>}
