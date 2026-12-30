@@ -475,6 +475,12 @@ export function Lesson() {
   const nav = useNavigate();
   const [answers, setAnswers] = useState({});
   const [showSummary, setShowSummary] = useState(true);
+  const [lessonStep, setLessonStep] = useState(1);
+  useEffect(() => {
+    setLessonStep(1);
+    setCheckResult(null);
+    setCompletionError("");
+  }, [lessonId]);
   const [completionError, setCompletionError] = useState("");
   const [completing, setCompleting] = useState(false);
   const [checkResult, setCheckResult] = useState(null);
@@ -562,7 +568,7 @@ export function Lesson() {
   lessonIdRef.current = lessonId;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
-  const completeAndContinue = async () => {
+  const markLessonComplete = async () => {
     if (!path || !lesson) return;
     if (!(state.progress[id] || []).includes(lesson.id)) {
       setCompleting(true);
@@ -581,6 +587,9 @@ export function Lesson() {
       }
     }
     setCompletionError("");
+  };
+  const nextLesson = () => {
+    if (!path || !lesson) return;
     const currentIndex = path.lessons.findIndex((item) => item.id === lesson.id);
     if (currentIndex < 0) {
       setCompletionError("Could not locate this lesson in the learning path.");
@@ -606,13 +615,12 @@ export function Lesson() {
       }
       if (e.key === "Enter") {
         e.preventDefault();
-        if (submittedRef.current) completeAndContinue();
-        else if (selectedRef.current !== null) submitAnswer();
+        if (lessonStep === 2 && !submittedRef.current && selectedRef.current !== null) submitAnswer();
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [completeAndContinue]);
+  }, [lessonStep, submitAnswer]);
   if (!path || !lesson)
     return (
       <Empty title="Lesson not found">
@@ -625,10 +633,6 @@ export function Lesson() {
   if (view === "drills") return <><Link className="back-link" to={`/learning-paths/${id}/lessons/${lessonId}`}>← Back to lesson</Link><article className="lesson-page lesson-studio-page"><h1>Topic Drills · {lesson.title}</h1>{drillQuestions.length ? <section className="lesson-topic-drill" aria-label="Topic drill"><p>{drillAnswered.length} answered · {drillMastered.length} mastered</p>{drillQuestion ? <><div className="lesson-question"><h2>{drillQuestion.question || drillQuestion.prompt || drillQuestion.title}</h2></div><div className="lesson-workspace__options">{(drillQuestion.choices || drillQuestion.options || []).slice(0, 4).map((choice, i) => <button type="button" key={`${i}-${choice}`} className="lesson-workspace__option" aria-pressed={drillSelected === i} disabled={!!drillResult || drillChecking} onClick={() => setDrillSelected(i)}><kbd>{i + 1}</kbd><span>{typeof choice === "string" ? choice : choice.text}</span></button>)}</div>{drillResult && <div className={`lesson-feedback ${drillResult.correct ? "is-correct" : "is-incorrect"}`} role="status"><b>{drillResult.correct ? "Correct" : "Review this answer"}</b><p>{drillResult.explanation}</p></div>}<button type="button" className="lesson-workspace__submit" disabled={drillSelected === null || drillChecking || !!drillResult} onClick={submitDrill}>{drillChecking ? "CHECKING…" : "CHECK ANSWER"}</button>{drillResult && <button type="button" className="lesson-workspace__submit" onClick={() => { const next = [...new Set([...drillAnswered, drillQuestion.id])]; setDrillAnswered(next); localStorage.setItem(`topic-drill:${id}:${lessonId}`, JSON.stringify(next)); setDrillSelected(null); setDrillResult(null); setDrillRound((value) => value + 1); }}>Next question →</button>}<button type="button" className="summary-toggle" onClick={() => { setDrillShuffle((value) => value + 1); setDrillRound(0); setDrillSelected(null); setDrillResult(null); }}>New set / shuffle</button></> : <p>No matching active questions are available.</p>}</section> : <p>No extra practice is available.</p>}<Link to={`/learning-paths/${id}/lessons/${lessonId}`}>Return to lesson</Link></article></>;
   const index = path.lessons.findIndex((l) => l.id === lesson.id);
   const complete = (state.progress[id] || []).includes(lesson.id);
-  const move = (offset) => {
-    const target = path.lessons[index + offset];
-    if (target) nav(`/learning-paths/${id}/lessons/${target.id}`);
-  };
   return (
     <>
       <Link className="back-link" to={`/learning-paths/${id}`}>
@@ -636,7 +640,8 @@ export function Lesson() {
       </Link>
       <article className="lesson-page lesson-studio-page">
         <div className="lesson-studio-heading"><div><span className="eyebrow">{preferences.language === "VI" ? `BÀI ${index + 1}/${path.lessons.length} · ${path.titleVi || path.title}` : `LESSON ${index + 1} OF ${path.lessons.length} · ${path.title}`}</span><h1>{preferences.language === "VI" ? (lesson.titleVi || lesson.title) : lesson.title}</h1></div><span className="studio-mono">{estimateLessonMinutes({ content: lesson.content, code: lesson.code, hasCheckpoint: Boolean(lesson.check), })} min</span></div>
-        <div className="lesson-workspace">
+        <div className="lesson-step-indicator" aria-label="Lesson stages"><span aria-current={lessonStep === 1 ? "step" : undefined}>1 · Theory & Code Lab</span><span aria-current={lessonStep === 2 ? "step" : undefined}>2 · Knowledge Check</span><span aria-current={lessonStep === 3 ? "step" : undefined}>3 · Wrap-up</span></div>
+        {lessonStep === 1 && <div className="lesson-workspace lesson-workspace--single-step">
           <section className="lesson-workspace__theory" aria-label="Lesson theory and guidance">
             <div className="lesson-pane-heading"><span className="eyebrow">01 / THEORY & GUIDANCE</span><button type="button" className="summary-toggle" aria-expanded={showSummary} onClick={() => setShowSummary((value) => !value)}>TL;DR {showSummary ? "−" : "+"}</button></div>
             {showSummary && <div className="lesson-summary"><b>TL;DR · KEY IDEA</b><p>{preferences.language === "VI" ? (lesson.summaryVi || lesson.contentVi || lesson.content) : (lesson.summary || lesson.content)}</p></div>}
@@ -645,9 +650,11 @@ export function Lesson() {
             {lesson.code && <div className="lesson-example"><span className="eyebrow">WORKED EXAMPLE</span><pre><code>{lesson.code}</code></pre></div>}
           <CodeExerciseWorkspace exerciseId={`${id}:${lesson.id}`} prompt={`${lesson.title}: ${lesson.content}`} initialCode={lesson.code} language={id === "html-css" ? (lesson.id.includes("css") || lesson.id.includes("layout") || lesson.id.includes("responsive") ? "css" : "html") : id === "python" ? "python" : id === "javascript" ? "javascript" : "logic"} context={{ pathId: id, lessonId: lesson.id, lessonTitle: lesson.title, topic: lesson.title }} onComplete={(value) => completePractice(value)} />
             <div className="lesson-formula-callout"><span className="eyebrow">FORMULA / REMEMBER</span><p>{preferences.language === "VI" ? (lesson.formulaVi || lesson.contentVi || lesson.content) : (lesson.formula || lesson.content)}</p></div>
-
+            <button type="button" className="lesson-workspace__submit" onClick={() => setLessonStep(2)}>Continue to Knowledge Check →</button>
           </section>
-          <section className="lesson-workspace__practice" aria-label="Interactive practice">
+        </div>}
+        {lessonStep === 2 && <div className="lesson-workspace lesson-workspace--single-step">
+          <section className="lesson-workspace__practice" aria-label="Knowledge check">
             <div className="lesson-pane-heading"><span className="eyebrow">02 / KNOWLEDGE CHECK</span><span className="studio-mono">01 QUESTION</span></div>
             <div className="lesson-question"><span className="eyebrow">{preferences.language === "VI" ? "KIỂM TRA MỨC ĐỘ HIỂU BÀI" : "CHECK YOUR UNDERSTANDING"}</span><h2>{preferences.language === "VI" ? (lesson.check.questionVi || lesson.check.question) : lesson.check.question}</h2></div>
             <div className="lesson-workspace__options">
@@ -655,36 +662,19 @@ export function Lesson() {
             </div>
             {submitted && <div className={`lesson-feedback ${checkResult?.correct ? "is-correct" : "is-incorrect"}`} role="status"><b>{preferences.language === "VI" ? (checkResult?.correct ? "Đáp án chính xác" : "Hãy xem lại bước này") : (checkResult?.correct ? "Correct answer" : "Review this step")}</b><p>{preferences.language === "VI" ? (checkResult?.explanationVi || checkResult?.explanation) : checkResult?.explanation}</p></div>}
             {completionError && <p className="form-error" role="alert">{completionError}</p>}
-            <button type="button" className="lesson-workspace__submit" disabled={completing || checking || (selected === null && !submitted)} onClick={submitted ? completeAndContinue : submitAnswer}>{checking ? "CHECKING…" : completing ? "SAVING…" : submitted ? "CONTINUE [Enter] →" : "SUBMIT [Enter]"}</button>
-            <p className="lesson-shortcut-hint">Press <kbd>1</kbd>–<kbd>4</kbd> to choose · <kbd>Enter</kbd> to submit or continue</p>
+            {!submitted ? <button type="button" className="lesson-workspace__submit" disabled={checking || selected === null} onClick={submitAnswer}>{checking ? "CHECKING…" : "SUBMIT [Enter]"}</button> : <button type="button" className="lesson-workspace__submit" onClick={() => setLessonStep(3)}>Continue to Wrap-up →</button>}
+            <p className="lesson-shortcut-hint">Press <kbd>1</kbd>–<kbd>4</kbd> to choose · <kbd>Enter</kbd> to submit</p>
           </section>
-        </div>
-        <div className="lesson-actions">
-          {drillQuestions.length > 0 && <Button to={`/learning-paths/${id}/lessons/${lessonId}/drills`} variant="secondary">Topic drills →</Button>}
-          <Button
-            variant="secondary"
-            disabled={!index}
-            onClick={() => move(-1)}
-          >
-            ← Previous
-          </Button>
-          <div>
-            {!complete ? (
-              <Button onClick={completeAndContinue} disabled={completing}>
-                Mark complete ✓
-              </Button>
-            ) : (
-              <span className="completed-note">✓ Lesson completed</span>
-            )}
-          </div>
-          <Button
-            variant="secondary"
-            disabled={index === path.lessons.length - 1}
-            onClick={() => move(1)}
-          >
-            Next →
-          </Button>
-        </div>
+        </div>}
+        {lessonStep === 3 && <section className="lesson-wrap-up" aria-label="Lesson wrap-up">
+          <span className="eyebrow">LESSON WRAP-UP</span>
+          <h2>{checkResult?.correct ? "Well done — you got it." : "Review complete — keep building your understanding."}</h2>
+          <p>{checkResult?.explanation}</p>
+          {completionError && <p className="form-error" role="alert">{completionError}</p>}
+          {!complete ? <Button onClick={markLessonComplete} disabled={completing}>{completing ? "SAVING…" : "Mark complete ✓"}</Button> : <span className="completed-note">✓ Lesson completed</span>}
+          <Button variant="secondary" disabled={index === path.lessons.length - 1} onClick={nextLesson}>Next lesson →</Button>
+          {drillQuestions.length > 0 && <Button to={`/learning-paths/${id}/lessons/${lessonId}/drills`} variant="secondary">Optional topic drills →</Button>}
+        </section>}
       </article>
     </>
   );
