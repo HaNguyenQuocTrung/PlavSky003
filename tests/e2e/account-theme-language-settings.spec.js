@@ -86,11 +86,13 @@ test("password and two-step controls remain demo previews with validated inputs"
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Demo Preview (client-side simulation)")).toHaveCount(3);
   await dialog.getByLabel("Current password").fill("current-demo-value");
+  await expect(dialog.getByRole("textbox", { name: "New password", exact: true })).toHaveAttribute("minlength", "8");
+  await expect(dialog.getByLabel("Confirm new password")).toHaveAttribute("minlength", "8");
   await dialog.getByRole("textbox", { name: "New password", exact: true }).fill("short");
   await dialog.getByRole("button", { name: "Preview password change" }).click();
-  await expect(dialog.getByRole("status")).toContainText("at least 12 characters");
-  await dialog.getByRole("textbox", { name: "New password", exact: true }).fill("ValidPassword123");
-  await dialog.getByLabel("Confirm new password").fill("ValidPassword123");
+  await expect(dialog.getByRole("status")).toContainText("at least 8 characters");
+  await dialog.getByRole("textbox", { name: "New password", exact: true }).fill("Valid8!x");
+  await dialog.getByLabel("Confirm new password").fill("Valid8!x");
   await dialog.getByRole("button", { name: "Preview password change" }).click();
   await expect(dialog.getByRole("status")).toContainText("No password was changed");
   const storedAfterPasswordPreview = await page.evaluate(() => JSON.stringify({
@@ -98,7 +100,7 @@ test("password and two-step controls remain demo previews with validated inputs"
     session: Array.from({ length: sessionStorage.length }, (_, index) => [sessionStorage.key(index), sessionStorage.getItem(sessionStorage.key(index))]),
   }));
   expect(storedAfterPasswordPreview).not.toContain("current-demo-value");
-  expect(storedAfterPasswordPreview).not.toContain("ValidPassword123");
+  expect(storedAfterPasswordPreview).not.toContain("Valid8!x");
   await dialog.getByRole("checkbox").check();
   await expect(dialog.getByText("Simulated authenticator secret")).toBeVisible();
   await expect(dialog.locator(".settings-backup-codes code")).toHaveCount(8);

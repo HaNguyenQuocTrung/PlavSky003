@@ -47,9 +47,9 @@ function TeacherClassrooms({ state, context }) {
   const [studentIds, setStudentIds] = useState({});
   const [inviteErrors, setInviteErrors] = useState({});
   const [showArchived, setShowArchived] = useState(false);
-  const teacherEmail = state.profile.email.trim().toLowerCase();
+  const teacherEmail = state.profile?.email?.trim().toLowerCase() || "";
   const classrooms = (Array.isArray(state.classrooms) ? state.classrooms : [])
-    .filter((item) => item.teacherEmail === teacherEmail || item.ownerSub === state.profile.id)
+    .filter((item) => item && (item.teacherEmail === teacherEmail || item.ownerSub === state.profile?.id))
     .filter((item) => showArchived || item.status === "active");
   const accounts = getStoredAccounts(state);
 
@@ -291,7 +291,7 @@ function TeacherClassrooms({ state, context }) {
                     <ClassInformation classroom={classroom} />
                   </div>
                   <span>
-                    {classroom.members.length} {t("enrolled", "đã tham gia")}
+                  {(classroom.members || []).length} {t("enrolled", "đã tham gia")}
                   </span>
                 </div>
                 {classroom.inviteCode && classroom.status === "active" && (
@@ -417,17 +417,17 @@ function TeacherClassrooms({ state, context }) {
                 </section>
                 <section className="classroom-subsection" id="enrolled">
                   <h4>Enrolled Students</h4>
-                  {classroom.members.length === 0 ? (
+                  {(classroom.members || []).length === 0 ? (
                     <p className="muted">No Students enrolled yet.</p>
                   ) : (
-                    classroom.members.map((email) => {
-                      const student = accounts.find(
-                        (account) => account.email === email,
-                      );
+                    classroom.members.map((member) => {
+                      const email = typeof member === "string" ? member : member.email || member.studentSub || member.studentId;
+                      const student = accounts.find((account) => account.email === email || account.profile?.id === member?.studentSub);
+                      const displayName = typeof member === "object" ? member.displayName || member.fullName || member.name : "";
                       return (
-                        <div className="classroom-person-row" key={email}>
+                        <div className="classroom-person-row" key={typeof member === "object" ? member.studentSub || email : email}>
                           <div>
-                            <b>{student?.profile.name || "Student"}</b>
+                            <b>{displayName || student?.profile?.displayName || student?.profile?.fullName || student?.profile?.name || student?.name || email || "Student"}</b>
                             <small>{email}</small>
                           </div>
                           <span className="classroom-state approved">
@@ -435,7 +435,7 @@ function TeacherClassrooms({ state, context }) {
                           </span>
                           <Button type="button" variant="ghost" onClick={async () => {
                             if (!window.confirm(t("Remove this Student from the classroom?", "Xóa học sinh này khỏi lớp học?"))) return;
-                            const result = await context.removeClassroomMember(classroom.id, email);
+                            const result = await context.removeClassroomMember(classroom.id, typeof member === "object" ? member.studentSub : email);
                             setToast(result.error || t("Student removed from the classroom.", "Đã xóa học sinh khỏi lớp."));
                           }}>{t("Remove", "Xóa")}</Button>
                         </div>
@@ -619,7 +619,7 @@ function StudentClassrooms({ state, context }) {
   const [inviteError, setInviteError] = useState("");
   const [inviteNotice, setInviteNotice] = useState("");
   const studentEmail = state.profile.email.trim().toLowerCase();
-  const allClasses = Array.isArray(state.classrooms) ? state.classrooms : [];
+  const allClasses = Array.isArray(state.classrooms) ? state.classrooms.filter((item) => item && typeof item === "object") : [];
   const activeClasses = allClasses.filter(
     (classroom) => classroom.status === "active",
   );

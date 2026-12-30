@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import {
@@ -21,6 +21,8 @@ import { IS_AWS_MODE } from "../config/appMode";
 import { CodeExerciseWorkspace } from "../components/CodeExerciseWorkspace";
 import { checkDemoAnswer } from "../services/demoAssessment";
 import { workspaceMutations } from "../repositories/workspaceMutations";
+import { selectTopicDrillQuestions } from "../data/topicDrills";
+import { getDueReviews, readLearningProfile, scorePlacement, transitionAdaptiveSkill, writeLearningProfile, chooseAdaptiveDifficulty } from "../services/learningExperience";
 
 function isTypingTarget() {
   const el = document.activeElement;
@@ -106,6 +108,7 @@ export function Dashboard() {
           <div className="curriculum-accordion__body">{path.lessons.map((lesson, index) => { const complete = (state.progress[path.id] || []).includes(lesson.id); return <Link key={lesson.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className={`node-dot ${complete ? "is-complete" : ""}`}>{complete ? "✓" : index + 1}</span><span>{tr(lesson.title, lesson.titleVi)}</span><small>{complete ? t("completed") : lesson.time}</small></Link>; })}</div>
         </details>)}
       </section>
+      <StudentLearningContinuity />
       <section className="recent-ledger"><div className="section-head compact"><h2>{t("recentActivity")}</h2><Link to="/history">{t("openHistory")} →</Link></div>{state.history.length ? state.history.slice(0, 5).map((item) => <div className="studio-ledger-row" key={item.id}><span className="ledger-state">✓</span><div><b>{item.label}</b><small>{item.detail}</small></div><time>{new Date(item.date).toLocaleDateString()}</time></div>) : <Empty title={t("noActivity")}>{t("completeLesson")}</Empty>}</section>
       <StudentConnections />
       </div>
@@ -185,12 +188,11 @@ function StudentConnections() {
   const { t } = useSettings();
   const [error, setError] = useState("");
   const email = state.profile.email.trim().toLowerCase();
+  const studentSub = state.profile.id;
   const connections = (Array.isArray(state.parentStudentConnections)
     ? state.parentStudentConnections
     : []
-  ).filter(
-    (connection) => connection.studentEmail === email,
-  );
+  ).filter((connection) => connection.studentSub === studentSub || connection.studentEmail?.trim().toLowerCase() === email);
   const accounts = getStoredAccounts(state);
   const respond = async (id, status) => {
     const result = await respondToParentConnection(id, status);
@@ -298,6 +300,43 @@ function AdminDashboard({ state }) {
   );
 }
 
+function StudentLearningContinuity() {
+  const { preferences } = useSettings();
+  const tr = (en, vi) => preferences.language === "VI" ? vi : en;
+  const [profile, setProfile] = useState(readLearningProfile);
+  const [ratings, setRatings] = useState({});
+  const [diagnostic, setDiagnostic] = useState(false);
+  const save = (next) => { setProfile(next); writeLearningProfile(next); };
+  const skills = profile.skills || {};
+  const due = getDueReviews(skills);
+  const assessed = !!profile.placement;
+  const place = () => {
+    const responses = paths.map((path) => ({ topicId: path.id, correct: Number(ratings[path.id] || 0), total: 4 }));
+    const result = scorePlacement(responses);
+    const nextSkills = { ...skills };
+    result.topics.forEach((topic) => { nextSkills[topic.topicId] = { ...(nextSkills[topic.topicId] || {}), mastery: topic.weak ? "Needs Review" : "In Progress", accuracy: topic.accuracy, difficulty: topic.accuracy >= 75 ? 3 : 2, attempts: 0, dueAt: Date.now() }; });
+    save({ ...profile, skills: nextSkills, placement: { ...result, completedAt: Date.now() } });
+    setDiagnostic(false);
+  };
+  const masteryTopics = paths.map((path) => ({ path, skill: skills[path.id] || { mastery: "Unseen" } }));
+  const reviewItems = due.length ? due : masteryTopics.filter(({ skill }) => skill.mastery === "Needs Review");
+  const drills = masteryTopics.filter(({ skill }) => skill.mastery !== "Mastered");
+  const destinations = (reviewItems.length ? reviewItems : masteryTopics).slice(0, 5);
+  return <section className="curriculum-overview" aria-label={tr("Skill mastery and review", "Mức độ thành thạo và ôn tập")}>
+    <div className="section-head compact"><div><span className="eyebrow">{tr("KEEP LEARNING", "TIẾP TỤC HỌC")}</span><h2>{tr("Skill mastery", "Mức độ thành thạo")}</h2></div><span>{due.length} {tr("due for review", "chủ đề cần ôn")}</span></div>
+    <p className="muted">{tr("Your curriculum stays available. Practice adjusts with your recent answers and brings topics back when they need review.", "Lộ trình luôn sẵn sàng. Bài luyện tập điều chỉnh theo câu trả lời gần đây và đưa chủ đề cần ôn tập trở lại.")}</p>
+    {((!assessed && !profile.placementSkipped) || diagnostic) && <Card><div className="section-head compact"><div><h3>{tr("Optional placement check", "Đánh giá đầu vào tùy chọn")}</h3><p>{tr("Rate your confidence in each core topic from 0 (new) to 4 (confident). You can retake or skip this anytime.", "Tự đánh giá mỗi chủ đề từ 0 (mới bắt đầu) đến 4 (tự tin). Bạn có thể làm lại hoặc bỏ qua bất cứ lúc nào.")}</p></div>{(assessed || profile.placementSkipped) && <Button variant="secondary" onClick={() => setDiagnostic(false)}>{tr("Close", "Đóng")}</Button>}</div>
+      <div className="curriculum-accordion__body">{paths.map((path) => <label key={path.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0" }}>{tr(path.title, path.titleVi || path.title)}<select aria-label={`${path.title} confidence`} value={ratings[path.id] ?? 0} onChange={(event) => setRatings({ ...ratings, [path.id]: Number(event.target.value) })}>{[0,1,2,3,4].map((score) => <option key={score} value={score}>{score}</option>)}</select></label>)}</div><Button onClick={place}>{tr("Save placement", "Lưu đánh giá")}</Button>{!assessed && <Button variant="ghost" onClick={() => { save({ ...profile, placementSkipped: true }); setDiagnostic(false); }}>{tr("Skip", "Bỏ qua")}</Button>}
+    </Card>}
+    {assessed && <p role="status">{tr("Placement estimate", "Kết quả đánh giá")}: {profile.placement.accuracy}% · {tr("Weak areas", "Chủ đề cần củng cố")}: {profile.placement.weakAreas.length ? profile.placement.weakAreas.map((id) => paths.find((path) => path.id === id)?.title || id).join(", ") : tr("none identified", "chưa có")}. <button type="button" className="summary-toggle" onClick={() => setDiagnostic(true)}>{tr("Retake", "Làm lại")}</button></p>}
+    {!assessed && profile.placementSkipped && <button type="button" className="summary-toggle" onClick={() => setDiagnostic(true)}>{tr("Start placement check", "Bắt đầu đánh giá")}</button>}
+    <div className="curriculum-accordion__body">{masteryTopics.map(({ path, skill }) => { const lesson = path.lessons[0]; return <Link key={path.id} to={`/learning-paths/${path.id}/lessons/${lesson.id}`}><span className={`node-dot ${skill.mastery === "Mastered" ? "is-complete" : ""}`}>{skill.mastery === "Mastered" ? "✓" : "•"}</span><span>{tr(path.title, path.titleVi || path.title)}</span><small>{tr(skill.mastery, skill.mastery)}{skill.accuracy != null ? ` · ${skill.accuracy}%` : ""}</small></Link>; })}</div>
+    <div className="section-head compact" style={{ marginTop: 18 }}><h3>{due.length ? tr("Due for Review", "Đến hạn ôn tập") : tr("Adaptive practice", "Luyện tập thích ứng")}</h3><span>{due.length ? due.length : 5} {tr("topics", "chủ đề")}</span></div>
+    <div className="curriculum-accordion__body">{destinations.map(({ path, skill }) => <Link key={path.id} to={`/learning-paths/${path.id}/lessons/${path.lessons[0].id}`}><span className="node-dot">↻</span><span>{tr(path.title, path.titleVi || path.title)}</span><small>{tr(skill.mastery, skill.mastery)} · {tr("review now", "ôn tập ngay")}</small></Link>)}</div>
+    <div className="lesson-actions"><Button to="/learning-review/adaptive">{tr("Adaptive Drill · 5 questions", "Luyện tập thích ứng · 5 câu")}</Button><Button variant="secondary" to="/learning-review/mixed">{tr("Mixed Review · 5 questions", "Ôn tập tổng hợp · 5 câu")}</Button></div>
+  </section>;
+}
+
 export function LearningPaths() {
   const { preferences } = useSettings();
   const { state } = useDemo();
@@ -375,6 +414,43 @@ export function LearningPaths() {
       )}
     </>
   );
+}
+
+export function LearningReview() {
+  const { mode = "adaptive" } = useParams();
+  const { state } = useDemo();
+  const { preferences } = useSettings();
+  const adaptive = mode !== "mixed";
+  const [round, setRound] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [result, setResult] = useState(null);
+  const [answers, setAnswers] = useState(0);
+  const [completed, setCompleted] = useState(false);
+  const [profile, setProfile] = useState(readLearningProfile);
+  const pool = (state.questionBank || []).filter((question) => question.scope === "system" && question.status === "active");
+  const difficulty = chooseAdaptiveDifficulty(Object.values(profile.skills || {}).sort((a, b) => (a.dueAt || 0) - (b.dueAt || 0))[0] || {});
+  const questions = useMemo(() => {
+    const candidates = adaptive && pool.some((question) => Number.isFinite(Number(question.difficulty)))
+      ? pool.filter((question) => !Number.isFinite(Number(question.difficulty)) || Number(question.difficulty) === difficulty)
+      : pool;
+    return [...candidates].sort(() => Math.random() - 0.5).slice(0, 5);
+  }, [state.questionBank, mode, round]);
+  const question = questions[round];
+  const submit = async () => {
+    if (!question || selected === null || result) return;
+    try {
+      const choiceList = question.choices || question.options || [];
+      const checked = IS_AWS_MODE ? await workspaceMutations.checkPracticeQuestion(question.id, selected) : { correct: choiceList[selected] === question.correctAnswer, explanation: question.explanation || "" };
+      setResult(checked);
+      const topicId = question.topic || question.skill || question.subject || "mixed-review";
+      const nextProfile = { ...profile, skills: { ...(profile.skills || {}), [topicId]: transitionAdaptiveSkill(profile.skills?.[topicId] || {}, !!checked.correct) } };
+      setProfile(nextProfile); writeLearningProfile(nextProfile);
+    } catch (error) { setResult({ correct: false, explanation: error.message || "Could not check this question." }); }
+  };
+  const advance = () => { if (round >= 4) { setCompleted(true); return; } setAnswers((value) => value + 1); setRound((value) => value + 1); setSelected(null); setResult(null); };
+  return <><Link className="back-link" to="/">← Dashboard</Link><section className="path-hero studio-path-hero"><div><span className="eyebrow">{adaptive ? "ADAPTIVE DRILL" : "MIXED REVIEW"}</span><h1>{adaptive ? "Practice at your pace." : "Connect skills across topics."}</h1><p>{adaptive ? "Five active System Bank questions, selected near your current difficulty." : "Five active System Bank questions sampled across available topics."}</p></div><div className="path-hero-action"><strong className="studio-mono studio-path-percent">{Math.min(answers + 1, 5)} / 5</strong><span>{adaptive ? `DIFFICULTY ${difficulty}` : "MIXED TOPICS"}</span><div className="studio-progress"><i style={{ width: `${Math.min(answers, 5) * 20}%` }} /></div></div></section>
+    {completed ? <Card><Empty title="Session complete">Your skill mastery and review schedule have been updated.</Empty><Button to="/">Return to dashboard</Button></Card> : question ? <Card><div className="lesson-question"><h2>{question.question || question.prompt || question.title}</h2><small>{question.topic || question.skill || question.subject || "Core skill"}</small></div><div className="lesson-workspace__options">{(question.choices || question.options || []).slice(0, 4).map((choice, index) => <button type="button" key={index} className="lesson-workspace__option" aria-pressed={selected === index} disabled={!!result} onClick={() => setSelected(index)}><kbd>{index + 1}</kbd><span>{typeof choice === "string" ? choice : choice.text}</span></button>)}</div>{result && <div className={`lesson-feedback ${result.correct ? "is-correct" : "is-incorrect"}`} role="status"><b>{result.correct ? "Correct" : "Review this answer"}</b><p>{result.explanation}</p></div>}<Button disabled={selected === null && !result} onClick={result ? advance : submit}>{result ? round >= 4 ? "Finish session" : "Next question →" : "Check answer"}</Button></Card> : <Card><Empty title="No active System Bank questions">Return later when your System Bank has active questions for practice.</Empty></Card>}
+    <p className="muted">{preferences.language === "VI" ? "Tiến độ phiên luyện tập được lưu trong hồ sơ học tập trên thiết bị." : "Session answers update your device’s learning profile and review schedule."}</p></>;
 }
 export function PathDetail() {
   const { preferences } = useSettings();
@@ -463,6 +539,42 @@ export function Lesson() {
   const [completing, setCompleting] = useState(false);
   const [checkResult, setCheckResult] = useState(null);
   const [checking, setChecking] = useState(false);
+  const [drillRound, setDrillRound] = useState(0);
+  const [drillShuffle, setDrillShuffle] = useState(0);
+  const [drillSelected, setDrillSelected] = useState(null);
+  const [drillResult, setDrillResult] = useState(null);
+  const [drillChecking, setDrillChecking] = useState(false);
+  const [drillAnswered, setDrillAnswered] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(`topic-drill:${id}:${lessonId}`) || "[]"); } catch { return []; }
+  });
+  const [learningProfile, setLearningProfile] = useState(readLearningProfile);
+  const currentSkill = learningProfile.skills?.[id] || {};
+  const [drillMastered, setDrillMastered] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(`topic-drill-mastered:${id}:${lessonId}`) || "[]"); } catch { return []; }
+  });
+  const systemQuestions = (state.questionBank || []).filter((question) => question.scope === "system" && question.status === "active");
+  const drillQuestions = useMemo(() => selectTopicDrillQuestions({ questions: systemQuestions, path, lesson, locale: preferences.language === "VI" ? "VI" : "EN", difficulty: chooseAdaptiveDifficulty(currentSkill), answeredIds: drillAnswered, size: 8 }), [state.questionBank, id, lessonId, preferences.language, drillAnswered, drillShuffle, currentSkill.difficulty]);
+  const drillQuestion = drillQuestions[drillRound % Math.max(1, drillQuestions.length)];
+  const submitDrill = async () => {
+    if (!drillQuestion || drillSelected === null || drillChecking || drillResult) return;
+    setDrillChecking(true);
+    try {
+      const result = IS_AWS_MODE
+        ? await workspaceMutations.checkPracticeQuestion(drillQuestion.id, drillSelected)
+        : { correct: (drillQuestion.choices || drillQuestion.options || [])[drillSelected] === drillQuestion.correctAnswer, correctAnswer: (drillQuestion.choices || drillQuestion.options || []).indexOf(drillQuestion.correctAnswer), explanation: drillQuestion.explanation || "" };
+      setDrillResult(result);
+      const nextSkill = transitionAdaptiveSkill(currentSkill, !!result.correct);
+      const nextProfile = { ...learningProfile, skills: { ...(learningProfile.skills || {}), [id]: nextSkill } };
+      setLearningProfile(nextProfile);
+      writeLearningProfile(nextProfile);
+      if (result.correct) {
+        const mastered = [...new Set([...drillMastered, drillQuestion.id])];
+        setDrillMastered(mastered);
+        localStorage.setItem(`topic-drill-mastered:${id}:${lessonId}`, JSON.stringify(mastered));
+      }
+    } catch (error) { setCompletionError(error.message || "Could not check this practice question."); }
+    finally { setDrillChecking(false); }
+  };
   const submissionScrollY = useRef(null);
   const selected = answers[lessonId]?.selected ?? null;
   const submitted = answers[lessonId]?.submitted ?? false;
@@ -490,6 +602,11 @@ export function Lesson() {
         ? await workspaceMutations.checkLesson(lessonId, selected)
         : await checkDemoAnswer("lessonChecks", lessonId, selected);
       setCheckResult(result);
+      const profileNow = readLearningProfile();
+      const nextSkill = transitionAdaptiveSkill(profileNow.skills?.[id] || {}, !!result.correct);
+      const nextProfile = { ...profileNow, skills: { ...(profileNow.skills || {}), [id]: nextSkill } };
+      setLearningProfile(nextProfile);
+      writeLearningProfile(nextProfile);
       setAnswers((a) => ({ ...a, [lessonId]: { ...a[lessonId], submitted: true } }));
     } catch (error) {
       setCompletionError(error.message || "Could not check this answer.");
@@ -588,6 +705,19 @@ export function Lesson() {
             {lesson.code && <div className="lesson-example"><span className="eyebrow">WORKED EXAMPLE</span><pre><code>{lesson.code}</code></pre></div>}
           <CodeExerciseWorkspace exerciseId={`${id}:${lesson.id}`} prompt={`${lesson.title}: ${lesson.content}`} initialCode={lesson.code} language={id === "html-css" ? (lesson.id.includes("css") || lesson.id.includes("layout") || lesson.id.includes("responsive") ? "css" : "html") : id === "python" ? "python" : id === "javascript" ? "javascript" : "logic"} context={{ pathId: id, lessonId: lesson.id, lessonTitle: lesson.title, topic: lesson.title }} onComplete={(value) => completePractice(value)} />
             <div className="lesson-formula-callout"><span className="eyebrow">FORMULA / REMEMBER</span><p>{preferences.language === "VI" ? (lesson.formulaVi || lesson.contentVi || lesson.content) : (lesson.formula || lesson.content)}</p></div>
+            <section className="lesson-topic-drill" aria-label="Topic drill">
+              <div className="lesson-pane-heading"><span className="eyebrow">03 / EXTRA PRACTICE</span><span className="studio-mono">TOPIC DRILL</span></div>
+              <h2>{preferences.language === "VI" ? "Luyện tập thêm theo chủ đề" : "Topic Drill / Extra Practice"}</h2>
+              {drillQuestion ? <>
+                <p>{drillAnswered.length} {preferences.language === "VI" ? "câu đã thử" : "answered"} · {drillMastered.length} {preferences.language === "VI" ? "đã nắm vững" : "mastered"} · {drillQuestions.length} {preferences.language === "VI" ? "câu trong bộ này" : "in this set"}</p>
+                <div className="lesson-question"><h3>{drillQuestion.question || drillQuestion.prompt || drillQuestion.title}</h3></div>
+                <div className="lesson-workspace__options">{(drillQuestion.choices || drillQuestion.options || []).slice(0, 4).map((choice, i) => <button type="button" key={`${i}-${choice}`} className="lesson-workspace__option" aria-pressed={drillSelected === i} disabled={!!drillResult || drillChecking} onClick={() => setDrillSelected(i)}><kbd>{i + 1}</kbd><span>{typeof choice === "string" ? choice : choice.text}</span></button>)}</div>
+                {drillResult && <div className={`lesson-feedback ${drillResult.correct ? "is-correct" : "is-incorrect"}`} role="status"><b>{drillResult.correct ? "Correct" : "Review this answer"}</b><p>{drillResult.explanation}</p></div>}
+                <button type="button" className="lesson-workspace__submit" disabled={drillSelected === null || drillChecking || !!drillResult} onClick={submitDrill}>{drillChecking ? "CHECKING…" : "CHECK ANSWER"}</button>
+                {drillResult && <button type="button" className="lesson-workspace__submit" onClick={() => { const next = [...new Set([...drillAnswered, drillQuestion.id])]; setDrillAnswered(next); localStorage.setItem(`topic-drill:${id}:${lessonId}`, JSON.stringify(next)); setDrillSelected(null); setDrillResult(null); setDrillRound((value) => value + 1); }}>Next question →</button>}
+                <button type="button" className="summary-toggle" onClick={() => { setDrillShuffle((value) => value + 1); setDrillRound(0); setDrillSelected(null); setDrillResult(null); }}>New set / shuffle</button>
+              </> : <p role="status">{systemQuestions.length ? "You have answered all matching active questions. Choose New set / shuffle after the bank changes to refresh." : "No active System Bank questions match this topic and language yet."}</p>}
+            </section>
           </section>
           <section className="lesson-workspace__practice" aria-label="Interactive practice">
             <div className="lesson-pane-heading"><span className="eyebrow">02 / KNOWLEDGE CHECK</span><span className="studio-mono">01 QUESTION</span></div>

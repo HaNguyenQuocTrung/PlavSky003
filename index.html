@@ -1,6 +1,23 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>
+      (() => {
+        try {
+          const stored = JSON.parse(localStorage.getItem("plavsky-ui-preferences") || "null");
+          const theme = ["dark", "light"].includes(stored?.theme)
+            ? stored.theme
+            : stored?.theme === "auto"
+              ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+              : "dark";
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+        } catch {
+          document.documentElement.dataset.theme = "dark";
+          document.documentElement.style.colorScheme = "dark";
+        }
+      })();
+    </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0E2A6E" />

@@ -7,7 +7,7 @@ import { createProgressRepository } from "../../src/repositories/progressReposit
 import { createConnectionRepository } from "../../src/repositories/connectionRepository";
 import { createFeedbackRepository } from "../../src/repositories/feedbackRepository";
 import { createNotificationRepository } from "../../src/repositories/notificationRepository";
-import { fetchAllPages, fetchSubmissionHistory, hydrateWorkspaceRepositories, invalidateSubmissionHistory, persistWorkspaceRepositories } from "../../src/services/workspaceRepository";
+import { fetchAllPages, fetchSubmissionHistory, hydrateWorkspaceRepositories, invalidateSubmissionHistory, normalizeParentConnections, persistWorkspaceRepositories } from "../../src/services/workspaceRepository";
 
 function memoryStorage() {
   const values = new Map();
@@ -19,6 +19,13 @@ function memoryStorage() {
 }
 
 describe("cursor hydration failures", () => {
+  it("keeps Student-side AWS connection records visible without email/account hydration", () => {
+    const [connection] = normalizeParentConnections([
+      { connectionId: "connection-1", parentSub: "parent-sub", studentSub: "student-sub", parentName: "Parent Name", status: "pending", createdAt: "2026-12-01T00:00:00.000Z" },
+    ], { id: "student-sub", email: "student@example.test", role: "Student" });
+    expect(connection).toMatchObject({ id: "connection-1", parentEmail: "parent-sub", studentEmail: "student@example.test", parentName: "Parent Name", status: "pending", requestedAt: "2026-12-01T00:00:00.000Z" });
+  });
+
   it("propagates history-fetch failures instead of converting them to empty arrays", async () => {
     const client = { get: vi.fn().mockRejectedValue(new Error("History service unavailable")) };
     await expect(fetchAllPages("/api/v1/assignments/a1/submissions/s1/history", client)).rejects.toThrow("History service unavailable");

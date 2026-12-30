@@ -15,6 +15,8 @@ const blankQuestion = {
   topic: "",
   difficulty: "Easy",
   tags: [],
+  scope: "teacher",
+  locale: "EN",
 };
 const types = ["Multiple Choice", "True / False", "Short Answer"];
 const difficulties = ["Easy", "Medium", "Hard"];
@@ -66,7 +68,7 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
       );
       return;
     }
-    if (result.success) setNotice(t("Question saved.", "Đã lưu câu hỏi."));
+    if (result.success) setNotice(form.scope === "system" ? t("Question submitted to the System Bank for Admin review.", "Câu hỏi đã được gửi đến Ngân hàng hệ thống để Quản trị viên xét duyệt.") : t("Question saved.", "Đã lưu câu hỏi."));
   };
   const correctAnswerLabel =
     form.type === "Short Answer" ? t("Accepted answer", "Đáp án được chấp nhận") : t("Correct answer", "Đáp án đúng");
@@ -144,6 +146,17 @@ function QuestionEditor({ initialQuestion, onSave, onCancel }) {
               {difficulties.map((difficulty) => (
                 <option key={difficulty}>{difficulty}</option>
               ))}
+            </select>
+          </label>
+          <label>{t("Save location", "Nơi lưu")}
+            <select value={form.scope || "teacher"} onChange={(event) => change("scope", event.target.value)}>
+              <option value="teacher">{t("My Teacher Bank", "Ngân hàng của tôi")}</option>
+              <option value="system">{t("System Bank (submit for review)", "Ngân hàng hệ thống (gửi để xét duyệt)")}</option>
+            </select>
+          </label>
+          <label>{t("Language", "Ngôn ngữ")}
+            <select value={form.locale || "EN"} onChange={(event) => change("locale", event.target.value)}>
+              <option value="EN">English</option><option value="VI">Tiếng Việt</option>
             </select>
           </label>
           <label>
@@ -311,6 +324,8 @@ function QuestionCard({
   onEdit,
   onArchive,
   admin = false,
+  onReview,
+  canManage = true,
 }) {
   const t = useUiText();
   return (
@@ -318,7 +333,7 @@ function QuestionCard({
       <div className="admin-record-heading">
         <span className="badge">{question.type}</span>
         <span className={`feedback-status ${question.archived ? "closed" : "resolved"}`}>
-          {question.archived ? t("Archived", "Đã lưu trữ") : t("Active", "Đang hoạt động")}
+          {question.archived ? t("Archived", "Đã lưu trữ") : question.status === "pending_review" ? t("Pending review", "Chờ xét duyệt") : t("Active", "Đang hoạt động")}
         </span>
       </div>
       <h2>{question.question}</h2>
@@ -353,30 +368,39 @@ function QuestionCard({
         <span>{t("Updated", "Đã cập nhật")} {new Date(question.updatedAt).toLocaleString()}</span>
       </div>
       <div className="question-bank-actions">
-        <Button type="button" variant="secondary" onClick={() => onEdit(question)}>
+        {admin && question.status === "pending_review" && <>
+          <Button type="button" onClick={() => onReview?.(question, "approve")}>{t("Approve to System Bank", "Duyệt vào Ngân hàng hệ thống")}</Button>
+          <Button type="button" variant="ghost" onClick={() => onReview?.(question, "reject")}>{t("Reject", "Từ chối")}</Button>
+        </>}
+        {canManage && <Button type="button" variant="secondary" onClick={() => onEdit(question)}>
           {t("Edit", "Chỉnh sửa")}
-        </Button>
-        <Button
+        </Button>}
+        {canManage && <Button
           type="button"
           variant="ghost"
           onClick={() => onArchive(question, !question.archived)}
         >
           {question.archived ? t("Restore", "Khôi phục") : t("Archive", "Lưu trữ")}
-        </Button>
+        </Button>}
       </div>
     </Card>
   );
 }
 
-function BankList({ questions, isAdmin, onEdit, onArchive }) {
+function BankList({ questions, isAdmin, onEdit, onArchive, onReview, canManageQuestion }) {
   const t = useUiText();
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("All");
+  const [grade, setGrade] = useState("All");
+  const [scope, setScope] = useState("All");
+  const [page, setPage] = useState(1);
   const [type, setType] = useState("All");
   const [difficulty, setDifficulty] = useState("All");
   const [status, setStatus] = useState("All");
+  const [locale, setLocale] = useState("EN");
   const [sort, setSort] = useState("updated");
   const subjects = [...new Set(questions.map((question) => question.subject))].sort();
+  const grades = [...new Set(questions.map((question) => question.grade || question.level).filter(Boolean))].sort();
   const filtered = useMemo(() => {
     const result = questions.filter((question) => {
       const searchable = [
@@ -390,9 +414,12 @@ function BankList({ questions, isAdmin, onEdit, onArchive }) {
       return (
         searchable.includes(query.trim().toLowerCase()) &&
         (subject === "All" || question.subject === subject) &&
+        (grade === "All" || (question.grade || question.level) === grade) &&
+        (scope === "All" || (question.scope || "teacher") === scope) &&
         (type === "All" || question.type === type) &&
         (difficulty === "All" || question.difficulty === difficulty) &&
         (status === "All" || (status === "Archived") === question.archived)
+        && (locale === "All" || (question.locale || "EN") === locale)
       );
     });
     return result.sort((a, b) => {
@@ -400,7 +427,10 @@ function BankList({ questions, isAdmin, onEdit, onArchive }) {
       const dateKey = sort === "created" ? "createdAt" : "updatedAt";
       return new Date(b[dateKey]).getTime() - new Date(a[dateKey]).getTime();
     });
-  }, [questions, query, subject, type, difficulty, status, sort]);
+  }, [questions, query, subject, grade, scope, type, difficulty, status, locale, sort]);
+  const pageSize = 25;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
   return (
     <>
       <div className="admin-filters question-bank-filters">
@@ -417,6 +447,22 @@ function BankList({ questions, isAdmin, onEdit, onArchive }) {
           <select value={subject} onChange={(event) => setSubject(event.target.value)}>
             <option value="All">{t("All", "Tất cả")}</option>
             {subjects.map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        <label>{t("Language", "Ngôn ngữ")}
+          <select value={locale} onChange={(event) => { setLocale(event.target.value); setPage(1); }}>
+            <option value="EN">English</option><option value="VI">Tiếng Việt</option><option value="All">{t("All languages", "Tất cả ngôn ngữ")}</option>
+          </select>
+        </label>
+        <label>{t("Grade", "Khối lớp")}
+          <select value={grade} onChange={(event) => { setGrade(event.target.value); setPage(1); }}>
+            <option value="All">{t("All", "Tất cả")}</option>{grades.map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        <label>{t("Scope", "Phạm vi")}
+          <select value={scope} onChange={(event) => { setScope(event.target.value); setPage(1); }}>
+            <option value="All">{t("All", "Tất cả")}</option>
+            <option value="teacher">{t("Teacher", "Giáo viên")}</option><option value="system">{t("System", "Hệ thống")}</option>
           </select>
         </label>
         <label>{t("Type", "Loại")}
@@ -454,17 +500,24 @@ function BankList({ questions, isAdmin, onEdit, onArchive }) {
         </Card>
       ) : (
         <div className="admin-record-list">
-          {filtered.map((question) => (
+          {visible.map((question) => (
             <QuestionCard
               key={question.id}
               question={question}
               admin={isAdmin}
               onEdit={onEdit}
               onArchive={onArchive}
+              onReview={onReview}
+              canManage={canManageQuestion ? canManageQuestion(question) : true}
             />
           ))}
         </div>
       )}
+      {filtered.length > pageSize && <div className="question-bank-actions" aria-label={t("Question pages", "Trang câu hỏi")}>
+        <Button type="button" variant="secondary" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>{t("Previous", "Trước")}</Button>
+        <span>{t("Page", "Trang")} {page} / {pageCount}</span>
+        <Button type="button" variant="secondary" disabled={page >= pageCount} onClick={() => setPage((value) => value + 1)}>{t("Next", "Tiếp")}</Button>
+      </div>}
     </>
   );
 }
@@ -482,20 +535,20 @@ export function TeacherQuestionBank() {
   } = useDemo();
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
-  if (!state.authenticated || state.profile.role !== "Teacher")
+  if (!state.authenticated || !["Teacher", "Student"].includes(state.profile.role))
     return <Navigate to="/dashboard" replace />;
-  const email = state.profile.email?.trim().toLowerCase();
+  const studentView = state.profile.role === "Student";
   const allQuestions = Array.isArray(state.questionBank) ? state.questionBank : [];
-  const questions = allQuestions.filter(
-    (question) => question.creator?.email === email,
-  );
+  const questions = allQuestions.filter((question) => studentView
+    ? question.scope === "system" && question.status === "active"
+    : question.ownerSub === state.profile.id || question.scope === "system");
   const save = async (value) => {
     const result = await (editing && !editing.new
       ? updateBankQuestion(editing.id, value)
       : createBankQuestion(value));
     if (result.success) {
       setEditing(null);
-      setMessage(editing ? t("Question changes saved.", "Đã lưu thay đổi câu hỏi.") : t("Question created.", "Đã tạo câu hỏi."));
+      setMessage(editing ? t("Question changes saved.", "Đã lưu thay đổi câu hỏi.") : value.scope === "system" ? t("Question submitted to the System Bank for Admin review.", "Câu hỏi đã được gửi đến Ngân hàng hệ thống để Quản trị viên xét duyệt.") : t("Question created.", "Đã tạo câu hỏi."));
     }
     return result;
   };
@@ -515,11 +568,11 @@ export function TeacherQuestionBank() {
     <>
       <div className="page-title">
         <div>
-          <span className="eyebrow">{t("TEACHER WORKSPACE", "KHÔNG GIAN GIÁO VIÊN")}</span>
-          <h1>{t("Question Bank", "Ngân hàng câu hỏi")}</h1>
-          <p>{t("Create reusable questions for future classroom assignments.", "Tạo câu hỏi có thể tái sử dụng cho các bài tập trên lớp.")}</p>
+          <span className="eyebrow">{studentView ? t("STUDENT WORKSPACE", "KHÔNG GIAN HỌC SINH") : t("TEACHER WORKSPACE", "KHÔNG GIAN GIÁO VIÊN")}</span>
+          <h1>{studentView ? t("Practice Question Bank", "Ngân hàng câu hỏi luyện tập") : t("Question Bank", "Ngân hàng câu hỏi")}</h1>
+          <p>{studentView ? t("Browse active questions from the System Bank.", "Xem câu hỏi đang hoạt động trong Ngân hàng hệ thống.") : t("Create reusable questions for future classroom assignments.", "Tạo câu hỏi có thể tái sử dụng cho các bài tập trên lớp.")}</p>
         </div>
-        {!editing && (
+        {!studentView && !editing && (
           <Button onClick={() => { setMessage(""); setEditing({ new: true }); }}>
             {t("Create question", "Tạo câu hỏi")}
           </Button>
@@ -541,12 +594,13 @@ export function TeacherQuestionBank() {
         />
       )}
       <div className="section-head compact question-bank-list-head">
-        <h2>{t("Your questions", "Câu hỏi của bạn")} ({questions.length})</h2>
+        <h2>{studentView ? t("System Bank", "Ngân hàng hệ thống") : t("Your questions", "Câu hỏi của bạn")} ({questions.length})</h2>
       </div>
       <BankList
         questions={questions}
         onEdit={setEditing}
         onArchive={archive}
+        canManageQuestion={(question) => !studentView && question.ownerSub === state.profile.id}
       />
     </>
   );
@@ -554,7 +608,7 @@ export function TeacherQuestionBank() {
 
 export function AdminQuestionBankManager() {
   const t = useUiText();
-  const { state, updateBankQuestion, setBankQuestionArchived } = useDemo();
+  const { state, updateBankQuestion, setBankQuestionArchived, reviewBankQuestion } = useDemo();
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
   const questions = Array.isArray(state.questionBank) ? state.questionBank : [];
@@ -578,6 +632,10 @@ export function AdminQuestionBankManager() {
     const result = await setBankQuestionArchived(question.id, archived);
     setMessage(result.error || (archived ? t("Question archived.", "Đã lưu trữ câu hỏi.") : t("Question restored.", "Đã khôi phục câu hỏi.")));
   };
+  const review = async (question, decision) => {
+    const result = await reviewBankQuestion(question.id, decision);
+    setMessage(result.error || (decision === "approve" ? t("Question approved and published to the System Bank.", "Câu hỏi đã được duyệt và đăng lên Ngân hàng hệ thống.") : t("Question rejected.", "Câu hỏi đã bị từ chối.")));
+  };
   return (
     <section className="question-bank-admin-section">
       <div className="section-head compact">
@@ -600,6 +658,7 @@ export function AdminQuestionBankManager() {
         isAdmin
         onEdit={setEditing}
         onArchive={archive}
+        onReview={review}
       />
     </section>
   );

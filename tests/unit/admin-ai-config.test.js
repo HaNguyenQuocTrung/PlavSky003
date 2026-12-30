@@ -30,6 +30,7 @@ describe("Admin Default AI configuration", () => {
   });
 
   it("uses a persisted allowlisted model and enabled flag", async () => {
+    process.env.GEMINI_API_KEY = "";
     const send = vi.fn().mockResolvedValue({ Item: { enabled: false, model: "gemini-2.5-flash" } });
     const config = await readAIConfig({ send });
     expect(config).toMatchObject({ enabled: false, model: "gemini-2.5-flash", source: "dynamodb", configured: false });
@@ -42,6 +43,7 @@ describe("Admin Default AI configuration", () => {
   });
 
   it("enforces Admin authorization using the authoritative account loaded by the API handler", async () => {
+    process.env.GEMINI_API_KEY = "";
     const studentClient = { send: vi.fn().mockResolvedValue({ Item: { role: "Student", status: "active", cognitoSub: "student-1" } }) };
     const event = { requestContext: { http: { method: "GET" }, authorizer: { jwt: { claims: { sub: "student-1" } } } }, rawPath: "/api/v1/admin/ai-config" };
     const denied = await createHandler({ client: studentClient })(event);

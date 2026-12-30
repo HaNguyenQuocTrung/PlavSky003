@@ -3,6 +3,7 @@ import { appConfig, assertAwsConfiguration } from "../config/appMode";
 const STORAGE_KEY = "plavsky:cognito-session";
 const PKCE_KEY = "plavsky:cognito-pkce";
 const endpoint = () => `https://cognito-idp.${appConfig.cognitoRegion}.amazonaws.com/`;
+const frontendBaseUrl = () => String(import.meta.env.VITE_FRONTEND_BASE_URL || window.location.origin).trim().replace(/\/+$/, "");
 const base64Url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const randomString = (length = 64) => base64Url(crypto.getRandomValues(new Uint8Array(length))).slice(0, length);
 const decodeJwt = (token) => { try { return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch { return {}; } };
@@ -52,6 +53,10 @@ export async function signOutCognito() {
     try { await cognitoRequest("GlobalSignOut", { AccessToken: session.accessToken }); } catch { /* Local sign-out must still complete. */ }
   }
   saveSession(null);
+  sessionStorage.removeItem(PKCE_KEY);
+  const logoutUri = `${frontendBaseUrl()}/login`;
+  const logoutUrl = `${appConfig.cognitoDomain}/logout?client_id=${encodeURIComponent(appConfig.cognitoClientId)}&logout_uri=${encodeURIComponent(logoutUri)}`;
+  window.location.assign(logoutUrl);
 }
 
 export async function startHostedUi(provider = "Google") {
@@ -60,18 +65,20 @@ export async function startHostedUi(provider = "Google") {
   const challenge = base64Url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   const state = randomString(32);
   sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state }));
-  const redirect = `${window.location.origin}/login`;
-  const domain = `https://${appConfig.cognitoDomain}`;
+  const redirect = `${frontendBaseUrl()}/login`;
+  const domain = appConfig.cognitoDomain;
   const url = new URL(`${domain}/oauth2/authorize`);
-  url.search = new URLSearchParams({ client_id: appConfig.cognitoClientId, response_type: "code", scope: "openid email profile", redirect_uri: redirect, identity_provider: provider, code_challenge_method: "S256", code_challenge: challenge, state }).toString();
+  const params = new URLSearchParams({ client_id: appConfig.cognitoClientId, response_type: "code", scope: "openid email profile", redirect_uri: redirect, identity_provider: provider, code_challenge_method: "S256", code_challenge: challenge, state });
+  if (provider === "Google") params.set("prompt", "select_account");
+  url.search = params.toString();
   window.location.assign(url.toString());
 }
 export async function completeHostedUiCallback() {
   const params = new URLSearchParams(window.location.search); const code = params.get("code"); if (!code) return null;
   const saved = JSON.parse(sessionStorage.getItem(PKCE_KEY) || "null");
   if (!saved || params.get("state") !== saved.state) throw new Error("Cognito OAuth state validation failed.");
-  const redirect = `${window.location.origin}/login`;
-  const domain = `https://${appConfig.cognitoDomain}`;
+  const redirect = `${frontendBaseUrl()}/login`;
+  const domain = appConfig.cognitoDomain;
   const response = await fetch(`${domain}/oauth2/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", client_id: appConfig.cognitoClientId, code, redirect_uri: redirect, code_verifier: saved.verifier }) });
   const tokens = await response.json(); if (!response.ok) throw new Error(tokens.error_description || "Cognito OAuth token exchange failed.");
   const session = normalizedSession(tokens); saveSession(session); sessionStorage.removeItem(PKCE_KEY); window.history.replaceState({}, "", window.location.pathname); return session;

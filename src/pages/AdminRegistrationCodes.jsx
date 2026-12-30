@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Button, Card, Empty } from "../components/UI";
 import { useDemo } from "../context/DemoContext";
@@ -16,23 +16,35 @@ export default function AdminRegistrationCodes() {
   const t = useUiText();
   const {
     state,
+    loadTeacherRegistrationCodes,
     createTeacherRegistrationCode,
     revokeTeacherRegistrationCode,
+    deleteTeacherRegistrationCode,
   } = useDemo();
   const [expiresOn, setExpiresOn] = useState("");
   const [maxUses, setMaxUses] = useState("1");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [generatedCode, setGeneratedCode] = useState("");
   const [copied, setCopied] = useState("");
+  const [loadingCodes, setLoadingCodes] = useState(true);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve(loadTeacherRegistrationCodes()).catch((loadError) => {
+      if (active) setError(loadError.message || "Registration codes could not be loaded.");
+    }).finally(() => { if (active) setLoadingCodes(false); });
+    return () => { active = false; };
+  }, [loadTeacherRegistrationCodes]);
   if ((state.profile.role || "Student") !== "Admin")
     return <Navigate to="/dashboard" replace />;
   const codes = Array.isArray(state.teacherRegistrationCodes)
-    ? state.teacherRegistrationCodes
+    ? [...state.teacherRegistrationCodes].filter(Boolean).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
     : [];
   const createCode = async (event) => {
     event.preventDefault();
     setError("");
     setNotice("");
+    setGeneratedCode("");
     const result = await createTeacherRegistrationCode({
       expiresOn,
       maxUses: Number(maxUses),
@@ -43,6 +55,7 @@ export default function AdminRegistrationCodes() {
     }
     setExpiresOn("");
     setMaxUses("1");
+    setGeneratedCode(result.code || "");
     setNotice(t("Registration code created.", "Đã tạo mã đăng ký."));
   };
   const copyCode = async (code) => {
@@ -78,8 +91,8 @@ export default function AdminRegistrationCodes() {
           <h1>{t("Teacher Registration Codes", "Mã đăng ký giáo viên")}</h1>
           <p>
             {t(
-              "Create and manage codes required for Teacher demo registration.",
-              "Tạo và quản lý mã cần thiết để đăng ký tài khoản giáo viên bản demo.",
+              "Create and manage codes required for Teacher registration.",
+              "Tạo và quản lý mã cần thiết để đăng ký tài khoản giáo viên.",
             )}
           </p>
         </div>
@@ -88,8 +101,8 @@ export default function AdminRegistrationCodes() {
         <h2>{t("Create a registration code", "Tạo mã đăng ký")}</h2>
         <p className="muted">
           {t(
-            "Codes are stored in this browser only. They are not secure and do not provide production authorization.",
-            "Mã chỉ được lưu trong trình duyệt này. Chúng không an toàn và không cấp quyền cho môi trường thực tế.",
+            "Codes are single use by design and can be revoked or deleted at any time.",
+            "Mã được thiết kế cho mục đích đăng ký và có thể thu hồi hoặc xóa bất cứ lúc nào.",
           )}
         </p>
         <form onSubmit={createCode}>
@@ -117,12 +130,13 @@ export default function AdminRegistrationCodes() {
         </form>
         {error && <p className="form-error">{error}</p>}
         {notice && <p className="form-success">{notice}</p>}
+        {generatedCode && <p className="form-success">{t("Share this registration code now; it is shown only once:", "Hãy chia sẻ mã đăng ký này ngay; mã chỉ hiển thị một lần:")} <code>{generatedCode}</code></p>}
       </Card>
       <section className="registration-code-list">
         <div className="section-head compact">
           <h2>{t("Generated codes", "Mã đã tạo")}</h2>
         </div>
-        {codes.length === 0 ? (
+        {loadingCodes ? <Card><p>{t("Loading registration codes…", "Đang tải mã đăng ký…")}</p></Card> : codes.length === 0 ? (
           <Card>
             <Empty
               title={t(
@@ -131,8 +145,8 @@ export default function AdminRegistrationCodes() {
               )}
             >
               {t(
-                "Generate a code to allow Teacher demo registration.",
-                "Tạo mã để cho phép đăng ký tài khoản giáo viên bản demo.",
+                "Generate a code to allow Teacher registration.",
+                "Tạo mã để cho phép đăng ký tài khoản giáo viên.",
               )}
             </Empty>
           </Card>
@@ -142,7 +156,7 @@ export default function AdminRegistrationCodes() {
             return (
               <Card className="registration-code-card" key={code.id}>
                 <div className="registration-code-header">
-                  <code>{code.code}</code>
+                  <code title={t("Stored code identifier", "Mã định danh đã lưu")}>{code.codeHash || code.code}</code>
                   <span className={`classroom-state ${status.toLowerCase()}`}>
                     {t(
                       status,
@@ -168,12 +182,6 @@ export default function AdminRegistrationCodes() {
                   </span>
                 </div>
                 <div className="registration-code-actions">
-                  <Button
-                    variant="secondary"
-                    onClick={() => copyCode(code.code)}
-                  >
-                    {t("Copy code", "Sao chép mã")}
-                  </Button>
                   {status === "Active" && (
                     <Button
                       variant="ghost"
@@ -192,6 +200,12 @@ export default function AdminRegistrationCodes() {
                       {t("Revoke", "Thu hồi")}
                     </Button>
                   )}
+                  <Button variant="danger" onClick={async () => {
+                    if (!globalThis.confirm(t("Delete this registration code? This cannot be undone.", "Xóa mã đăng ký này? Không thể hoàn tác."))) return;
+                    const result = await deleteTeacherRegistrationCode(code.id);
+                    if (result.error) setError(result.error);
+                    else setNotice(t("Registration code deleted.", "Đã xóa mã đăng ký."));
+                  }}>{t("Delete", "Xóa")}</Button>
                 </div>
                 {code.usages?.length > 0 && (
                   <details className="registration-code-usages">

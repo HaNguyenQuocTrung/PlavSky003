@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { GetCommand, PutCommand, QueryCommand, UpdateCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { AdminDisableUserCommand, AdminEnableUserCommand, AdminDeleteUserCommand, AdminUserGlobalSignOutCommand } from "@aws-sdk/client-cognito-identity-provider";
 import { requireRole } from "../lib/auth.js";
 import { successResponse, errorResponse } from "../lib/response.js";
 import { sanitizePayload, validatePaginationLimit, validateRole, ValidationError } from "../lib/validation.js";
@@ -8,6 +9,22 @@ import { createAdminAuditEvent } from "./audit.js";
 
 const profileKey = (sub) => ({ PK: `ACCOUNT#${sub}`, SK: "PROFILE" });
 const clean = ({ PK, SK, roleStatusPK, roleStatusSK, classroomEnrollmentCount, assignmentSubmissionCount, ...account }) => account;
+const normalizeEmail = (value) => String(value || "").trim().toLowerCase();
+const superAdminEmails = () => new Set(["hatrung25112004@gmail.com", ...(process.env.SUPERADMIN_EMAILS || "").split(",")].map(normalizeEmail).filter(Boolean));
+const isSuperAdmin = (account) => superAdminEmails().has(normalizeEmail(account?.email));
+const adminLevel = (account) => isSuperAdmin(account) ? "SuperAdmin" : account?.role === "Admin" ? "Admin" : null;
+
+function forbidden(message) { return errorResponse("FORBIDDEN", message, { statusCode: 403 }); }
+function assertAccountActionAllowed({ actor, target, actorSub, targetSub, action }) {
+  if (actorSub === targetSub) throw Object.assign(new Error(`You cannot ${action} your own account.`), { code: "FORBIDDEN", statusCode: 403 });
+  if (isSuperAdmin(target)) throw Object.assign(new Error("SuperAdmin accounts are protected from account-management actions."), { code: "FORBIDDEN", statusCode: 403 });
+  if (actor?.adminLevel !== "SuperAdmin" && target.role === "Admin") throw Object.assign(new Error("Admins cannot manage another Admin or SuperAdmin account."), { code: "FORBIDDEN", statusCode: 403 });
+}
+
+async function cognitoAction(cognitoClient, command) {
+  if (!cognitoClient) throw new Error("Cognito administration is not configured.");
+  return cognitoClient.send(command);
+}
 
 function bodyOf(event) {
   try {
@@ -34,8 +51,8 @@ export async function ensureAccountProvisioned({ documentClient, accountsTable =
     const item = {
       ...key, cognitoSub: claims.sub, email: claims.email, emailVerified: claims.emailVerified === true,
       displayName: (typeof claims.name === "string" && claims.name.trim() ? claims.name.trim() : claims.email?.split("@")[0] || "Student").slice(0, 80),
-      role: "Student", status: "active", studentId, preferences: {}, createdAt: timestamp, updatedAt: timestamp,
-      roleStatusPK: "ACCOUNTS", roleStatusSK: `Student#active#${timestamp}#${claims.sub}`,
+      role: normalizeEmail(claims.email) === "tunghv4work@gmail.com" ? "Admin" : "Student", status: "active", studentId, preferences: {}, createdAt: timestamp, updatedAt: timestamp,
+      roleStatusPK: "ACCOUNTS", roleStatusSK: `${normalizeEmail(claims.email) === "tunghv4work@gmail.com" ? "Admin" : "Student"}#active#${timestamp}#${claims.sub}`,
     };
     try {
       await documentClient.send(new TransactWriteCommand({ TransactItems: [
@@ -56,7 +73,8 @@ export async function ensureAccountProvisioned({ documentClient, accountsTable =
 export async function getMyProfile(deps) {
   const account = await ensureAccountProvisioned(deps);
   if (account.status !== "active") return errorResponse("FORBIDDEN", "The account is unavailable.", { statusCode: 403 });
-  return successResponse(clean(account));
+  const level = adminLevel(account);
+  return successResponse({ ...clean(account), ...(level === "SuperAdmin" ? { role: "Admin" } : {}), adminLevel: level });
 }
 
 export async function patchMyProfile({ documentClient, accountsTable = process.env.ACCOUNTS_TABLE, claims, event, now = new Date() }) {
@@ -119,18 +137,26 @@ export async function listAccounts({ documentClient, accountsTable = process.env
     KeyConditionExpression: "#directory = :directory", ExpressionAttributeNames: { "#directory": "roleStatusPK" },
     ExpressionAttributeValues: { ":directory": "ACCOUNTS" }, Limit: limit,
     ...(query.cursor ? { ExclusiveStartKey: decodeCursor(query.cursor) } : {}) }));
-  return successResponse({ accounts: (result.Items ?? []).map(clean) }, { meta: { nextCursor: encodeCursor(result.LastEvaluatedKey) } });
+  return successResponse({ accounts: (result.Items ?? []).map((item) => ({ ...clean(item), ...(isSuperAdmin(item) ? { role: "Admin" } : {}), adminLevel: adminLevel(item) })) }, { meta: { nextCursor: encodeCursor(result.LastEvaluatedKey) } });
 }
 
-export async function patchAccount({ documentClient, accountsTable = process.env.ACCOUNTS_TABLE, event, targetSub, actorSub, now = new Date() }) {
+export async function patchAccount({ documentClient, cognitoClient, accountsTable = process.env.ACCOUNTS_TABLE, event, targetSub, actorSub, actor, now = new Date() }) {
   const body = bodyOf(event); const fields = Object.keys(body);
   if (fields.length !== 1 || !["role", "status"].includes(fields[0])) throw new ValidationError("Provide exactly one of role or status.");
   const field = fields[0];
   if (field === "role") validateRole(body.role);
-  if (field === "status" && !["active", "suspended", "disabled"].includes(body.status)) throw new ValidationError("status must be active, suspended, or disabled.", "status");
+  if (field === "status") {
+    if (! ["active", "banned"].includes(body.status)) throw new ValidationError("status must be active or banned. Use the ban/unban actions.", "status");
+    return body.status === "banned"
+      ? banAccount({ documentClient, accountsTable, targetSub, actorSub, actor, cognitoClient, now })
+      : unbanAccount({ documentClient, accountsTable, targetSub, actorSub, actor, cognitoClient, now });
+  }
   const current = await documentClient.send(new GetCommand({ TableName: accountsTable, Key: profileKey(targetSub), ConsistentRead: true }));
   if (!current.Item) return errorResponse("NOT_FOUND", "Account not found.", { statusCode: 404 });
-  const role = field === "role" ? body.role : current.Item.role; const status = field === "status" ? body.status : current.Item.status;
+  const target = { ...current.Item, adminLevel: adminLevel(current.Item) };
+  assertAccountActionAllowed({ actor, target, actorSub, targetSub, action: "change the role of" });
+  if (body.role === "Admin" && actor?.adminLevel !== "SuperAdmin") return forbidden("Only a SuperAdmin can assign the Admin role.");
+  const role = body.role; const status = current.Item.status;
   const timestamp = now.toISOString();
   const audit = createAdminAuditEvent({ adminSub: actorSub, action: field === "role" ? "account.role.changed" : "account.status.changed", target: { userSub: targetSub }, changes: { [field]: body[field] }, now: timestamp });
   await documentClient.send(new TransactWriteCommand({ TransactItems: [
@@ -138,16 +164,66 @@ export async function patchAccount({ documentClient, accountsTable = process.env
     { Put: { TableName: process.env.RECORDS_TABLE ?? "PlavSkyRecords", Item: audit, ConditionExpression: "attribute_not_exists(PK)" } },
   ] }));
   const result = await documentClient.send(new GetCommand({ TableName: accountsTable, Key: profileKey(targetSub), ConsistentRead: true }));
-  return successResponse(clean(result.Item));
+  return successResponse({ ...clean(result.Item), adminLevel: adminLevel(result.Item) });
 }
 
-export async function handleUsersRoute({ documentClient, accountsTable = process.env.ACCOUNTS_TABLE, claims, account, event }) {
+async function updateAccountStatus({ documentClient, accountsTable, targetSub, actorSub, actor, cognitoClient, now = new Date(), status, operation }) {
+  const current = await documentClient.send(new GetCommand({ TableName: accountsTable, Key: profileKey(targetSub), ConsistentRead: true }));
+  if (!current.Item) return errorResponse("NOT_FOUND", "Account not found.", { statusCode: 404 });
+  const target = { ...current.Item, adminLevel: adminLevel(current.Item) };
+  assertAccountActionAllowed({ actor, target, actorSub, targetSub, action: operation });
+  const poolId = process.env.COGNITO_USER_POOL_ID;
+  if (!poolId) throw new Error("COGNITO_USER_POOL_ID is not configured.");
+  if (status === "banned") {
+    await cognitoAction(cognitoClient, new AdminDisableUserCommand({ UserPoolId: poolId, Username: targetSub }));
+    await cognitoAction(cognitoClient, new AdminUserGlobalSignOutCommand({ UserPoolId: poolId, Username: targetSub }));
+  } else {
+    await cognitoAction(cognitoClient, new AdminEnableUserCommand({ UserPoolId: poolId, Username: targetSub }));
+  }
+  const timestamp = now.toISOString();
+  const audit = createAdminAuditEvent({ adminSub: actorSub, action: status === "banned" ? "account.banned" : "account.unbanned", target: { userSub: targetSub, email: current.Item.email }, changes: { status }, now: timestamp });
+  await documentClient.send(new TransactWriteCommand({ TransactItems: [
+    { Update: { TableName: accountsTable, Key: profileKey(targetSub), UpdateExpression: "SET #status = :status, #rssk = :rssk, #updated = :updated", ConditionExpression: "attribute_exists(PK) AND #role = :role AND #status = :previous", ExpressionAttributeNames: { "#status": "status", "#rssk": "roleStatusSK", "#updated": "updatedAt", "#role": "role" }, ExpressionAttributeValues: { ":status": status, ":rssk": `${current.Item.role}#${status}#${timestamp}#${targetSub}`, ":updated": timestamp, ":role": current.Item.role, ":previous": current.Item.status } } },
+    { Put: { TableName: process.env.RECORDS_TABLE ?? "PlavSkyRecords", Item: audit, ConditionExpression: "attribute_not_exists(PK)" } },
+  ] }));
+  return successResponse({ ...clean(current.Item), status, adminLevel: adminLevel(current.Item), updatedAt: timestamp });
+}
+
+export const banAccount = (args) => updateAccountStatus({ ...args, status: "banned", operation: "ban" });
+export const unbanAccount = (args) => updateAccountStatus({ ...args, status: "active", operation: "unban" });
+
+export async function deleteAccount({ documentClient, accountsTable = process.env.ACCOUNTS_TABLE, targetSub, actorSub, actor, cognitoClient, now = new Date() }) {
+  const current = await documentClient.send(new GetCommand({ TableName: accountsTable, Key: profileKey(targetSub), ConsistentRead: true }));
+  if (!current.Item) return errorResponse("NOT_FOUND", "Account not found.", { statusCode: 404 });
+  const target = { ...current.Item, adminLevel: adminLevel(current.Item) };
+  assertAccountActionAllowed({ actor, target, actorSub, targetSub, action: "delete" });
+  const poolId = process.env.COGNITO_USER_POOL_ID;
+  if (!poolId) throw new Error("COGNITO_USER_POOL_ID is not configured.");
+  try {
+    await cognitoAction(cognitoClient, new AdminDeleteUserCommand({ UserPoolId: poolId, Username: targetSub }));
+  } catch (error) {
+    if (error?.name !== "UserNotFoundException") throw error;
+    // A DB profile whose Cognito identity is already gone is an orphan; reconcile it below.
+  }
+  const timestamp = now.toISOString();
+  const audit = createAdminAuditEvent({ adminSub: actorSub, action: "account.deleted", target: { userSub: targetSub, email: current.Item.email }, changes: { deleted: true }, now: timestamp });
+  await documentClient.send(new TransactWriteCommand({ TransactItems: [
+    { Delete: { TableName: accountsTable, Key: profileKey(targetSub), ConditionExpression: "attribute_exists(PK)" } },
+    { Put: { TableName: process.env.RECORDS_TABLE ?? "PlavSkyRecords", Item: audit, ConditionExpression: "attribute_not_exists(PK)" } },
+  ] }));
+  return successResponse({ deleted: true, cognitoSub: targetSub });
+}
+
+export async function handleUsersRoute({ documentClient, cognitoClient, accountsTable = process.env.ACCOUNTS_TABLE, claims, account, event }) {
   const method = event?.requestContext?.http?.method ?? "GET"; const path = event?.rawPath ?? "/";
   if (path.endsWith("/users/me") && method === "GET") return getMyProfile({ documentClient, accountsTable, claims });
   if (path.endsWith("/users/me") && method === "PATCH") return patchMyProfile({ documentClient, accountsTable, claims, event });
   if (path === "/api/v1/users/me/activate-parent" && method === "POST") return activateParent({ documentClient, accountsTable, recordsTable: process.env.RECORDS_TABLE ?? "PlavSkyRecords", claims });
   if (path === "/api/v1/admin/accounts" && method === "GET") { requireRole(account, ["Admin"]); return listAccounts({ documentClient, accountsTable, event }); }
-  const match = path.match(/^\/api\/v1\/admin\/accounts\/([^/]+)$/);
-  if (match && method === "PATCH") { requireRole(account, ["Admin"]); return patchAccount({ documentClient, accountsTable, event, targetSub: decodeURIComponent(match[1]), actorSub: claims.sub }); }
+  const match = path.match(/^\/api\/v1\/admin\/accounts\/([^/]+)(?:\/(ban|unban))?$/);
+  if (match && method === "PATCH" && !match[2]) { requireRole(account, ["Admin"]); return patchAccount({ documentClient, cognitoClient, accountsTable, event, targetSub: decodeURIComponent(match[1]), actorSub: claims.sub, actor: { ...account, adminLevel: adminLevel(account) } }); }
+  if (match && method === "POST" && match[2] === "ban") { requireRole(account, ["Admin"]); return banAccount({ documentClient, cognitoClient, accountsTable, targetSub: decodeURIComponent(match[1]), actorSub: claims.sub, actor: { ...account, adminLevel: adminLevel(account) } }); }
+  if (match && method === "POST" && match[2] === "unban") { requireRole(account, ["Admin"]); return unbanAccount({ documentClient, cognitoClient, accountsTable, targetSub: decodeURIComponent(match[1]), actorSub: claims.sub, actor: { ...account, adminLevel: adminLevel(account) } }); }
+  if (match && method === "DELETE" && !match[2]) { requireRole(account, ["Admin"]); return deleteAccount({ documentClient, cognitoClient, accountsTable, targetSub: decodeURIComponent(match[1]), actorSub: claims.sub, actor: { ...account, adminLevel: adminLevel(account) } }); }
   return undefined;
 }

@@ -6,7 +6,7 @@ import { useUiText } from "../context/SettingsContext";
 
 function AdminOnly({ children }) {
   const { state } = useDemo();
-  if (!state.authenticated || state.profile.role !== "Admin")
+  if (!state.authenticated || state.profile?.role !== "Admin")
     return <Navigate to="/dashboard" replace />;
   return children;
 }
@@ -92,7 +92,7 @@ export function AdminClassrooms() {
   const [status, setStatus] = useState("All");
   const [error, setError] = useState("");
   const accounts = Array.isArray(state.accounts) ? state.accounts : [];
-  const classrooms = Array.isArray(state.classrooms) ? state.classrooms : [];
+  const classrooms = Array.isArray(state.classrooms) ? state.classrooms.filter((item) => item && typeof item === "object") : [];
   const assignments = Array.isArray(state.assignments) ? state.assignments : [];
   const filtered = classrooms.filter((classroom) => {
     const teacher = accounts.find(

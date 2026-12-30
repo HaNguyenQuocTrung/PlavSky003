@@ -132,6 +132,56 @@ describe("Phase 2B / Phase 4 — serverless business domains", () => {
     expect(approvedMarker.Put.ConditionExpression).toContain("attribute_not_exists(PK)");
   });
 
+  it("lists all Student-side AWS connection states with usable IDs and metadata", async () => {
+    const requests = [
+      { PK: `STUDENT#${claims.sub}`, SK: "CONNECTION#pending-1", connectionId: "pending-1", parentSub: "parent-1", parentName: "Pat Parent", status: "pending", createdAt: "2026-12-01T00:00:00.000Z" },
+      { PK: `STUDENT#${claims.sub}`, SK: "CONNECTION#approved-1", id: "approved-1", parentSub: "parent-2", parentName: "Alex Parent", status: "approved", createdAt: "2026-12-02T00:00:00.000Z", updatedAt: "2026-12-03T00:00:00.000Z" },
+      { PK: `STUDENT#${claims.sub}`, SK: "CONNECTION#rejected-1", connectionId: "rejected-1", parentSub: "parent-3", status: "rejected", createdAt: "2026-12-04T00:00:00.000Z" },
+    ];
+    const send = vi.fn().mockResolvedValueOnce({ Items: requests });
+    const response = await handleParentRoute({ method: "GET", path: "/api/v1/parent/connections", claims, account: student, documentClient: { send } });
+    expect(response.statusCode).toBe(200);
+    expect(body(response).data).toHaveLength(3);
+    expect(body(response).data).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "pending-1", parentName: "Pat Parent", status: "pending", updatedAt: "2026-12-01T00:00:00.000Z" }),
+      expect.objectContaining({ id: "approved-1", parentName: "Alex Parent", status: "approved" }),
+      expect.objectContaining({ id: "rejected-1", parentName: "Parent", status: "rejected" }),
+    ]));
+    expect(send.mock.calls[0][0].input.ExpressionAttributeValues).toEqual({ ":pk": `STUDENT#${claims.sub}`, ":prefix": "CONNECTION#" });
+  });
+
+  it("writes a Student-accessible notification route and complete Student connection index item", async () => {
+    const send = vi.fn()
+      .mockResolvedValueOnce({ Item: { cognitoSub: claims.sub } })
+      .mockResolvedValueOnce({ Item: { cognitoSub: claims.sub, role: "Student", status: "active", displayName: "Student", studentId: "PPSE260001" } })
+      .mockResolvedValueOnce({ Items: [] })
+      .mockResolvedValueOnce({});
+    const response = await handleParentRoute({ method: "POST", path: "/api/v1/parent/connections/request", claims: { sub: "parent-1" }, account: { role: "Parent", displayName: "Pat Parent" }, documentClient: { send }, body: { studentId: "PPSE260001" } });
+    expect(response.statusCode).toBe(201);
+    const writes = send.mock.calls[3][0].input.TransactItems;
+    expect(writes[1].Put.Item).toMatchObject({ PK: `STUDENT#${claims.sub}`, SK: expect.stringMatching(/^CONNECTION#/), id: body(response).data.id, parentName: "Pat Parent", status: "pending", createdAt: expect.any(String), updatedAt: expect.any(String) });
+    expect(writes[3].Put.Item).toMatchObject({ route: "/dashboard", entityId: body(response).data.id });
+  });
+
+  it("lets a Student reject a pending AWS connection and updates the mirrored item", async () => {
+    const link = { PK: `STUDENT#${claims.sub}`, SK: "CONNECTION#reject-1", id: "reject-1", connectionId: "reject-1", parentSub: "parent-1", studentSub: claims.sub, status: "pending" };
+    const send = vi.fn().mockResolvedValueOnce({ Items: [link] }).mockResolvedValueOnce({});
+    const response = await handleParentRoute({ method: "POST", path: "/api/v1/parent/connections/reject-1/reject", claims, account: student, documentClient: { send } });
+    expect(response.statusCode).toBe(200);
+    expect(body(response).data).toEqual({ id: "reject-1", status: "rejected" });
+    const tx = send.mock.calls[1][0].input.TransactItems;
+    expect(tx[1].Update.Key).toEqual({ PK: `STUDENT#${claims.sub}`, SK: link.SK });
+    expect(tx[1].Update.ExpressionAttributeValues[":status"]).toBe("rejected");
+  });
+
+  it("returns an approved Student in the Parent children list", async () => {
+    const send = vi.fn().mockResolvedValueOnce({ Items: [{ id: "connection-1", studentSub: claims.sub, studentId: "PPSE260001", studentName: "Ada Learner", status: "approved", approvedAt: "2026-12-05T00:00:00.000Z" }] });
+    const response = await handleParentRoute({ method: "GET", path: "/api/v1/parent/children", claims: { sub: parent.cognitoSub }, account: parent, documentClient: { send } });
+    expect(response.statusCode).toBe(200);
+    expect(body(response).data).toEqual([{ studentSub: claims.sub, studentId: "PPSE260001", studentName: "Ada Learner", approvedAt: "2026-12-05T00:00:00.000Z" }]);
+    expect(send.mock.calls[0][0].input.ExpressionAttributeValues).toEqual({ ":pk": `PARENT#${parent.cognitoSub}`, ":prefix": "CONNECTION#" });
+  });
+
   it("returns connected Student assignment status and learning activity to the approved Parent without answer keys", async () => {
     const send = vi.fn()
       .mockResolvedValueOnce({ Item: { status: "approved", parentSub: parent.cognitoSub } })

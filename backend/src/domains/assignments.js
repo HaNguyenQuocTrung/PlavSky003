@@ -22,6 +22,35 @@ async function verifyClassroom(client, classroomId, account, sub) {
   if (account.role !== "Admin" && classroom.ownerSub !== sub) throw Object.assign(new Error("Only the classroom owner or an Admin can manage its assignments."), { code: "FORBIDDEN", statusCode: 403 });
   return classroom;
 }
+function canSnapshotQuestion(question, account, sub) {
+  return account.role === "Admin" || question.ownerSub === sub ||
+    (question.scope === "system" && question.status === "active");
+}
+function assignmentSnapshotFromMeta(question, questionId) {
+  const title = typeof question.title === "string" && question.title.trim() ? question.title : question.prompt;
+  const prompt = typeof question.prompt === "string" && question.prompt.trim() ? question.prompt : question.question;
+  const options = question.options ?? question.choices ?? [];
+  const answer = question.answer ?? question.correctAnswer;
+  const points = question.points ?? 1;
+  if (typeof title !== "string" || !title.trim() || typeof prompt !== "string" || !prompt.trim() ||
+      typeof question.type !== "string" || !question.type.trim() || !Array.isArray(options) ||
+      answer === undefined || answer === null || !Number.isFinite(points) || points <= 0) {
+    throw new ValidationError(`Question ${questionId} has no usable current version or valid System Bank snapshot.`);
+  }
+  const snapshot = Object.fromEntries(["title", "type", "prompt", "options", "answer", "explanation", "points", "tags", "difficulty", "subject", "topic", "level", "grade", "skill", "locale"]
+    .filter((key) => question[key] !== undefined).map((key) => [key, question[key]]));
+  snapshot.question = prompt;
+  snapshot.choices = options;
+  snapshot.correctAnswer = answer;
+  snapshot.points = points;
+  return { version: question.currentVersion ?? 1, snapshot };
+}
+async function loadAssignmentQuestionSnapshot(client, question, questionId) {
+  const version = await loadVersion(client, questionId, question.currentVersion);
+  if (version) return { version: version.version, snapshot: version.snapshot };
+  if (question.scope === "system" && question.status === "active") return assignmentSnapshotFromMeta(question, questionId);
+  throw new ValidationError(`Question ${questionId} has no immutable current version.`);
+}
 function validateAssignment(body, partial = false) {
   const allowed = ["title", "instructions", "classroomId", "questionIds", "questionPoints", "dueAt", "opensAt", "allowLateSubmissions", "status"];
   const unknown = Object.keys(body).find((key) => !allowed.includes(key)); if (unknown) throw new ValidationError(`Unsupported assignment field: ${unknown}.`);
@@ -72,9 +101,8 @@ export async function handleAssignmentsRoute({ method, path, claims, account, do
       for (const questionId of [...new Set(value.questionIds)]) {
         const question = await loadQuestion(documentClient, questionId);
         if (!question || question.status !== "active") throw new ValidationError(`Question ${questionId} is unavailable.`);
-        if (account.role !== "Admin" && question.ownerSub !== claims.sub) throw Object.assign(new Error("Assignments can only snapshot questions owned by this Teacher."), { code: "FORBIDDEN", statusCode: 403 });
-        const version = await loadVersion(documentClient, questionId, question.currentVersion);
-        if (!version) throw new Error(`Question ${questionId} has no immutable current version.`);
+        if (!canSnapshotQuestion(question, account, claims.sub)) throw Object.assign(new Error("Assignments can only snapshot questions owned by this Teacher or active System Bank questions."), { code: "FORBIDDEN", statusCode: 403 });
+        const version = await loadAssignmentQuestionSnapshot(documentClient, question, questionId);
         questions.push({ questionId, version: version.version, ...version.snapshot, points: value.questionPoints?.[questionId] ?? version.snapshot.points ?? 1 });
       }
       const assignmentId = randomUUID(); const now = timestamp(); const assignment = {
@@ -120,9 +148,8 @@ export async function handleAssignmentsRoute({ method, path, claims, account, do
         for (const questionId of [...new Set(value.questionIds)]) {
           const question = await loadQuestion(documentClient, questionId);
           if (!question || question.status !== "active") throw new ValidationError(`Question ${questionId} is unavailable.`);
-          if (account.role !== "Admin" && question.ownerSub !== claims.sub) throw Object.assign(new Error("Assignments can only snapshot questions owned by this Teacher."), { code: "FORBIDDEN", statusCode: 403 });
-          const version = await loadVersion(documentClient, questionId, question.currentVersion);
-          if (!version) throw new Error(`Question ${questionId} has no immutable current version.`);
+          if (!canSnapshotQuestion(question, account, claims.sub)) throw Object.assign(new Error("Assignments can only snapshot questions owned by this Teacher or active System Bank questions."), { code: "FORBIDDEN", statusCode: 403 });
+          const version = await loadAssignmentQuestionSnapshot(documentClient, question, questionId);
           snapshots.push({ questionId, version: version.version, ...version.snapshot, points: value.questionPoints?.[questionId] ?? version.snapshot.points ?? 1 });
         }
         editable.questions = snapshots;

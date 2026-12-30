@@ -6,6 +6,7 @@ import { sanitizePayload } from "../lib/validation.js";
 import { queryAllPages, queryPage } from "../lib/dynamo.js";
 
 const TABLE = () => process.env.RECORDS_TABLE ?? "PlavSkyRecords";
+const ACCOUNTS = () => process.env.ACCOUNTS_TABLE ?? "PlavSkyAccounts";
 const clean = (value) => sanitizePayload(value ?? {});
 const fail = (code, message, statusCode = 400) => errorResponse(code, message, { statusCode });
 const isConditional = (error) => error?.name === "ConditionalCheckFailedException" || error?.name === "TransactionCanceledException";
@@ -23,6 +24,21 @@ async function roster(documentClient, id) {
     ExpressionAttributeValues: { ":pk": `CLASSROOM#${id}` },
   });
   return result.items;
+}
+
+export async function hydrateClassroomMembers(documentClient, members = []) {
+  return Promise.all(members.filter((member) => member?.studentSub).map(async (member) => {
+    let profile = {};
+    try {
+      profile = (await documentClient.send(new GetCommand({
+        TableName: ACCOUNTS(), Key: { PK: `ACCOUNT#${member.studentSub}`, SK: "PROFILE" }, ConsistentRead: true,
+      }))).Item ?? {};
+    } catch { /* Keep the membership snapshot usable when an account lookup fails. */ }
+    const email = profile.email || member.email || member.studentEmail || "";
+    const memberName = member.studentName === "Student" ? "" : member.studentName;
+    const name = profile.displayName || profile.fullName || profile.name || member.displayName || member.fullName || member.name || memberName || email || profile.studentId || member.studentId || member.studentSub;
+    return { studentSub: member.studentSub, name, displayName: name, email, studentId: profile.studentId || member.studentId || "", joinedAt: member.joinedAt || null };
+  }));
 }
 
 export function membershipItem(classroom, studentSub, studentProfile = {}) {
@@ -103,11 +119,11 @@ export async function handleClassroomsRoute({ method, path, claims, account, doc
     if (method === "GET" && segments.length === 4) {
       if (!isOwner && !isMember) return fail("FORBIDDEN", "You do not have access to this classroom.", 403);
       const members = await roster(documentClient, id);
-      return successResponse({ ...classroom, inviteCode: isOwner ? classroom.inviteCode : undefined, members: members.map(({ studentSub, studentName, joinedAt }) => ({ studentSub, name: studentName, joinedAt })) });
+      return successResponse({ ...classroom, inviteCode: isOwner ? classroom.inviteCode : undefined, members: await hydrateClassroomMembers(documentClient, members) });
     }
     if ((segments[4] === "roster" || segments[4] === "members") && segments.length === 5 && method === "GET") {
       if (!isOwner) return fail("FORBIDDEN", "Only the classroom owner or an Admin can view its roster.", 403);
-      return successResponse((await roster(documentClient, id)).map(({ studentSub, studentName, joinedAt }) => ({ studentSub, name: studentName, joinedAt })));
+      return successResponse(await hydrateClassroomMembers(documentClient, await roster(documentClient, id)));
     }
     if (segments[4] === "members" && segments.length === 6 && method === "DELETE") {
       if (!isOwner) return fail("FORBIDDEN", "Only the classroom owner or an Admin can remove members.", 403);

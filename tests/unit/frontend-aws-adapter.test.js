@@ -3,6 +3,7 @@ import { APP_DATA_MODE, appConfig, resolveAppMode, validateAwsConfiguration } fr
 import { ApiError, createApiClient, setApiSessionProvider, setApiTokenRefreshHandler } from "../../src/services/apiClient.js";
 import { createHttpAdapter } from "../../src/repositories/httpAdapter.js";
 import { loadAuthoritativeProfile } from "../../src/context/AuthContext.jsx";
+import { requireAdminAccounts, workspaceHydrationError } from "../../src/services/workspaceRepository.js";
 
 afterEach(() => {
   setApiSessionProvider(null);
@@ -42,6 +43,35 @@ describe("AWS frontend adapter foundation", () => {
 
     const failed = createApiClient({ fetchImpl: vi.fn().mockResolvedValue({ ok: false, status: 403, statusText: "Forbidden", json: async () => ({ error: { code: "FORBIDDEN", message: "No access" } }) }) });
     await expect(failed.get("/private")).rejects.toMatchObject({ name: "ApiError", code: "FORBIDDEN", status: 403, message: "No access" });
+  });
+
+  it("coalesces concurrent 401 refreshes and retries each request with the fresh token", async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 401, statusText: "Unauthorized", json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: false, status: 401, statusText: "Unauthorized", json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: { path: "/one" } }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: { path: "/two" } }) });
+    let token = "expired-token";
+    const refresh = vi.fn(async () => {
+      await Promise.resolve();
+      token = "fresh-token";
+      return { accessToken: token };
+    });
+    setApiSessionProvider(() => ({ accessToken: token }));
+    const client = createApiClient({ baseUrl: "https://api.example.test", fetchImpl, refreshSession: refresh });
+
+    await expect(Promise.all([client.get("/one"), client.get("/two")])).resolves.toMatchObject([
+      { data: { path: "/one" } },
+      { data: { path: "/two" } },
+    ]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(fetchImpl.mock.calls.slice(2).every(([, options]) => options.headers.Authorization === "Bearer fresh-token")).toBe(true);
+  });
+
+  it("surfaces empty Admin rosters and 401 hydration failures", () => {
+    expect(() => requireAdminAccounts([])).toThrow(/roster could not be loaded/i);
+    expect(requireAdminAccounts([{ cognitoSub: "admin-1" }])).toHaveLength(1);
+    expect(workspaceHydrationError({ status: 401, message: "Unauthorized" })).toMatchObject({ code: "AUTH_REQUIRED", status: 401 });
   });
 
   it("maps HTTP adapter list/get/put/remove/replaceAll to API methods", async () => {

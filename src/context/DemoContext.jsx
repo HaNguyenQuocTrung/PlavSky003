@@ -31,6 +31,15 @@ function replaceLegacyMathDemoHistory(history) {
   return [...codingHistorySeed, ...retained].slice(0, 30);
 }
 
+function canRecoverExistingDraft(assignment) {
+  if (!assignment || assignment.status !== "published") return false;
+  const opensAt = Date.parse(assignment.startDate || assignment.opensAt || "");
+  const dueAt = Date.parse(assignment.dueDate || assignment.dueAt || "");
+  if (Number.isFinite(opensAt) && opensAt > Date.now()) return false;
+  if (assignment.allowLateSubmissions !== true && Number.isFinite(dueAt) && dueAt < Date.now()) return false;
+  return true;
+}
+
 const blank = {
   profile: { name: "Alex Morgan", email: "alex@plavsky.demo" },
   studentSequence: 0,
@@ -72,7 +81,7 @@ import { createParentActions, getParentStudentConnections, getParentGoals } from
 import { createAssessmentActions, getQuestionBank, getAssignments, getAssignmentSubmissions } from "./demo/assessmentDomain";
 import { createAdminActions } from "./demo/adminDomain";
 import { createAnalyticsActions } from "./demo/analyticsDomain";
-import { fetchAllPages, fetchSubmissionHistory, hydrateWorkspaceRepositories, invalidateSubmissionHistory, persistWorkspaceRepositories } from "../services/workspaceRepository";
+import { fetchAllPages, fetchSubmissionHistory, hydrateWorkspaceRepositories, invalidateSubmissionHistory, persistWorkspaceRepositories, workspaceHydrationError } from "../services/workspaceRepository";
 import { notificationRepository } from "../repositories/notificationRepository";
 import { IS_AWS_MODE } from "../config/appMode";
 import { useAuth } from "./AuthContext";
@@ -141,6 +150,9 @@ export function DemoProvider({ children }) {
         authenticated: true,
         accounts: [],
       };
+      // Publish the authenticated identity immediately so lightweight admin
+      // routes can render while the rest of the workspace hydrates.
+      setStateValue(initial);
       hydrateWorkspaceRepositories(initial).then((hydrated) => {
         if (!active) return;
         persistenceStatusRef.current = "ready";
@@ -150,7 +162,7 @@ export function DemoProvider({ children }) {
       }).catch((error) => {
         if (!active) return;
         persistenceStatusRef.current = "blocked";
-        setPersistenceError({ code: error.code || "API_HYDRATION_FAILED", message: error.message || "Your AWS workspace could not be loaded." });
+        setPersistenceError(workspaceHydrationError(error));
         setPersistenceStatus("blocked");
       });
       return () => { active = false; };
@@ -388,6 +400,15 @@ export function DemoProvider({ children }) {
       return { success: true };
     } catch (error) { return { error: error.message }; }
   };
+  const reviewBankQuestionWorkspace = async (questionId, decision) => {
+    if (!IS_AWS_MODE) return { error: "System Bank review is available in the connected workspace." };
+    const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
+    try {
+      const updated = await workspaceMutations.reviewQuestion(questionId, decision);
+      setState((current) => ({ ...current, questionBank: current.questionBank.map((item) => item.id === questionId ? { ...item, ...toUiQuestion(updated) } : item) }));
+      return { success: true, question: updated };
+    } catch (error) { return { error: error.message }; }
+  };
   const createAssignmentWorkspace = async (details) => {
     if (!IS_AWS_MODE) return createAssignment(details);
     const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
@@ -460,23 +481,37 @@ export function DemoProvider({ children }) {
     if (state.authenticated !== true || state.profile.role !== "Admin") return { error: "Only an authenticated Admin can manage accounts." };
     const account = state.accounts.find((item) => item.profile?.id === accountId || item.email === accountId);
     if (!account) return { error: "Account not found. Refresh the directory and try again." };
-    const value = ["Student", "Teacher", "Parent", "Admin"].includes(statusOrRole) ? { role: statusOrRole } : { status: statusOrRole };
     try {
-      const updated = await workspaceMutations.updateAccount(account.profile.id, value);
-      setState((current) => ({ ...current, accounts: current.accounts.map((item) => item.profile?.id === account.profile.id ? { ...item, role: updated.role, status: updated.status, profile: { ...item.profile, role: updated.role } } : item) }));
-      return { success: true };
+      if (statusOrRole === "delete") {
+        await workspaceMutations.deleteAccount(account.profile.id);
+        setState((current) => ({ ...current, accounts: current.accounts.filter((item) => item.profile?.id !== account.profile.id) }));
+        return { success: true, deleted: true };
+      }
+      const updated = statusOrRole === "banned"
+        ? await workspaceMutations.banAccount(account.profile.id)
+        : statusOrRole === "active"
+          ? await workspaceMutations.unbanAccount(account.profile.id)
+          : await workspaceMutations.updateAccount(account.profile.id, { role: statusOrRole });
+      setState((current) => ({ ...current, accounts: current.accounts.map((item) => item.profile?.id === account.profile.id ? { ...item, role: updated.role || item.role, adminLevel: updated.adminLevel ?? item.adminLevel, status: updated.status || item.status, profile: { ...item.profile, role: updated.role || item.role } } : item) }));
+      return { success: true, account: updated };
     } catch (error) { return { error: error.message }; }
   };
   const createTeacherRegistrationCode = async (details) => {
     if (IS_AWS_MODE) {
       try {
         const code = await workspaceMutations.createRegistrationCode({ role: "Teacher", expiresAt: new Date(`${details.expiresOn}T23:59:59`).toISOString(), maxUses: details.maxUses });
-        setState((current) => ({ ...current, teacherRegistrationCodes: [...current.teacherRegistrationCodes, { id: code.code, code: code.code, role: code.role, expiresOn: details.expiresOn, maxUses: code.maxUses, usageCount: 0, status: "active" }] }));
-        return { success: true, code: code.code };
+        setState((current) => ({ ...current, teacherRegistrationCodes: [{ id: code.codeHash, code: code.codeHash, codeHash: code.codeHash, role: code.role, expiresOn: details.expiresOn, createdAt: new Date().toISOString(), maxUses: code.maxUses, usageCount: 0, status: "active" }, ...(Array.isArray(current.teacherRegistrationCodes) ? current.teacherRegistrationCodes : [])] }));
+        return { success: true, code: code.code, codeHash: code.codeHash };
       } catch (error) { return { error: error.message }; }
     }
     return createTeacherRegistrationCodeAction(details);
   };
+  const loadTeacherRegistrationCodes = useCallback(async () => {
+    if (!IS_AWS_MODE || state.profile.role !== "Admin") return;
+    const records = await fetchAllPages("/api/v1/registration-codes");
+    const loaded = records.map((item) => ({ ...item, id: item.codeHash || item.id, code: item.codeHash || item.id, expiresOn: typeof item.expiresAt === "number" ? new Date(item.expiresAt * 1000).toISOString().slice(0, 10) : item.expiresAt?.slice(0, 10), usageCount: item.usedCount || 0 }));
+    setState((current) => ({ ...current, teacherRegistrationCodes: [...loaded, ...(current.teacherRegistrationCodes || []).filter((item) => !loaded.some((loadedItem) => loadedItem.id === item.id))] }));
+  }, [setState, state.profile.role]);
   const revokeTeacherRegistrationCode = async (codeId) => {
     if (IS_AWS_MODE) {
       const record = state.teacherRegistrationCodes.find((item) => item.id === codeId || item.code === codeId);
@@ -488,6 +523,15 @@ export function DemoProvider({ children }) {
       } catch (error) { return { error: error.message }; }
     }
     return revokeTeacherRegistrationCodeAction(codeId);
+  };
+  const deleteTeacherRegistrationCode = async (codeId) => {
+    const record = (Array.isArray(state.teacherRegistrationCodes) ? state.teacherRegistrationCodes : []).find((item) => item.id === codeId || item.code === codeId);
+    if (!record) return { error: "Registration code not found. Refresh the list and try again." };
+    try {
+      if (IS_AWS_MODE) await workspaceMutations.deleteRegistrationCode(record.id);
+      setState((current) => ({ ...current, teacherRegistrationCodes: (current.teacherRegistrationCodes || []).filter((item) => item.id !== record.id && item.code !== record.code) }));
+      return { success: true };
+    } catch (error) { return { error: error.message }; }
   };
   const notify = (userId, role, type, title, body, route, entityId, action = null) => {
     if (!userId) return;
@@ -572,24 +616,24 @@ export function DemoProvider({ children }) {
     }
     return result;
   };
-  const startStudentAssignmentWorkspace = async (assignmentId) => {
+  const startStudentAssignmentWorkspace = async (assignmentId, assignmentSnapshot) => {
     if (!IS_AWS_MODE) return startStudentAssignment(assignmentId);
     const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
-    const assignment = state.assignments.find((item) => item.id === assignmentId);
+    const assignment = state.assignments.find((item) => item.id === assignmentId) || assignmentSnapshot;
     if (!assignment) return { error: "This assignment is not available to you." };
     try {
-      const submission = await workspaceMutations.saveAssignmentDraft(assignmentId, {});
+      const submission = await workspaceMutations.saveAssignmentDraft(assignmentId, {}, state.profile.id, canRecoverExistingDraft(assignment));
       const normalized = { ...submission, studentSub: state.profile.id, studentEmail: state.profile.email, questionSnapshots: assignment.questions, questions: assignment.questions, answers: submission.answers || {}, totalPoints: assignment.totalPoints, score: null, autoScore: 0, manualGrades: {}, feedback: "" };
       setState((current) => ({ ...current, assignmentSubmissions: [...current.assignmentSubmissions.filter((item) => item.assignmentId !== assignmentId || item.studentEmail !== state.profile.email), normalized] }));
       return { success: true, submission: normalized };
-    } catch (error) { return { error: error.message }; }
+    } catch (error) { return { error: error?.message || "The assignment draft could not be started." }; }
   };
   const saveStudentAssignmentProgressWorkspace = async (assignmentId, answers) => {
     if (!IS_AWS_MODE) return saveStudentAssignmentProgress(assignmentId, answers);
     const unavailable = workspaceUnavailable(); if (unavailable) return unavailable;
     const assignment = state.assignments.find((item) => item.id === assignmentId);
     try {
-      const submission = await workspaceMutations.saveAssignmentDraft(assignmentId, answers);
+      const submission = await workspaceMutations.saveAssignmentDraft(assignmentId, answers, state.profile.id, canRecoverExistingDraft(assignment));
       const normalized = { ...submission, studentSub: state.profile.id, studentEmail: state.profile.email, questionSnapshots: assignment?.questions || [], questions: assignment?.questions || [], totalPoints: assignment?.totalPoints || 0, score: null, autoScore: 0, manualGrades: {}, feedback: "" };
       setState((current) => ({ ...current, assignmentSubmissions: [...current.assignmentSubmissions.filter((item) => item.assignmentId !== assignmentId || item.studentEmail !== state.profile.email), normalized] }));
       return { success: true, submission: normalized };
@@ -837,14 +881,24 @@ export function DemoProvider({ children }) {
     });
     return { success: true, result: attempt };
   };
-  const deleteActivities = (activities) => {
+  const deleteActivities = async (activities) => {
     const selectedActivities = new Set(activities);
+    if (IS_AWS_MODE) {
+      try {
+        const records = [...selectedActivities];
+        if (records.some((activity) => !activity?.id)) {
+          return { error: "A selected history item is missing its activity identifier. Reload history and try again." };
+        }
+        await Promise.all(records.map((activity) => workspaceMutations.deleteActivity(activity.id)));
+      } catch (error) { return { error: error.message }; }
+    }
     setState((s) => ({
       ...s,
       history: s.history.filter(
         (activity) => !selectedActivities.has(activity),
       ),
     }));
+    return { success: true };
   };
   const logout = useCallback(() => {
     setState((current) => ({
@@ -928,13 +982,16 @@ export function DemoProvider({ children }) {
       hasDemoAdmin,
       bootstrapDemoAdmin,
       createTeacherRegistrationCode,
+      loadTeacherRegistrationCodes,
       revokeTeacherRegistrationCode,
+      deleteTeacherRegistrationCode,
       registerTeacherAccount,
       submitFeedback,
       updateFeedback: updateFeedbackWorkspace,
       createBankQuestion: createBankQuestionWorkspace,
       updateBankQuestion: updateBankQuestionWorkspace,
       setBankQuestionArchived: setBankQuestionArchivedWorkspace,
+      reviewBankQuestion: reviewBankQuestionWorkspace,
       getAssignmentsForCurrentUser,
       getAssignmentForCurrentUser,
       getStudentAssignmentSubmission,

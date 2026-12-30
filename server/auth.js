@@ -3,6 +3,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
+import { isValidRegistrationPassword } from "./passwordPolicy.js";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const roles = new Set(["ADMIN", "TEACHER", "STUDENT", "PARENT"]);
@@ -110,7 +111,7 @@ export function createAuthRouter(db) {
     const fullName = cleanString(req.body.full_name, 120);
     const password = typeof req.body.password === "string" ? req.body.password : "";
     const role = cleanString(req.body.role || "STUDENT", 20).toUpperCase();
-    if (!emailPattern.test(email) || !fullName || password.length < 10 || password.length > 200 || !/[A-Za-z]/.test(password) || !/\d/.test(password) || role !== "STUDENT")
+    if (!emailPattern.test(email) || !fullName || !isValidRegistrationPassword(password) || role !== "STUDENT")
       return res.status(400).json({ error: "Valid email, full name, strong password, and STUDENT role are required" });
     try {
       if (!(await verifyCaptcha(req.body.captchaToken, req.ip))) return res.status(400).json({ error: "CAPTCHA verification failed" });

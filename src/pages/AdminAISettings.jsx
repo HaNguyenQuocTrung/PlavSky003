@@ -50,7 +50,7 @@ export default function AdminAISettings() {
   const save = async () => {
     setNotice(""); setError("");
     if (!isAws) {
-      setNotice(t("Demo preview only. No backend settings were changed.", "Chỉ là bản xem trước Demo. Cấu hình máy chủ không thay đổi."));
+      setNotice(t("Preview only. No backend settings were changed.", "Chỉ là bản xem trước. Cấu hình máy chủ không thay đổi."));
       return;
     }
     setSaving(true);
@@ -75,7 +75,7 @@ export default function AdminAISettings() {
         </div>
       </header>
 
-      {!isAws && <Card><p role="status">{t("Demo mode: settings below are a local preview and are not persisted or connected to Gemini.", "Chế độ Demo: cấu hình bên dưới chỉ là bản xem trước cục bộ, không được lưu và không kết nối Gemini.")}</p></Card>}
+      {!isAws && <Card><p role="status">{t("Settings below are a local preview and are not persisted or connected to Gemini.", "Cấu hình bên dưới chỉ là bản xem trước cục bộ, không được lưu và không kết nối Gemini.")}</p></Card>}
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="form-success" role="status">{notice}</p>}
 
@@ -122,7 +122,7 @@ export default function AdminAISettings() {
           <div><span>{t("Global month / monthly budget", "Toàn hệ thống tháng này / ngân sách tháng")}</span><b>{usage.global.monthly.requests.toLocaleString()} / {config.budgets.globalMonthlyRequests.toLocaleString()} {t("requests", "yêu cầu")} · {usage.global.monthly.tokens.toLocaleString()} / {config.budgets.globalMonthlyTokens.toLocaleString()} {t("tokens", "token")}</b><small>${usage.global.monthly.estimatedCostUsd?.toFixed(4) ?? "—"} USD</small></div>
           <div><span>{t("Current Admin usage today", "Mức dùng Admin hôm nay")}</span><b>{usage.currentAdmin.daily.requests.toLocaleString()} · {usage.currentAdmin.daily.tokens.toLocaleString()} {t("tokens", "token")}</b></div>
           <div><span>{t("Current Admin usage this month", "Mức dùng Admin tháng này")}</span><b>{usage.currentAdmin.monthly.requests.toLocaleString()} · {usage.currentAdmin.monthly.tokens.toLocaleString()} {t("tokens", "token")}</b></div>
-        </div> : <p className="muted">{t("Usage data is unavailable in this demo or has not been recorded yet.", "Dữ liệu sử dụng chưa có hoặc không khả dụng trong chế độ Demo.")}</p>}
+        </div> : <p className="muted">{t("Usage data is unavailable or has not been recorded yet.", "Dữ liệu sử dụng chưa có hoặc chưa được ghi nhận.")}</p>}
         <p className="muted">{t("Burst guard: 12 requests per user per 60 seconds. Estimated blended rate:", "Giới hạn nhanh: 12 yêu cầu/người dùng/60 giây. Đơn giá ước tính:")} {usage?.estimatedUsdPerMillionTokens ?? 0.5} USD / 1M {t("tokens", "token")}.</p>
       </Card>
       <Card className="admin-ai-card">
@@ -133,7 +133,7 @@ export default function AdminAISettings() {
             <input type="number" min="1" step="1" value={config.budgets?.[key] ?? DEFAULT_BUDGETS[key]} disabled={loading || saving || !isAws} onChange={(event) => setConfig((current) => ({ ...current, budgets: { ...current.budgets, [key]: Number(event.target.value) } }))} />
           </label>)}
         </div>
-        <p className="muted">{t("Daily and monthly limits are enforced atomically for each user and globally. Demo mode never persists these preview values.", "Giới hạn ngày/tháng được thực thi nguyên tử theo từng người dùng và toàn hệ thống. Demo không lưu các giá trị xem trước này.")}</p>
+        <p className="muted">{t("Daily and monthly limits are enforced atomically for each user and globally. Preview values are not persisted.", "Giới hạn ngày/tháng được thực thi nguyên tử theo từng người dùng và toàn hệ thống. Giá trị xem trước không được lưu.")}</p>
       </Card>
       <p className="muted admin-demo-note">{t("API keys cannot be viewed, edited, or downloaded here. Provider credentials are managed only through the protected server deployment environment.", "Không thể xem, chỉnh sửa hoặc tải khóa API tại đây. Thông tin xác thực nhà cung cấp chỉ được quản lý qua môi trường triển khai máy chủ được bảo vệ.")}</p>
     </main>

@@ -53,7 +53,12 @@ export function AdminAccounts() {
   const [role, setRole] = useState("All");
   const [status, setStatus] = useState("All");
   const [actionError, setActionError] = useState("");
+  const [pendingAction, setPendingAction] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
   const accounts = getStoredAccounts(state);
+  const actorEmail = String(state.profile.email || "").trim().toLowerCase();
+  const actorIsSuperAdmin = state.profile.adminLevel === "SuperAdmin" || actorEmail === "hatrung25112004@gmail.com";
+  const isAccountBanned = (account) => ["banned", "disabled", "suspended"].includes(account.status);
   const filtered = accounts.filter((account) => {
     const text = [
       account.profile.name,
@@ -67,25 +72,33 @@ export function AdminAccounts() {
     return (
       (role === "All" || account.role === role) &&
       (status === "All" ||
-        (status === "Suspended"
-          ? account.status === "suspended"
-          : account.status !== "suspended")) &&
+        (status === "Banned"
+          ? isAccountBanned(account)
+          : status === "Active" ? account.status === "active" : true)) &&
       text.includes(query.trim().toLowerCase())
     );
   });
-  const changeStatus = async (account) => {
-    const nextStatus = account.status === "suspended" ? "active" : "suspended";
-    if (
-      !window.confirm(
-        `${nextStatus === "suspended" ? t("Suspend", "Tạm khóa") : t("Reactivate", "Mở khóa")} ${account.profile.name || account.email}?`,
-      )
-    )
-      return;
-    const result = await setAdminAccountStatus(account.email, nextStatus);
-    setActionError(result.error || "");
+  const isSelf = (account) => account.profile?.id === state.profile.id || String(account.email || "").trim().toLowerCase() === actorEmail;
+  const protectionReason = (account) => isSelf(account)
+    ? t("You cannot manage your own account.", "Không thể tự quản lý tài khoản của chính mình.")
+    : account.adminLevel === "SuperAdmin"
+      ? t("SuperAdmin accounts are protected.", "Tài khoản SuperAdmin được bảo vệ.")
+      : account.role === "Admin" && !actorIsSuperAdmin
+        ? t("Only a SuperAdmin can manage another Admin.", "Chỉ SuperAdmin mới có thể quản lý Admin khác.")
+        : "";
+  const confirmAccountAction = async () => {
+    if (!pendingAction || actionBusy) return;
+    setActionBusy(true);
+    const command = pendingAction.type === "ban" ? "banned" : pendingAction.type === "unban" ? "active" : "delete";
+    const result = await setAdminAccountStatus(pendingAction.account.profile.id, command);
+    setActionBusy(false);
+    if (result.error) { setActionError(result.error); return; }
+    setActionError("");
+    setPendingAction(null);
   };
   const changeRole = async (account, nextRole) => {
     if (!roles.includes(nextRole) || nextRole === account.role) return;
+    if (protectionReason(account) || (nextRole === "Admin" && !actorIsSuperAdmin)) return;
     if (!window.confirm(`${t("Change role", "Đổi vai trò")} ${account.email} ${t("to", "thành")} ${nextRole}?`)) return;
     const result = await setAdminAccountStatus(account.email, nextRole);
     setActionError(result.error || "");
@@ -95,8 +108,8 @@ export function AdminAccounts() {
       <PageHeader
         title={t("Accounts", "Tài khoản")}
         description={t(
-          "Inspect account details and control access without deleting profiles or changing roles.",
-          "Xem thông tin tài khoản và kiểm soát quyền truy cập mà không xóa hồ sơ hoặc đổi vai trò.",
+          "Manage account roles, Cognito access, and account lifecycle with protected SuperAdmin controls.",
+          "Quản lý vai trò, quyền truy cập Cognito và vòng đời tài khoản với các biện pháp bảo vệ SuperAdmin.",
         )}
       />
       <div className="admin-filters">
@@ -142,7 +155,7 @@ export function AdminAccounts() {
           >
             <option value="All">{t("All", "Tất cả")}</option>
             <option value="Active">{t("Active", "Đang hoạt động")}</option>
-            <option value="Suspended">{t("Suspended", "Đã tạm khóa")}</option>
+            <option value="Banned">{t("Banned", "Đã cấm")}</option>
           </select>
         </label>
       </div>
@@ -187,25 +200,28 @@ export function AdminAccounts() {
                     }[account.role],
                   )}
                 </span>
+                {account.adminLevel && <span className="badge" title={account.adminLevel === "SuperAdmin" ? t("Highest authority", "Quyền quản trị cao nhất") : t("Administrator", "Quản trị viên")}>
+                  {account.adminLevel}
+                </span>}
               </div>
               <div className="admin-account-control">
                 <span
-                  className={`feedback-status ${account.status === "suspended" ? "closed" : "resolved"}`}
+                  className={`feedback-status ${isAccountBanned(account) ? "closed" : "resolved"}`}
                 >
-                  {account.status === "suspended"
-                    ? t("Suspended", "Đã tạm khóa")
+                  {isAccountBanned(account)
+                    ? t("Banned", "Đã cấm")
                     : t("Active", "Đang hoạt động")}
                 </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={account.email === state.profile.email}
-                  onClick={() => changeStatus(account)}
-                >
-                  {account.status === "suspended"
-                    ? t("Reactivate account", "Mở khóa tài khoản")
-                    : t("Suspend account", "Tạm khóa tài khoản")}
-                </Button>
+                <span title={protectionReason(account) || (isAccountBanned(account) ? t("Restore Cognito sign-in and access.", "Khôi phục đăng nhập Cognito và quyền truy cập.") : t("Disable Cognito sign-in and revoke active sessions.", "Vô hiệu hóa đăng nhập Cognito và thu hồi phiên hiện tại."))}>
+                  <Button type="button" variant="secondary" disabled={Boolean(protectionReason(account))} onClick={() => setPendingAction({ type: isAccountBanned(account) ? "unban" : "ban", account })}>
+                    {isAccountBanned(account) ? t("Unban account", "Bỏ cấm tài khoản") : t("Ban account", "Cấm tài khoản")}
+                  </Button>
+                </span>
+                <span title={protectionReason(account) || t("Permanently delete this Cognito user and account record.", "Xóa vĩnh viễn người dùng Cognito và hồ sơ tài khoản.")}>
+                  <Button type="button" variant="secondary" disabled={Boolean(protectionReason(account))} onClick={() => setPendingAction({ type: "delete", account })}>
+                    {t("Delete", "Xóa")}
+                  </Button>
+                </span>
               </div>
               <details>
                 <summary>
@@ -233,16 +249,16 @@ export function AdminAccounts() {
                   <div>
                     <dt>{t("Update role", "Cập nhật vai trò")}</dt>
                     <dd>
-                      <select aria-label={`${t("Update role", "Cập nhật vai trò")} ${account.email}`} value={account.role} disabled={account.email === state.profile.email} onChange={(event) => changeRole(account, event.target.value)}>
-                        {roles.map((item) => <option key={item} value={item}>{t(item, { Student: "Học sinh", Teacher: "Giáo viên", Parent: "Phụ huynh", Admin: "Quản trị viên" }[item])}</option>)}
+                      <select aria-label={`${t("Update role", "Cập nhật vai trò")} ${account.email}`} value={account.role} disabled={Boolean(protectionReason(account))} title={protectionReason(account)} onChange={(event) => changeRole(account, event.target.value)}>
+                        {roles.map((item) => <option key={item} value={item} disabled={item === "Admin" && !actorIsSuperAdmin}>{t(item, { Student: "Học sinh", Teacher: "Giáo viên", Parent: "Phụ huynh", Admin: "Quản trị viên" }[item])}</option>)}
                       </select>
                     </dd>
                   </div>
                   <div>
                     <dt>{t("Status", "Trạng thái")}</dt>
                     <dd>
-                      {account.status === "suspended"
-                        ? t("Suspended", "Đã tạm khóa")
+                      {isAccountBanned(account)
+                        ? t("Banned", "Đã cấm")
                         : t("Active", "Đang hoạt động")}
                     </dd>
                   </div>
@@ -451,6 +467,21 @@ export function AdminAccounts() {
           ))}
         </div>
       )}
+      {pendingAction && <div className="editor-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !actionBusy) setPendingAction(null); }}>
+        <section className="card" role="dialog" aria-modal="true" aria-labelledby="account-action-title" style={{ width: "min(480px, 100%)", padding: 24 }}>
+          <h2 id="account-action-title">{pendingAction.type === "delete" ? t("Delete account?", "Xóa tài khoản?") : pendingAction.type === "ban" ? t("Ban account?", "Cấm tài khoản?") : t("Unban account?", "Bỏ cấm tài khoản?")}</h2>
+          <p>{pendingAction.type === "delete"
+            ? t(`This permanently deletes ${pendingAction.account.email} from Cognito and removes its account record.`, `Thao tác này xóa vĩnh viễn ${pendingAction.account.email} khỏi Cognito và xóa hồ sơ tài khoản.`)
+            : pendingAction.type === "ban"
+              ? t(`This disables ${pendingAction.account.email} in Cognito and signs out all active sessions.`, `Thao tác này vô hiệu hóa ${pendingAction.account.email} trong Cognito và đăng xuất mọi phiên đang hoạt động.`)
+              : t(`This re-enables Cognito sign-in for ${pendingAction.account.email}.`, `Thao tác này bật lại đăng nhập Cognito cho ${pendingAction.account.email}.`)}</p>
+          {actionError && <p className="form-error" role="alert">{actionError}</p>}
+          <div className="admin-account-control">
+            <Button type="button" variant="secondary" disabled={actionBusy} onClick={() => setPendingAction(null)}>{t("Cancel", "Hủy")}</Button>
+            <Button type="button" disabled={actionBusy} onClick={confirmAccountAction}>{actionBusy ? t("Working…", "Đang xử lý…") : t("Confirm", "Xác nhận")}</Button>
+          </div>
+        </section>
+      </div>}
     </AdminPage>
   );
 }
@@ -465,7 +496,7 @@ export function AdminQuestions() {
     path: "All",
     type: "All",
   });
-  const questions = getManagementQuestions(state, false);
+  const questions = getManagementQuestions(state, true);
   const options = (key) =>
     [
       ...new Set(questions.map((question) => question[key]).filter(Boolean)),
@@ -1134,8 +1165,8 @@ export function AdminOverview({ state }) {
       </Card>
       <p className="muted admin-demo-note">
         {t(
-          "Counts come from stored demo records. A dash means no denominator or data is available; no historical Admin events are generated before activity tracking was added. This browser-only portal is not secure production administration.",
-          "Số liệu được lấy từ dữ liệu demo đã lưu. Dấu gạch ngang biểu thị thiếu dữ liệu hoặc mẫu số; các thao tác quản trị trước khi có tính năng theo dõi không được tạo bổ sung. Cổng quản trị chạy trên trình duyệt này chưa đáp ứng yêu cầu bảo mật cho môi trường thực tế.",
+          "Counts come from stored records. A dash means no denominator or data is available; no historical Admin events are generated before activity tracking was added.",
+          "Số liệu được lấy từ dữ liệu đã lưu. Dấu gạch ngang biểu thị thiếu dữ liệu hoặc mẫu số; các thao tác quản trị trước khi có tính năng theo dõi không được tạo bổ sung.",
         )}
       </p>
     </>

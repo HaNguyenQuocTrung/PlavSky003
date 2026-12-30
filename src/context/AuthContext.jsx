@@ -24,8 +24,9 @@ export async function loadAuthoritativeProfile(client = apiClient) {
 export async function activateParentAccount(client = apiClient, studentId = "") {
   const activated = await client.post("/api/v1/users/me/activate-parent", {});
   let connectionError = null;
-  if (studentId) {
-    try { await client.post("/api/v1/parent/connections/request", { studentId: String(studentId).trim().toUpperCase() }); }
+  const normalizedStudentId = String(studentId || "").trim().toUpperCase();
+  if (normalizedStudentId) {
+    try { await client.post("/api/v1/parent/connections/request", { studentId: normalizedStudentId }); }
     catch (error) { connectionError = error.message || "The Student connection request could not be sent."; }
   }
   return { ...activated.data, connectionError };

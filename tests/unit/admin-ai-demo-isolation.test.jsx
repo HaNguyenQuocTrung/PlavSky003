@@ -16,9 +16,9 @@ beforeEach(() => vi.clearAllMocks());
 describe("Admin AI demo isolation", () => {
   it("keeps usage/config preview local and never calls backend endpoints", () => {
     render(<MemoryRouter><AdminAISettings /></MemoryRouter>);
-    expect(screen.getByText(/Demo mode: settings below are a local preview/i)).toBeTruthy();
+    expect(screen.getByText(/Settings below are a local preview/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save AI settings" }));
-    expect(screen.getByText(/Demo preview only. No backend settings were changed./i)).toBeTruthy();
+    expect(screen.getByText(/Preview only. No backend settings were changed./i)).toBeTruthy();
     expect(apiClient.get).not.toHaveBeenCalled();
     expect(apiClient.put).not.toHaveBeenCalled();
   });

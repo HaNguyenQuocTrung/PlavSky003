@@ -132,7 +132,7 @@ export function ForgotPassword() {
       <p className="registration-note">
         {isVietnamese
           ? "Tính năng đặt lại mật khẩu chưa được bật trong bản demo này. Vui lòng liên hệ quản trị viên để được hỗ trợ."
-          : "Password reset is not enabled in this frontend demo. Contact an administrator for help."}
+          : "Password reset is not enabled. Contact an administrator for help."}
       </p>
       <Link className="button primary full" to="/login">
         {isVietnamese ? "Quay lại đăng nhập" : "Back to sign in"}
@@ -221,13 +221,13 @@ export function Contact() {
         <span className="eyebrow">GET IN TOUCH</span>
         <h1>Questions about learning to code?</h1>
         <p>
-          We would love to hear what would make learning feel clearer. This is a
-          demo form—messages are not delivered to a server.
+          We would love to hear what would make learning feel clearer. Messages
+          submitted here are not delivered yet.
         </p>
         <div className="contact-note">
           ✦{" "}
           <span>
-            <b>Prototype note</b>
+            <b>Message delivery</b>
             <br />
             Your submitted message stays in this browser session only.
           </span>
@@ -239,7 +239,7 @@ export function Contact() {
             <span>✓</span>
             <h2>Message prepared</h2>
             <p>
-              Thanks for sharing your thoughts. In this demo, nothing was sent.
+              Thanks for sharing your thoughts. Your message was not sent.
             </p>
             <Button onClick={() => setSent(false)} variant="secondary">
               Send another
@@ -311,7 +311,6 @@ function AuthForm({ register = false }) {
   });
   const [error, setError] = useState("");
   const [rememberEmail, setRememberEmail] = useState(Boolean(readRememberedEmail()));
-  const [googlePickerOpen, setGooglePickerOpen] = useState(false);
   const [pendingRegistration, setPendingRegistration] = useState(null);
   const [otp, setOtp] = useState("");
   const [otpRecord, setOtpRecord] = useState(null);
@@ -326,7 +325,9 @@ function AuthForm({ register = false }) {
     try { needsDemoCredential = !sessionStorage.getItem(`plavsky_demo_credential:${selectedDemoAccount.email}`); } catch { needsDemoCredential = true; }
   }
   const t = (en, vi) => language === "VI" ? vi : en;
-  const passwordRequirements = getPasswordRequirements(data.password);
+  // The existing Cognito User Pool policy remains at 12 characters; local/demo registration uses 8.
+  const minimumPasswordLength = IS_AWS_MODE ? 12 : 8;
+  const passwordRequirements = getPasswordRequirements(data.password, minimumPasswordLength);
   const passwordStrong = passwordRequirements.every((item) => item.met);
   const [passwordValidationAttempted, setPasswordValidationAttempted] = useState(false);
   const showPasswordRequirements = register && !passwordStrong && (Boolean(data.password) || passwordValidationAttempted);
@@ -369,7 +370,6 @@ function AuthForm({ register = false }) {
         }
         if (registration.profile.role === "Parent") {
           const studentId = String(registration.profile.learnerEmail || "").trim().toUpperCase();
-          if (studentId && !/^PPSE\d{6}$/.test(studentId)) throw new Error(t("Enter the Student ID in PPSE###### format to request a connection.", "Vui lòng nhập Student ID theo định dạng PPSE###### để gửi yêu cầu kết nối."));
           const parentActivation = await activateParent(studentId || undefined);
           parentConnectionError = parentActivation.connectionError || "";
         }
@@ -466,19 +466,8 @@ function AuthForm({ register = false }) {
     setOtp("");
   };
 
-  const chooseGoogleAccount = (role) => {
-    const email = `demo.${role.toLowerCase()}@gmail.com`;
-    const existing = getStoredAccounts(state).find((account) => account.email === email);
-    const profile = existing?.profile || { id: createAccountId(), name: `Demo ${role}`, email, role };
-    const accountState = existing || { profile, accountStatus: "active", registeredAt: new Date().toISOString(), progress: {}, xp: 0, history: [], quizResults: {}, preferences: { compact: false, reminders: true } };
-    setState((current) => ({ ...current, ...accountState, profile, authenticated: true, accounts: saveAccountSnapshot(getStoredAccounts(current), snapshotAccount({ ...accountState, profile })) }));
-    setGooglePickerOpen(false);
-    nav("/dashboard", { replace: true });
-  };
-
   const handleGoogle = async () => {
     setGoogleError("");
-    if (!configured) return setGooglePickerOpen(true);
     setBusy(true);
     try {
       const { error: oauthError } = await signInWithGoogle();
@@ -513,7 +502,7 @@ function AuthForm({ register = false }) {
         (!data.organization.trim() || !data.registrationCode.trim())) ||
       (register &&
         data.role === "Parent" &&
-        (!(IS_AWS_MODE ? (!data.learnerEmail.trim() || /^PPSE\d{6}$/i.test(data.learnerEmail.trim())) : (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.learnerEmail.trim()) || /^PPSE\d{6}$/i.test(data.learnerEmail.trim()))) ||
+        ((!IS_AWS_MODE && !(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.learnerEmail.trim()) || /^PPSE\d{6}$/i.test(data.learnerEmail.trim()))) ||
           !data.relationship))
     )
       return setError(
@@ -588,7 +577,7 @@ function AuthForm({ register = false }) {
       const demoCredential = sessionStorage.getItem(`plavsky_demo_credential:${email}`);
       if (account && !demoCredential) {
         if (account.status === "suspended") return setError(t("This account is suspended. Contact an administrator.", "Tài khoản này đã bị tạm khóa. Vui lòng liên hệ quản trị viên."));
-        if (!passwordStrong) return setError(t("Set a strong 12-character password to verify this demo account in the current session.", "Hãy đặt mật khẩu mạnh tối thiểu 12 ký tự để xác minh tài khoản demo trong phiên này."));
+        if (!passwordStrong) return setError(t(`Set a strong password of at least ${minimumPasswordLength} characters to verify this account in the current session.`, `Hãy đặt mật khẩu mạnh có ít nhất ${minimumPasswordLength} ký tự để xác minh tài khoản trong phiên này.`));
         startVerification({ profile: account.profile, password: data.password, existingDemo: true, account }).catch(() => setError(t("Unable to start demo account verification. Please try again.", "Không thể bắt đầu xác minh tài khoản demo. Vui lòng thử lại.")));
         return;
       }
@@ -670,12 +659,12 @@ function AuthForm({ register = false }) {
           ? t(`Enter the 6-digit code sent to ${pendingRegistration.profile.email}.`, `Nhập mã gồm 6 chữ số đã gửi đến ${pendingRegistration.profile.email}.`)
           : register
             ? t("Verify your email to activate your PlavSky account.", "Xác minh email để kích hoạt tài khoản PlavSky.")
-            : configured ? t("Sign in securely to your PlavSky account.", "Đăng nhập an toàn vào tài khoản PlavSky.") : t("Local demo sign-in is available on this device.", "Có thể đăng nhập bản demo trực tiếp trên thiết bị này.")
+            : configured ? t("Sign in securely to your PlavSky account.", "Đăng nhập an toàn vào tài khoản PlavSky.") : t("Sign in to your PlavSky account.", "Đăng nhập vào tài khoản PlavSky.")
       }
     >
       {pendingRegistration ? (
         <>
-          {!configured && <div className="verification-inbox" role="status"><strong>{t("Demo Verification Inbox", "Hộp thư xác minh bản demo")}</strong><span>{t("Use this one-time code to finish registration:", "Sử dụng mã dùng một lần này để hoàn tất đăng ký:")}</span><code>{otpRecord?.code}</code><small>{t("This demo code is shown locally because no email delivery service is configured.", "Mã demo hiển thị tại đây vì chưa cấu hình dịch vụ gửi email.")}</small></div>}
+          {!configured && <div className="verification-inbox" role="status"><strong>{t("Verification code", "Mã xác minh")}</strong><span>{t("Use this one-time code to finish registration:", "Sử dụng mã dùng một lần này để hoàn tất đăng ký:")}</span><code>{otpRecord?.code}</code><small>{t("Email delivery is not configured for this environment.", "Môi trường này chưa cấu hình dịch vụ gửi email.")}</small></div>}
           <form onSubmit={submitOtp} noValidate>
             <label>{t("6-digit verification code", "Mã xác minh 6 chữ số")}<input aria-label={t("6-digit verification code", "Mã xác minh 6 chữ số")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
             <p className="registration-note">{t(`Code expires in ${Math.max(0, Math.ceil((otpRecord?.expiresAt - clock) / 1000))} seconds.`, `Mã hết hạn sau ${Math.max(0, Math.ceil((otpRecord?.expiresAt - clock) / 1000))} giây.`)}</p>
@@ -775,14 +764,14 @@ function AuthForm({ register = false }) {
               />
             </label>
             <p className="registration-note">
-              {t("Enter an active code created in the Admin demo workspace. Codes are stored in this browser and are not secure authorization.", "Nhập mã còn hiệu lực được tạo trong không gian quản trị demo. Mã được lưu trong trình duyệt này và không phải cơ chế xác thực an toàn.")}
+              {t("Enter an active code created by an administrator.", "Nhập mã còn hiệu lực do quản trị viên tạo.")}
             </p>
           </>
         )}
         {register && data.role === "Parent" && (
           <>
             <label>
-              {IS_AWS_MODE ? t("Student ID", "Mã Student ID") : t("Student email or Student ID", "Email hoặc mã Student ID")}
+              {IS_AWS_MODE ? t("Student ID (optional)", "Mã Student ID (không bắt buộc)") : t("Student email or Student ID", "Email hoặc mã Student ID")}
               <input
                 type="text"
                 autoComplete="off"
@@ -822,132 +811,64 @@ function AuthForm({ register = false }) {
           <input
             type="password"
             autoComplete={register ? "new-password" : "current-password"}
+            minLength={register ? minimumPasswordLength : undefined}
+            placeholder={register ? t(`At least ${minimumPasswordLength} characters`, `Ít nhất ${minimumPasswordLength} ký tự`) : undefined}
             value={data.password}
             onChange={(e) => setData({ ...data, password: e.target.value })}
           />
         </label>
         {!register && <Link className="forgot-password-link" to="/forgot-password">{t("Forgot password?", "Quên mật khẩu?")}</Link>}
-        {!register && needsDemoCredential && <p className="registration-note">{t("This account needs a new session password. Complete the local email verification step to continue.", "Tài khoản cần mật khẩu mới cho phiên này. Hãy hoàn tất bước xác minh email bản demo để tiếp tục.")}</p>}
+        {!register && needsDemoCredential && <p className="registration-note">{t("This account needs a new session password. Complete the local email verification step to continue.", "Tài khoản cần mật khẩu mới cho phiên này. Hãy hoàn tất bước xác minh email để tiếp tục.")}</p>}
         {register && (
           <label>
             {t("Confirm password", "Xác nhận mật khẩu")}
             <input
               type="password"
               autoComplete="new-password"
+              minLength={minimumPasswordLength}
+              placeholder={t(`At least ${minimumPasswordLength} characters`, `Ít nhất ${minimumPasswordLength} ký tự`)}
               value={data.confirm}
               onChange={(e) => setData({ ...data, confirm: e.target.value })}
             />
           </label>
         )}
-        {showPasswordRequirements && <div className="password-strength" aria-live="polite"><strong>{t("Password requirements", "Yêu cầu mật khẩu")}</strong><ul>{passwordRequirements.map((item) => <li key={item.id} data-met={item.met}>{item.met ? "✓" : "○"} {t(item.label, ({ length: "Ít nhất 12 ký tự", lower: "Một chữ thường", upper: "Một chữ hoa", number: "Một chữ số", symbol: "Một ký tự đặc biệt" })[item.id])}</li>)}</ul></div>}
+        {showPasswordRequirements && <div className="password-strength" aria-live="polite"><strong>{t("Password requirements", "Yêu cầu mật khẩu")}</strong><ul>{passwordRequirements.map((item) => <li key={item.id} data-met={item.met}>{item.met ? "✓" : "○"} {item.id === "length" ? t(item.label, `Ít nhất ${minimumPasswordLength} ký tự`) : t(item.label, ({ lower: "Một chữ thường", upper: "Một chữ hoa", number: "Một chữ số", symbol: "Một ký tự đặc biệt" })[item.id])}</li>)}</ul></div>}
         {register && (
           <p className="registration-note">
-            {t("This demo stores profile details in this browser. Roles are informational and do not provide secure access control.", "Bản demo lưu thông tin hồ sơ trong trình duyệt này. Vai trò chỉ mang tính thông tin và không cung cấp cơ chế kiểm soát truy cập an toàn.")}
+            {t("Your account details are protected by the configured sign-in service.", "Thông tin tài khoản được bảo vệ bởi dịch vụ đăng nhập đã cấu hình.")}
           </p>
         )}
         {!register && lockStatus.locked && <p className="form-error" role="alert">{t(`Login locked. Try again in ${Math.ceil(lockStatus.remainingMs / 1000)} seconds.`, `Đăng nhập bị khóa. Hãy thử lại sau ${Math.ceil(lockStatus.remainingMs / 1000)} giây.`)}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <Button type="submit" className="full" disabled={busy || (!register && lockStatus.locked)}>{busy ? t("Please wait…", "Vui lòng chờ…") : register ? t("Create account", "Tạo tài khoản") : configured ? t("Sign in", "Đăng nhập") : t("Sign in to demo", "Đăng nhập bản demo")} →</Button>
+        <Button type="submit" className="full" disabled={busy || (!register && lockStatus.locked)}>{busy ? t("Please wait…", "Vui lòng chờ…") : register ? t("Create account", "Tạo tài khoản") : t("Sign in", "Đăng nhập")} →</Button>
         <div className="auth-google">
           <div className="auth-divider">{t("or", "hoặc")}</div>
           <button type="button" className="google-button" onClick={handleGoogle} disabled={busy}>
             <span aria-hidden="true">G</span>
             {t("Continue with Google", "Tiếp tục với Google")}
           </button>
-          {!configured && <small>{t("Demo Google account picker", "Bộ chọn tài khoản Google mô phỏng")}</small>}
           {googleError && <p className="form-error" role="alert">{googleError}</p>}
         </div>
         <p className="form-foot">
           {register ? t("Already exploring? ", "Đã sẵn sàng khám phá? ") : t("New to PlavSky? ", "Mới đến với PlavSky? ")}
           <Link to={register ? "/login" : "/register"}>
-            {register ? t("Sign in", "Đăng nhập") : t("Create a demo profile", "Tạo hồ sơ demo")}
+            {register ? t("Sign in", "Đăng nhập") : t("Create an account", "Tạo tài khoản")}
           </Link>
         </p>
-        {!register && (
-          <p className="form-foot">
-            {t("First-time demo setup? ", "Lần đầu thiết lập bản demo? ")} <Link to="/admin-bootstrap">{t("Initialize Demo Admin", "Khởi tạo quản trị viên demo")}</Link>
-          </p>
-        )}
       </form>
       )}
-      {googlePickerOpen && <div className="google-picker-backdrop" role="presentation" onClick={() => setGooglePickerOpen(false)}><section className="google-picker" role="dialog" aria-modal="true" aria-labelledby="google-picker-title" onClick={(event) => event.stopPropagation()}><button type="button" className="google-picker-close" aria-label={t("Close", "Đóng")} onClick={() => setGooglePickerOpen(false)}>×</button><h3 id="google-picker-title">{t("Choose a Google account", "Chọn tài khoản Google")}</h3><p>{t("Select a sample account to continue in demo mode.", "Chọn tài khoản mẫu để tiếp tục trong chế độ demo.")}</p>{["Student", "Teacher", "Parent"].map((role) => <button type="button" className="google-account-option" key={role} onClick={() => chooseGoogleAccount(role)}><span className="google-account-avatar">{role[0]}</span><span><strong>{`Demo ${role}`}</strong><small>{`demo.${role.toLowerCase()}@gmail.com`}</small></span><span>›</span></button>)}</section></div>}
     </AuthLayout>
   );
 }
 export const Login = () => <AuthForm />;
 export const Register = () => <AuthForm register />;
 
-export function AdminBootstrap() {
-  const navigate = useNavigate();
-  const { persistenceStatus, hasDemoAdmin, bootstrapDemoAdmin } = useDemo();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
-  if (persistenceStatus === "initializing")
-    return <AuthLayout title="Demo Admin setup">Loading local demo data…</AuthLayout>;
-  if (hasDemoAdmin())
-    return (
-      <AuthLayout
-        title="Demo Admin already initialized"
-        subtitle="This browser already has a Demo Admin account. Admin setup is one-time."
-      >
-        <p className="registration-note">
-          This frontend-only setup is not secure identity verification.
-        </p>
-        <Button to="/login" className="full">Go to Sign In</Button>
-      </AuthLayout>
-    );
-  const submit = (event) => {
-    event.preventDefault();
-    const result = bootstrapDemoAdmin({ name, email });
-    if (result.error) {
-      setError(result.error);
-      return;
-    }
-    navigate("/dashboard", { replace: true });
-  };
-  return (
-    <AuthLayout
-      title="Initialize Demo Admin"
-      subtitle="One-time local setup for this browser. No default credentials or hidden access code are used."
-    >
-      <p className="registration-note">
-        Anyone with access to this local demo before an Admin is initialized can
-        perform this setup. Do not use this flow for a production system.
-      </p>
-      <form onSubmit={submit} noValidate>
-        <label>
-          Admin name
-          <input
-            autoComplete="name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-        <label>
-          Admin email
-          <input
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </label>
-        {error && <p className="form-error">{error}</p>}
-        <Button type="submit" className="full" disabled={!name.trim() || !email.trim()}>
-          Initialize Demo Admin
-        </Button>
-      </form>
-    </AuthLayout>
-  );
-}
-
 export function NotFound() {
   return (
     <div className="not-found">
       <span>404</span>
       <h1>That route drifted out of view.</h1>
-      <p>The page you are looking for does not exist in this demo.</p>
+      <p>The page you are looking for does not exist.</p>
       <Button to="/">Return home</Button>
     </div>
   );

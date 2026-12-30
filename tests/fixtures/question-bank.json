@@ -1,0 +1,17 @@
+[
+  {
+    "title": "Fractions with equal denominators",
+    "prompt": "What is 2/7 + 3/7?",
+    "type": "multiple-choice",
+    "options": ["5/7", "5/14", "6/7"],
+    "answer": "5/7",
+    "explanation": "Add the numerators and keep the denominator.",
+    "points": 1,
+    "subject": "Mathematics",
+    "grade": "5",
+    "topic": "Fractions",
+    "skill": "Adding fractions",
+    "difficulty": "Easy",
+    "locale": "EN"
+  }
+]

@@ -10,12 +10,12 @@ const Contact = lazyNamed(() => import("./pages/PublicPages"), "Contact");
 const ForgotPassword = lazyNamed(() => import("./pages/PublicPages"), "ForgotPassword");
 const Login = lazyNamed(() => import("./pages/PublicPages"), "Login");
 const Register = lazyNamed(() => import("./pages/PublicPages"), "Register");
-const AdminBootstrap = lazyNamed(() => import("./pages/PublicPages"), "AdminBootstrap");
 const NotFound = lazyNamed(() => import("./pages/PublicPages"), "NotFound");
 const Dashboard = lazyNamed(() => import("./pages/LearningPages"), "Dashboard");
 const LearningPaths = lazyNamed(() => import("./pages/LearningPages"), "LearningPaths");
 const PathDetail = lazyNamed(() => import("./pages/LearningPages"), "PathDetail");
 const Lesson = lazyNamed(() => import("./pages/LearningPages"), "Lesson");
+const LearningReview = lazyNamed(() => import("./pages/LearningPages"), "LearningReview");
 const Practice = lazyNamed(() => import("./pages/ActivityPages"), "Practice");
 const Quizzes = lazyNamed(() => import("./pages/ActivityPages"), "Quizzes");
 const QuizAttempt = lazyNamed(() => import("./pages/ActivityPages"), "QuizAttempt");
@@ -53,7 +53,6 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
-        <Route path="/admin-bootstrap" element={<AdminBootstrap />} />
       </Route>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
@@ -90,6 +89,7 @@ export default function App() {
         <Route path="/admin/ai" element={<AdminAISettings />} />
         <Route path="/goals" element={<GoalsPage />} />
         <Route path="/learning-paths" element={<LearningPaths />} />
+        <Route path="/learning-review/:mode" element={<LearningReview />} />
         <Route path="/learning-paths/:id" element={<PathDetail />} />
         <Route
           path="/learning-paths/:id/lessons/:lessonId"

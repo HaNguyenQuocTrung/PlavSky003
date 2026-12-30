@@ -54,6 +54,9 @@ describe("authentication security helpers", () => {
 
   it("enforces the full password requirement checklist", () => {
     expect(getPasswordRequirements("Short1!").every((item) => item.met)).toBe(false);
+    expect(getPasswordRequirements("Abc123!x").every((item) => item.met)).toBe(true);
+    expect(getPasswordRequirements("Abc12!x").find((item) => item.id === "length")).toMatchObject({ label: "At least 8 characters", met: false });
+    expect(getPasswordRequirements("Abc123!x", 12).find((item) => item.id === "length")).toMatchObject({ label: "At least 12 characters", met: false });
     expect(getPasswordRequirements("SecurePass123!").every((item) => item.met)).toBe(true);
   });
 

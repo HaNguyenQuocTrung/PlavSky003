@@ -31,7 +31,8 @@ describe("AWS deployment contract", () => {
   });
 
   it("keeps Cognito callback and authorization-code token exchange on the same frontend route", () => {
-    expect(cognito).toContain('const redirect = `${window.location.origin}/login`;');
+    expect(cognito).toContain('const frontendBaseUrl = () => String(import.meta.env.VITE_FRONTEND_BASE_URL || window.location.origin)');
+    expect(cognito).toContain('const redirect = `${frontendBaseUrl()}/login`;');
     expect(cognito).toContain('redirect_uri: redirect');
     expect(cognito).toContain('params.get("state") !== saved.state');
     expect(cognito).toContain('code_challenge_method: "S256"');
@@ -143,7 +144,7 @@ describe("AWS deployment contract", () => {
     expect(adminUi).not.toContain("GEMINI_API_KEY:");
     expect(adminUi).not.toContain("GEMINI_API_KEY");
     expect(adminUi).not.toContain("apiKey");
-    expect(adminUi).toContain('"Demo preview only. No backend settings were changed."');
+    expect(adminUi).toContain('"Preview only. No backend settings were changed."');
     expect(sam).toMatch(/Sid: RecordsDataAccess[\s\S]*?dynamodb:GetItem[\s\S]*?dynamodb:PutItem[\s\S]*?!GetAtt PlavSkyRecords.Arn/);
   });
 

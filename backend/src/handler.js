@@ -1,4 +1,5 @@
 import { getDocumentClient } from "./lib/dynamo.js";
+import { CognitoIdentityProviderClient } from "@aws-sdk/client-cognito-identity-provider";
 import { extractCognitoClaims, requireAccount } from "./lib/auth.js";
 import { successResponse, errorResponse } from "./lib/response.js";
 import { ensureAccountProvisioned, handleUsersRoute } from "./domains/users.js";
@@ -18,8 +19,14 @@ import { handleAdminAuditRoute } from "./domains/audit.js";
 import { handleAIConfigRoute } from "./domains/aiConfig.js";
 
 const documentClient = getDocumentClient();
+const cognitoClient = new CognitoIdentityProviderClient({ region: process.env.AWS_REGION ?? "ap-southeast-2" });
 const accountsTable = () => process.env.ACCOUNTS_TABLE ?? "PlavSkyAccounts";
-const AI_CHAT_PATHS = new Set(["/api/v1/mejin/chat", "/api/v1/ai/chat"]);
+// Keep both public paths bound to the same authenticated AI domain handler.
+// API Gateway's greedy proxy route invokes this Lambda for either path.
+const AI_CHAT_ROUTES = new Map([
+  ["/api/v1/ai/chat", handleMejinRoute],
+  ["/api/v1/mejin/chat", handleMejinRoute],
+]);
 const MAX_AI_BODY_BYTES = 64 * 1024;
 
 function parseBody(event) {
@@ -47,6 +54,27 @@ export function createHandler({ client = documentClient } = {}) {
   return async function apiHandler(event) {
     const method = String(event?.requestContext?.http?.method ?? event?.httpMethod ?? "GET").toUpperCase();
     const path = event?.rawPath ?? event?.path ?? "/";
+    if (method === "OPTIONS") {
+      const requestOrigin = event?.headers?.origin ?? event?.headers?.Origin;
+      const allowedOrigins = [
+        "https://dt5w35swpw2xg.cloudfront.net",
+        "http://localhost:5173",
+      ];
+      return {
+        statusCode: 204,
+        headers: {
+          "access-control-allow-origin": allowedOrigins.includes(requestOrigin)
+            ? requestOrigin
+            : "https://dt5w35swpw2xg.cloudfront.net",
+          "access-control-allow-methods": "DELETE,GET,OPTIONS,PATCH,POST,PUT",
+          "access-control-allow-headers": "authorization,content-type,x-requested-with",
+          "access-control-allow-credentials": "true",
+          "access-control-max-age": "86400",
+          vary: "origin",
+        },
+        body: "",
+      };
+    }
     if (method === "GET" && path.endsWith("/health")) {
       return successResponse({ status: "ok", service: "plavsky-api" });
     }
@@ -62,7 +90,7 @@ export function createHandler({ client = documentClient } = {}) {
         await ensureAccountProvisioned({ documentClient: client, accountsTable: accountsTable(), claims });
         account = (await requireAccount(event, { documentClient: client, tableName: accountsTable() })).account;
       }
-      if (method === "POST" && AI_CHAT_PATHS.has(path)) {
+      if (method === "POST" && AI_CHAT_ROUTES.has(path)) {
         const rawBody = event?.body ?? "";
         const bodyBytes = event?.isBase64Encoded
           ? Buffer.from(rawBody, "base64").byteLength
@@ -72,14 +100,19 @@ export function createHandler({ client = documentClient } = {}) {
         }
       }
       const context = {
-        method, path, event, claims, account, documentClient: client,
+        method, path, event, claims, account, documentClient: client, cognitoClient,
         body: parseBody(event), query: event?.queryStringParameters ?? {},
       };
+      const aiChatHandler = method === "POST" ? AI_CHAT_ROUTES.get(path) : null;
+      if (aiChatHandler) {
+        const response = await aiChatHandler(context);
+        if (response) return response;
+      }
       for (const dispatch of [
         handleUsersRoute, handleRegistrationRoute, handleClassroomsRoute, handleLearningRoute,
         handleQuestionsRoute, handleAssignmentsRoute, handleSubmissionsRoute,
         handleParentRoute, handleGoalsRoute, handleAnalyticsRoute,
-        handleNotificationsRoute, handleFeedbackRoute, handleMejinRoute, handleAIConfigRoute, handleAdminAuditRoute,
+        handleNotificationsRoute, handleFeedbackRoute, handleAIConfigRoute, handleAdminAuditRoute,
       ]) {
         const response = await dispatch(context);
         if (response) return response;

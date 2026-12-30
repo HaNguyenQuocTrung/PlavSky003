@@ -148,7 +148,7 @@ function StudentDetail({ student }) {
             ))
           )}
           <p className="analytics-note">
-            {t("Activity is based on the history retained in the Student’s demo profile.", "Hoạt động được tổng hợp từ lịch sử lưu trong hồ sơ học sinh bản demo.")}
+            {t("Activity is based on the history retained in the Student’s profile.", "Hoạt động được tổng hợp từ lịch sử lưu trong hồ sơ học sinh.")}
           </p>
         </Card>
       </div>
@@ -348,7 +348,7 @@ export default function TeacherAnalytics() {
         />
       </div>
       <p className="analytics-note">
-        {t("Empty or unavailable data is shown as “—”; zero scores are retained as real results. Figures are derived from currently stored demo records.", "Dữ liệu trống hoặc không khả dụng được hiển thị bằng “—”; điểm 0 vẫn được giữ là kết quả hợp lệ. Số liệu được tính từ dữ liệu demo hiện có.")}
+        {t("Empty or unavailable data is shown as “—”; zero scores are retained as real results. Figures are derived from currently stored records.", "Dữ liệu trống hoặc không khả dụng được hiển thị bằng “—”; điểm 0 vẫn được giữ là kết quả hợp lệ. Số liệu được tính từ dữ liệu hiện có.")}
       </p>
 
       {analytics.classes.length === 0 ? (

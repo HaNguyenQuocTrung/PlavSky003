@@ -330,7 +330,7 @@ async function inspectRenderedPage(
       "Confirm password",
       "This demo stores profile details in this browser.",
       "New to PlavSky?",
-      "Create a demo profile",
+      "Create an account",
       "First-time demo setup?",
       "Initialize Demo Admin",
     ];

@@ -210,6 +210,8 @@ describe("Phase 1 — account provisioning and registration governance", () => {
     });
     expect(response.statusCode).toBe(201);
     expect(bodyOf(response).data.role).toBe("Admin");
+    expect(bodyOf(response).data.code).toMatch(/^[A-Z0-9_-]+$/);
+    expect(bodyOf(response).data.codeHash).toMatch(/^[a-f0-9]{64}$/);
     expect(send.mock.calls[0][0].constructor.name).toBe("TransactWriteCommand");
     expect(send.mock.calls[0][0].input.TransactItems[0].Put.Item.role).toBe("Admin");
 
@@ -285,7 +287,7 @@ describe("Phase 2A — classrooms and enrollments", () => {
       account: { role: "Teacher", cognitoSub: "teacher-owner" }, documentClient: ownerClient,
     });
     expect(allowed.statusCode).toBe(200);
-    expect(bodyOf(allowed).data).toEqual([{ studentSub: "student-1" }]);
+    expect(bodyOf(allowed).data).toMatchObject([{ studentSub: "student-1", name: "student-1" }]);
 
     const otherClient = { send: vi.fn().mockResolvedValueOnce({ Item: classroom }) };
     const denied = await handleClassroomsRoute({
@@ -342,7 +344,7 @@ describe("Phase 2A — curriculum and idempotent progress", () => {
     expect(send).toHaveBeenCalledTimes(3);
   });
 
-  it("returns paginated progress and activity history only for the authenticated Student", async () => {
+  it("returns paginated progress and activity history for the authenticated Student and permits other roles to read their own history", async () => {
     const nextKey = { PK: `STUDENT#${claims.sub}`, SK: "PROGRESS#lesson-2" };
     const send = vi.fn()
       .mockResolvedValueOnce({ Items: [{ lessonId: "html-foundations", pathId: "html-css", completed: true }], LastEvaluatedKey: nextKey })
@@ -357,7 +359,7 @@ describe("Phase 2A — curriculum and idempotent progress", () => {
     expect(bodyOf(history).data[0]).toMatchObject({ activityId: "event-1", type: "LESSON_COMPLETED" });
     expect(send.mock.calls[1][0].input.ExpressionAttributeValues[":prefix"]).toBe("ACTIVITY#");
 
-    const denied = await handleLearningRoute({ method: "GET", path: "/api/v1/learning/history", claims, account: { role: "Parent", cognitoSub: "parent-1" }, documentClient: { send: vi.fn() } });
-    expect(denied.statusCode).toBe(403);
+    const parentHistory = await handleLearningRoute({ method: "GET", path: "/api/v1/learning/history", claims: { sub: "parent-1" }, account: { role: "Parent", cognitoSub: "parent-1" }, documentClient: { send: vi.fn().mockResolvedValue({ Items: [] }) } });
+    expect(parentHistory.statusCode).toBe(200);
   });
 });

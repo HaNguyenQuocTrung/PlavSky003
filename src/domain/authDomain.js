@@ -38,9 +38,9 @@ export function createLoginLockout(storage = globalThis.sessionStorage, now = ()
   };
 }
 
-export function getPasswordRequirements(password) {
+export function getPasswordRequirements(password, minimumLength = 8) {
   return [
-    { id: "length", label: "At least 12 characters", met: password.length >= 12 },
+    { id: "length", label: `At least ${minimumLength} characters`, met: password.length >= minimumLength },
     { id: "lower", label: "A lowercase letter", met: /[a-z]/.test(password) },
     { id: "upper", label: "An uppercase letter", met: /[A-Z]/.test(password) },
     { id: "number", label: "A number", met: /\d/.test(password) },

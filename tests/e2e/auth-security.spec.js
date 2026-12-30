@@ -56,8 +56,8 @@ test("registration requires OTP email verification before dashboard access", asy
   await page.goto("/register");
   await page.getByLabel("Name", { exact: true }).fill("OTP Student");
   await page.getByLabel("Email", { exact: true }).fill("otp.student@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("SecurePass123!");
-  await page.getByLabel("Confirm password", { exact: true }).fill("SecurePass123!");
+  await page.getByLabel("Password", { exact: true }).fill("Abc123!x");
+  await page.getByLabel("Confirm password", { exact: true }).fill("Abc123!x");
   await page.getByLabel("Learning focus").selectOption("Web development");
   await page.getByRole("button", { name: "Create account →" }).click();
   await expect(page.getByText("Demo Verification Inbox")).toBeVisible();
@@ -133,7 +133,28 @@ test("login and registration have no math challenge; password guidance appears a
   await page.getByLabel("Confirm password", { exact: true }).blur();
   await expect(requirements).toBeVisible();
   await expect(requirements).toContainText("Password requirements");
+  await page.getByLabel("Password", { exact: true }).fill("Abc12!x");
+  await page.getByLabel("Confirm password", { exact: true }).fill("Abc12!x");
+  await expect(requirements).toContainText("At least 8 characters");
+  await page.getByLabel("Password", { exact: true }).fill("Abc123!x");
+  await page.getByLabel("Confirm password", { exact: true }).fill("Abc123!x");
+  await expect(requirements).toBeHidden();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("minlength", "8");
+  await expect(page.getByLabel("Confirm password", { exact: true })).toHaveAttribute("minlength", "8");
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("placeholder", "At least 8 characters");
+  await expect(page.getByLabel("Confirm password", { exact: true })).toHaveAttribute("placeholder", "At least 8 characters");
 });
+
+for (const [language, expectedCopy] of [["EN", "Create an account"], ["VI", "Tạo tài khoản"]]) {
+  test(`login sign-up link uses account wording in ${language}`, async ({ page }) => {
+    await page.addInitScript((selectedLanguage) => {
+      localStorage.setItem("plavsky-ui-preferences", JSON.stringify({ schemaVersion: 1, language: selectedLanguage, theme: "dark" }));
+    }, language);
+    await page.goto("/login");
+    await expect(page.getByRole("link", { name: expectedCopy, exact: true })).toBeVisible();
+    await expect(page.getByText(/Create a demo profile|Tạo hồ sơ demo/)).toHaveCount(0);
+  });
+}
 
 for (const language of ["EN", "VI"]) {
   test(`login and registration fit 1440x900 without vertical scrolling (${language})`, async ({ page }) => {

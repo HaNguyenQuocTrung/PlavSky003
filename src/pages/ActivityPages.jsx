@@ -13,6 +13,7 @@ import { useDemo, pathPercent } from "../context/DemoContext";
 import { useAuth } from "../context/AuthContext";
 import { gradeDemoQuizAttempt, checkDemoAnswer, loadDemoAnswerKeys } from "../services/demoAssessment";
 import { useUiText } from "../context/SettingsContext";
+import { useSettings } from "../context/SettingsContext";
 import { IS_AWS_MODE } from "../config/appMode";
 import { workspaceMutations } from "../repositories/workspaceMutations";
 import { CodeExerciseWorkspace } from "../components/CodeExerciseWorkspace";
@@ -38,6 +39,10 @@ function choiceIndexFromKey(e, choiceCount) {
   return idx >= 0 && idx < choiceCount ? idx : -1;
 }
 export function Practice() {
+  const [practiceSet, setPracticeSet] = useState("built-in");
+  const [localeFilter, setLocaleFilter] = useState("EN");
+  const [gradeFilter, setGradeFilter] = useState("All");
+  const [topicFilter, setTopicFilter] = useState("All");
   const [index, setIndex] = useState(0),
     [selected, setSelected] = useState(null),
     [submitted, setSubmitted] = useState(false),
@@ -45,8 +50,25 @@ export function Practice() {
     [checkResult, setCheckResult] = useState(null),
     [checking, setChecking] = useState(false),
     [checkError, setCheckError] = useState("");
-  const { addActivity, completePractice } = useDemo();
+  const { state, addActivity, completePractice } = useDemo();
   const uiText = useUiText();
+  const { preferences } = useSettings();
+  const allSystemQuestions = (Array.isArray(state.questionBank) ? state.questionBank : [])
+    .filter((question) => question.scope === "system" && question.status === "active")
+    .map((question) => ({ ...question, isSystemBankQuestion: true }));
+  const grades = [...new Set(allSystemQuestions.map((question) => question.grade || question.level).filter(Boolean))].sort();
+  const topics = [...new Set(allSystemQuestions.map((question) => question.topic).filter(Boolean))].sort();
+  const systemQuestions = allSystemQuestions.filter((question) =>
+    (localeFilter === "All" || (question.locale || "EN") === localeFilter) &&
+    (gradeFilter === "All" || (question.grade || question.level) === gradeFilter) &&
+    (topicFilter === "All" || question.topic === topicFilter));
+  const sessionQuestions = practiceSet === "built-in" ? practiceQuestions : systemQuestions.slice(0, 10);
+  useEffect(() => {
+    setLocaleFilter(preferences.language === "VI" ? "VI" : "EN");
+  }, [preferences.language]);
+  useEffect(() => {
+    setIndex(0); setSelected(null); setSubmitted(false); setDone(false); setCheckResult(null); setCheckError("");
+  }, [practiceSet]);
   const recorded = useRef(false);
   const submissionScrollY = useRef(null);
   useLayoutEffect(() => {
@@ -59,11 +81,11 @@ export function Practice() {
       recorded.current = true;
       addActivity(
         "Practice session completed",
-        `${practiceQuestions.length} questions`,
+        `${sessionQuestions.length} questions`,
       );
     }
   }, [done]);
-  const q = practiceQuestions[index];
+  const q = sessionQuestions[index];
   const options = q?.choices?.slice(0, 4) || [];
   const indexRef = useRef(index);
   indexRef.current = index;
@@ -74,7 +96,7 @@ export function Practice() {
   const doneRef = useRef(done);
   doneRef.current = done;
   const next = () => {
-    if (indexRef.current >= practiceQuestions.length - 1) setDone(true);
+    if (indexRef.current >= sessionQuestions.length - 1) setDone(true);
     else {
       setIndex(indexRef.current + 1);
       setSelected(null);
@@ -117,7 +139,7 @@ export function Practice() {
         <span>✦</span>
         <h1>Practice complete.</h1>
         <p>
-          You worked through {practiceQuestions.length} focused questions. Come
+          You worked through {sessionQuestions.length} focused questions. Come
           back anytime to reinforce the basics.
         </p>
         <Button
@@ -138,24 +160,26 @@ export function Practice() {
         </Button>
       </div>
     );
-  if (!q)
-    return (
-      <Empty title="Practice is unavailable">
-        There are no questions to show right now.
-      </Empty>
-    );
   return (
     <div className="activity-page">
       <div className="page-title">
         <div>
           <span className="eyebrow">PRACTICE STUDIO</span>
           <h1>One concept at a time.</h1>
-          <p>
-            Use short questions to strengthen your recall across each
-            foundation.
-          </p>
+        <p>Use short sessions to strengthen your recall across each foundation. System Bank sessions include up to 10 questions.</p>
         </div>
       </div>
+      <div className="section-head compact" role="tablist" aria-label="Practice question set">
+        <button type="button" role="tab" aria-selected={practiceSet === "built-in"} onClick={() => setPracticeSet("built-in")}>Core practice ({practiceQuestions.length})</button>
+        <button type="button" role="tab" aria-selected={practiceSet === "system"} onClick={() => setPracticeSet("system")}>System Question Bank ({allSystemQuestions.length})</button>
+      </div>
+      {practiceSet === "system" && <div className="question-bank-filters" aria-label="System Bank filters">
+        <label>Locale<select aria-label="Locale" value={localeFilter} onChange={(event) => { setLocaleFilter(event.target.value); setIndex(0); }}><option value="All">All locales</option><option value="EN">English</option><option value="VI">Vietnamese</option></select></label>
+        <label>Grade<select aria-label="Grade" value={gradeFilter} onChange={(event) => { setGradeFilter(event.target.value); setIndex(0); }}><option value="All">All grades</option>{grades.map((grade) => <option key={grade} value={grade}>{grade}</option>)}</select></label>
+        <label>Topic<select aria-label="Topic" value={topicFilter} onChange={(event) => { setTopicFilter(event.target.value); setIndex(0); }}><option value="All">All topics</option>{topics.map((topic) => <option key={topic} value={topic}>{topic}</option>)}</select></label>
+      </div>}
+      {!sessionQuestions.length && <Empty title="No matching System Bank questions">Adjust the locale, grade, or topic filters to see available questions.</Empty>}
+      {sessionQuestions.length > 0 && <>
       <div className="lesson-workspace practice-workspace">
         <section className="lesson-workspace__theory">
           <span className="eyebrow">
@@ -185,12 +209,12 @@ export function Practice() {
           <div className="lesson-formula-callout">
             <span className="eyebrow">SESSION PROGRESS</span>
             <p className="studio-mono">
-              {index + 1} / {practiceQuestions.length} questions
+              {index + 1} / {sessionQuestions.length} questions
             </p>
             <div className="studio-progress">
               <i
                 style={{
-                  width: `${((index + 1) / practiceQuestions.length) * 100}%`,
+                  width: `${((index + 1) / sessionQuestions.length) * 100}%`,
                 }}
               />
             </div>
@@ -242,14 +266,22 @@ export function Practice() {
               if (submissionScrollY.current === null) submissionScrollY.current = window.scrollY;
               setChecking(true); setCheckError("");
               try {
-                const result = IS_AWS_MODE ? await workspaceMutations.checkPracticeQuestion(q.id, selected) : await checkDemoAnswer("practiceQuestions", q.id, selected);
+                const result = q.isSystemBankQuestion
+                  ? IS_AWS_MODE
+                    ? await workspaceMutations.checkPracticeQuestion(q.id, selected)
+                    : {
+                        correct: q.choices?.[selected] === q.correctAnswer,
+                        correctAnswer: q.choices?.indexOf(q.correctAnswer) ?? -1,
+                        explanation: q.explanation || "",
+                      }
+                  : IS_AWS_MODE ? await workspaceMutations.checkPracticeQuestion(q.id, selected) : await checkDemoAnswer("practiceQuestions", q.id, selected);
                 setCheckResult(result); setSubmitted(true);
               } catch (error) { setCheckError(error.message || "Could not check this answer."); }
               finally { setChecking(false); }
             }}
           >
             {submitted
-              ? index === practiceQuestions.length - 1
+              ? index === sessionQuestions.length - 1
                 ? "FINISH PRACTICE [Enter]"
                 : "NEXT QUESTION [Enter] →"
               : "SUBMIT [Enter]"}
@@ -264,6 +296,7 @@ export function Practice() {
           </p>
         </section>
       </div>
+      </>}
       <CodeExerciseWorkspace exerciseId="practice:foundations" prompt={uiText("Write a greet function that accepts a name and returns a friendly Hello greeting.", "Viết hàm greet nhận tên và trả về lời chào Hello thân thiện.")} onComplete={(value) => completePractice(value)} context={{ topic: uiText("Functions and return values", "Hàm và giá trị trả về") }} />
     </div>
   );
@@ -626,7 +659,7 @@ export function QuizResult() {
         <p>
           {result.score === result.total
             ? "Excellent work—you have a strong handle on these foundations."
-            : "Your result is saved in this demo. Review the explanations, then retry when ready."}
+            : "Your result is saved. Review the explanations, then retry when ready."}
         </p>
         <Button onClick={() => nav(`/quizzes/${quizId}`)}>Retry quiz</Button>
         <Button variant="secondary" to="/quizzes">
@@ -843,6 +876,8 @@ export function History() {
   const [activityFilter, setActivityFilter] = useState("all");
   const [selectedActivities, setSelectedActivities] = useState(() => new Set());
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const topics = [
     ...new Set([
       ...practiceQuestions.map((question) => question.topic),
@@ -908,9 +943,20 @@ export function History() {
     setConfirmDelete(false);
   };
   const removeSelected = () => {
-    deleteActivities([...selectedActivities]);
-    setSelectedActivities(new Set());
-    setConfirmDelete(false);
+    if (deleting || !selectedActivities.size) return;
+    setDeleting(true);
+    setDeleteError("");
+    Promise.resolve(deleteActivities([...selectedActivities]))
+      .then((result) => {
+        if (result?.error) {
+          setDeleteError(result.error);
+          return;
+        }
+        setSelectedActivities(new Set());
+        setConfirmDelete(false);
+      })
+      .catch((error) => setDeleteError(error?.message || t("History could not be deleted. Please try again.", "Không thể xóa lịch sử. Vui lòng thử lại.")))
+      .finally(() => setDeleting(false));
   };
   const clearFilters = () => {
     setNameFilter("");
@@ -1010,7 +1056,7 @@ export function History() {
               </button>
             )}
           </div>
-          {!IS_AWS_MODE && <div className="history-toolbar">
+          <div className="history-toolbar">
             <Button
               variant="secondary"
               onClick={toggleFilteredSelection}
@@ -1050,8 +1096,8 @@ export function History() {
             >
               {t("Clear history", "Xóa lịch sử")}
             </Button>
-          </div>}
-          {!IS_AWS_MODE && confirmDelete && (
+          </div>
+          {confirmDelete && (
             <div
               className="history-delete-confirm"
               role="alertdialog"
@@ -1063,22 +1109,15 @@ export function History() {
                   `Xóa ${selectedActivities.size} mục lịch sử đã chọn?`,
                 )}
               </p>
-              <Button onClick={removeSelected}>
-                {t("Confirm delete", "Xác nhận xóa")}
+              <Button onClick={removeSelected} disabled={deleting}>
+                {deleting ? t("Deleting…", "Đang xóa…") : t("Confirm delete", "Xác nhận xóa")}
               </Button>{" "}
               <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
                 {t("Cancel", "Hủy")}
               </Button>
             </div>
           )}
-          {persistenceStatus === "blocked" && (
-            <p className="form-error" role="status">
-              {t(
-                "History changes are kept for this session only and cannot be saved.",
-                "Các thay đổi lịch sử chỉ được giữ trong phiên này và không thể lưu lại.",
-              )}
-            </p>
-          )}
+          {deleteError && <p className="form-error history-delete-error" role="alert">{deleteError}</p>}
           {filteredActivities.length ? (
             <Card className="history-list studio-history-ledger">
               {filteredActivities.map(({ activity, index }) => {
@@ -1097,21 +1136,21 @@ export function History() {
                     className="history-entry"
                     key={`${activity.id}-${index}`}
                   >
-                    {!IS_AWS_MODE && <input
+                    <input
                       className="history-entry-checkbox"
                       type="checkbox"
                       checked={selectedActivities.has(activity)}
                       onChange={() => toggleSelection(activity)}
                       aria-label={`Select ${activity.label} record`}
-                    />}
+                    />
                     <span className="ledger-state">✓</span>
                     <div>
                       <b>{activity.label}</b>
                       <p>
                         {activity.detail ||
                           t(
-                            "PlavSky demo activity",
-                            "Hoạt động bản demo PlavSky",
+                            "PlavSky activity",
+                            "Hoạt động PlavSky",
                           )}
                       </p>
                     </div>
@@ -1266,7 +1305,7 @@ export function Profile() {
                 />
               </label>
               <small id="profile-email-help" className="muted">
-                Email identifies this demo account and cannot be changed here.
+                Email identifies this account and cannot be changed here.
               </small>
               {error && (
                 <p className="form-error" role="alert">
@@ -1283,7 +1322,7 @@ export function Profile() {
                 >
                   {persistenceStatus === "blocked"
                     ? "Profile updated for this session only; it was not saved to browser storage."
-                    : "Profile saved for this demo."}
+                    : "Profile saved."}
                 </p>
               )}
               <div className="profile-form-actions">
@@ -1311,7 +1350,7 @@ export function Profile() {
             <span />
             <div>
               <b>Learning reminders</b>
-              <small>Show gentle prompts within this demo.</small>
+              <small>Show gentle prompts while you learn.</small>
             </div>
           </label>
           <label className="toggle">
@@ -1335,7 +1374,7 @@ export function Profile() {
             </div>
           </label>
           <div className="demo-notice">
-            ⓘ Preferences apply to this local frontend demo.
+            ⓘ Preferences apply to this account.
           </div>
         </Card>
       </div>

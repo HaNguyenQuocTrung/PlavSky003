@@ -29,10 +29,10 @@ async function requestConnection({ documentClient, claims, account, body }) {
   const existing = await queryAllPages(documentClient, { TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `PARENT#${claims.sub}`, ":prefix": "CONNECTION#" } });
   if (existing.items.some((item) => item.studentSub === student.cognitoSub && ["pending", "approved"].includes(item.status))) return fail("CONFLICT", "A connection request already exists.", 409);
   const id = randomUUID(); const now = timestamp(); const item = { ...connectionKey(claims.sub, id), entityType: "PARENT_CONNECTION", adminParentConnectionPK: "ADMIN#PARENT_CONNECTIONS", adminParentConnectionSK: id, id, parentSub: claims.sub, parentName: account.displayName ?? account.name, studentSub: student.cognitoSub, studentId, studentName: student.displayName, status: "pending", createdAt: now, updatedAt: now };
-  const notification = createNotificationRecord({ recipientSub: student.cognitoSub, recipientRole: "Student", type: "connection", title: { en: "Parent connection request", vi: "Yêu cầu kết nối phụ huynh" }, body: { en: `${item.parentName || "A Parent"} wants to connect with you.`, vi: `${item.parentName || "Phụ huynh"} muốn kết nối với bạn.` }, route: "/parent/connections", entityId: id, action: "review-connection", now });
+  const notification = createNotificationRecord({ recipientSub: student.cognitoSub, recipientRole: "Student", type: "connection", title: { en: "Parent connection request", vi: "Yêu cầu kết nối phụ huynh" }, body: { en: `${item.parentName || "A Parent"} wants to connect with you.`, vi: `${item.parentName || "Phụ huynh"} muốn kết nối với bạn.` }, route: "/dashboard", entityId: id, action: "review-connection", now });
   await documentClient.send(new TransactWriteCommand({ TransactItems: [
     { Put: { TableName: recordsTable(), Item: item, ConditionExpression: "attribute_not_exists(PK)" } },
-    { Put: { TableName: recordsTable(), Item: { PK: `STUDENT#${student.cognitoSub}`, SK: `CONNECTION#${id}`, parentSub: claims.sub, studentSub: student.cognitoSub, connectionId: id, status: "pending", createdAt: now }, ConditionExpression: "attribute_not_exists(PK)" } },
+    { Put: { TableName: recordsTable(), Item: { PK: `STUDENT#${student.cognitoSub}`, SK: `CONNECTION#${id}`, id, parentSub: claims.sub, parentName: item.parentName, studentSub: student.cognitoSub, studentId, studentName: student.displayName, connectionId: id, status: "pending", createdAt: now, updatedAt: now }, ConditionExpression: "attribute_not_exists(PK)" } },
     { Update: { TableName: recordsTable(), Key: { PK: `PARENT_CONNECTION_UNIQUE#${claims.sub}`, SK: `STUDENT#${student.cognitoSub}` }, UpdateExpression: "SET parentSub = :parent, studentSub = :student, connectionId = :id, #status = :pending, updatedAt = :now", ConditionExpression: "attribute_not_exists(PK) OR #status IN (:rejected, :disconnected)", ExpressionAttributeNames: { "#status": "status" }, ExpressionAttributeValues: { ":parent": claims.sub, ":student": student.cognitoSub, ":id": id, ":pending": "pending", ":rejected": "rejected", ":disconnected": "disconnected", ":now": now } } },
     { Put: { TableName: recordsTable(), Item: notification, ConditionExpression: "attribute_not_exists(PK)" } },
   ] }));
@@ -96,7 +96,7 @@ export async function handleParentRoute({ method, path, claims, account, documen
       }
       const pk = account.role === "Parent" ? `PARENT#${claims.sub}` : `STUDENT#${claims.sub}`;
       const page = await queryPage(documentClient, { TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": pk, ":prefix": "CONNECTION#" } }, { limit: query.limit, cursor: query.cursor });
-      return successResponse(page.items.filter((item) => account.role !== "Student" || item.status === "pending" || item.status === "approved"), { meta: { nextCursor: page.nextCursor ?? null } });
+      return successResponse(page.items.map((item) => ({ ...item, id: item.id || item.connectionId, parentName: item.parentName || "Parent", updatedAt: item.updatedAt || item.createdAt })), { meta: { nextCursor: page.nextCursor ?? null } });
     }
     const adminStatus = path.match(/^\/api\/v1\/parent\/connections\/([^/]+)$/);
     if (adminStatus && method === "PATCH") return await updateAdminConnection({ documentClient, claims, account, id: decodeURIComponent(adminStatus[1]), body });
@@ -112,7 +112,7 @@ export async function handleParentRoute({ method, path, claims, account, documen
       requireRole(account, ["Parent"]); const studentSub = decodeURIComponent(overview[1]);
       if (!await isApprovedParent(documentClient, claims.sub, studentSub)) return fail("FORBIDDEN", "An approved Parent–Student connection is required.", 403);
       const pageLimit = Math.min(Math.max(Number.parseInt(query.limit, 10) || 20, 1), 25);
-      const [profile, progress, goals, attempts, memberships, activity] = await Promise.all([
+      const overviewResults = await Promise.allSettled([
         documentClient.send(new GetCommand({ TableName: accountsTable(), Key: { PK: `ACCOUNT#${studentSub}`, SK: "PROFILE" }, ConsistentRead: true })),
         documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "PROGRESS#" }, Limit: pageLimit, ...(query.progressCursor ? { ExclusiveStartKey: decodeCursor(query.progressCursor) } : {}) })),
         documentClient.send(new QueryCommand({ TableName: recordsTable(), KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)", ExpressionAttributeValues: { ":pk": `STUDENT#${studentSub}`, ":prefix": "GOAL#" }, Limit: pageLimit, ...(query.goalsCursor ? { ExclusiveStartKey: decodeCursor(query.goalsCursor) } : {}) })),
@@ -120,27 +120,33 @@ export async function handleParentRoute({ method, path, claims, account, documen
         documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "CLASSROOM#" }, Limit: 5, ...(query.membershipsCursor ? { ExclusiveStartKey: decodeCursor(query.membershipsCursor) } : {}) })),
         documentClient.send(new QueryCommand({ TableName: recordsTable(), IndexName: "UserRecordsIndex", KeyConditionExpression: "userPK = :pk AND begins_with(userSK, :prefix)", ExpressionAttributeValues: { ":pk": `USER#${studentSub}`, ":prefix": "ACTIVITY#" }, ScanIndexForward: false, Limit: pageLimit, ...(query.activityCursor ? { ExclusiveStartKey: decodeCursor(query.activityCursor) } : {}) })),
       ]);
+      if (overviewResults[0].status === "rejected") throw overviewResults[0].reason;
+      const [profile, progress, goals, attempts, memberships, activity] = overviewResults.map((result) => result.status === "fulfilled" ? result.value : { Items: [] });
       if (!profile.Item || profile.Item.role !== "Student") return fail("NOT_FOUND", "Student not found.", 404);
-      const assignmentGroups = await Promise.all(
+      const assignmentGroups = await Promise.allSettled(
         (memberships.Items ?? []).slice(0, 5).map((membership) => documentClient.send(new QueryCommand({
           TableName: recordsTable(), IndexName: "ClassroomRecordsIndex",
           KeyConditionExpression: "classroomPK = :pk AND begins_with(classroomSK, :prefix)",
           ExpressionAttributeValues: { ":pk": `CLASSROOM#${membership.classroomId}`, ":prefix": "ASSIGNMENT#" }, Limit: 5,
         }))),
       );
-      const assignedRecords = assignmentGroups.flatMap((result) => result.Items ?? []);
-      const assignmentRecords = await Promise.all([...new Map(assignedRecords.map((record) => [record.id, record])).values()].slice(0, 20).map(async (record) => {
+      const assignedRecords = assignmentGroups.flatMap((result) => result.status === "fulfilled" && Array.isArray(result.value?.Items) ? result.value.Items : []);
+      const assignmentResults = await Promise.allSettled([...new Map(assignedRecords.map((record) => [record.id, record])).values()].slice(0, 20).map(async (record) => {
         const assignmentId = record.assignmentId || record.id;
         if (!assignmentId) return null;
-        const [assignment, submission] = await Promise.all([
+        const [assignment, submission] = await Promise.allSettled([
           documentClient.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `ASSIGNMENT#${assignmentId}`, SK: "META" }, ConsistentRead: true })),
           documentClient.send(new GetCommand({ TableName: recordsTable(), Key: { PK: `ASSIGNMENT#${assignmentId}`, SK: `SUBMISSION#${studentSub}` }, ConsistentRead: true })),
         ]);
-        if (!assignment.Item) return null;
-        const item = assignment.Item; const submitted = submission.Item;
+        if (assignment.status !== "fulfilled" || !assignment.value?.Item) return null;
+        const item = assignment.value.Item; const submitted = submission.status === "fulfilled" ? submission.value?.Item : null;
         return { id: item.id, title: item.title, className: item.classroomName || "", dueDate: item.dueAt || "", status: item.status, allowLateSubmissions: item.allowLateSubmissions === true, totalPoints: item.totalPoints ?? 0, submissionStatus: submitted?.status || "not_started", score: submitted?.grade?.earned ?? null, feedback: submitted?.grade?.feedback || "", submittedAt: submitted?.submittedAt || null, manualGrades: Object.fromEntries(Object.entries(submitted?.grade?.questionGrades || {}).map(([id, grade]) => [id, typeof grade === "number" ? { score: grade, feedback: "" } : grade])) };
       }));
-      return successResponse({ student: { studentId: profile.Item.studentId, displayName: profile.Item.displayName, xp: profile.Item.xp ?? 0 }, progress: progress.Items ?? [], goals: goals.Items ?? [], quizAttempts: (attempts.Items ?? []).map(({ answers, results, ...item }) => item), assignments: assignmentRecords.filter(Boolean), history: (activity.Items ?? []).map(({ PK, SK, userPK, userSK, ...item }) => ({ ...item, id: item.activityId || item.id, date: item.createdAt })) }, { meta: { nextCursors: { progress: encodeCursor(progress.LastEvaluatedKey) ?? null, goals: encodeCursor(goals.LastEvaluatedKey) ?? null, attempts: encodeCursor(attempts.LastEvaluatedKey) ?? null, memberships: encodeCursor(memberships.LastEvaluatedKey) ?? null, activity: encodeCursor(activity.LastEvaluatedKey) ?? null }, assignmentLimit: 20, classroomLimit: 5 } });
+      const assignmentRecords = assignmentResults.flatMap((result) => result.status === "fulfilled" && result.value ? [result.value] : []);
+      const safeItems = (result) => Array.isArray(result?.Items) ? result.Items.filter((item) => item && typeof item === "object" && !Array.isArray(item)) : [];
+      const activityHistory = safeItems(activity).map(({ PK, SK, userPK, userSK, ...item }) => ({ ...item, id: item.activityId || item.id, date: item.createdAt || null }));
+      const quizHistory = safeItems(attempts).map(({ answers, results, ...item }) => item);
+      return successResponse({ student: { studentId: profile.Item.studentId, displayName: profile.Item.displayName, xp: profile.Item.xp ?? 0 }, progress: safeItems(progress), goals: safeItems(goals), quizAttempts: quizHistory, assignments: assignmentRecords.filter(Boolean), history: activityHistory }, { meta: { nextCursors: { progress: encodeCursor(progress.LastEvaluatedKey) ?? null, goals: encodeCursor(goals.LastEvaluatedKey) ?? null, attempts: encodeCursor(attempts.LastEvaluatedKey) ?? null, memberships: encodeCursor(memberships.LastEvaluatedKey) ?? null, activity: encodeCursor(activity.LastEvaluatedKey) ?? null }, assignmentLimit: 20, classroomLimit: 5 } });
     }
     return null;
   } catch (error) {

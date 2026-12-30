@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { GetCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { DeleteCommand, GetCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { requireRole } from "../lib/auth.js";
 import { successResponse, errorResponse } from "../lib/response.js";
 import { validatePaginationLimit, validateRole, ValidationError } from "../lib/validation.js";
@@ -48,7 +48,7 @@ export async function createRegistrationCode({ documentClient, recordsTable = pr
     { Put: { TableName: recordsTable, Item: item, ConditionExpression: "attribute_not_exists(PK)" } },
     { Put: { TableName: recordsTable, Item: audit, ConditionExpression: "attribute_not_exists(PK)" } },
   ] }));
-  return successResponse({ code, role: item.role, status: item.status, maxUses, expiresAt: expiresAt.toISOString(), label: item.label }, { statusCode: 201 });
+  return successResponse({ code, codeHash: hash, role: item.role, status: item.status, maxUses, expiresAt: expiresAt.toISOString(), label: item.label }, { statusCode: 201 });
 }
 
 export async function listRegistrationCodes({ documentClient, recordsTable = process.env.RECORDS_TABLE, event, account }) {
@@ -76,6 +76,14 @@ export async function revokeRegistrationCode({ documentClient, recordsTable = pr
     { Put: { TableName: recordsTable, Item: audit, ConditionExpression: "attribute_not_exists(PK)" } },
   ] }));
   return successResponse({ status: "revoked", role: current.Item.role });
+}
+
+export async function deleteRegistrationCode({ documentClient, recordsTable = process.env.RECORDS_TABLE, code, account }) {
+  requireRole(account, ["Admin"]);
+  if (typeof code !== "string" || code.trim().length < 12 || code.length > 128) throw new ValidationError("A valid registration code identifier is required.");
+  const hash = /^[a-f0-9]{64}$/i.test(code.trim()) ? code.trim().toLowerCase() : hashCode(code);
+  await documentClient.send(new DeleteCommand({ TableName: recordsTable, Key: recordKey(hash), ConditionExpression: "attribute_exists(PK)" }));
+  return successResponse({ id: hash, deleted: true });
 }
 
 /** Redeem a code and change the authoritative account role in one atomic transaction. */
@@ -120,6 +128,8 @@ export async function handleRegistrationRoute({ documentClient, recordsTable = p
   if (path === "/api/v1/registration-codes" && method === "GET") return listRegistrationCodes({ documentClient, recordsTable, event, account });
   const revoke = path.match(/^\/api\/v1\/registration-codes\/([^/]+)\/revoke$/);
   if (revoke && method === "POST") return revokeRegistrationCode({ documentClient, recordsTable, code: decodeURIComponent(revoke[1]), account });
+  const deletion = path.match(/^\/api\/v1\/registration-codes\/([^/]+)$/);
+  if (deletion && method === "DELETE") return deleteRegistrationCode({ documentClient, recordsTable, code: decodeURIComponent(deletion[1]), account });
   if (path === "/api/v1/registration-codes/redeem" && method === "POST") return redeemRegistrationCode({ documentClient, recordsTable, accountsTable, event, claims });
   return undefined;
 }

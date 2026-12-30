@@ -159,7 +159,7 @@ export function PublicLayout() {
       <footer>
         <Logo tone="white" />
         <p>{vi ? "Nền tảng lập trình được thiết kế để người học chủ động phát triển." : "Thoughtful programming foundations for independent learners."}</p>
-        <span>{vi ? "© 2026 PlavSky · Bản demo frontend" : "© 2026 PlavSky · Frontend demo"}</span>
+        <span>© 2026 PlavSky</span>
       </footer>
     </>
   );
@@ -336,10 +336,13 @@ export function AppLayout() {
     (route) =>
       location.pathname === route || location.pathname.startsWith(`${route}/`),
   );
-  if (persistenceStatus === "initializing")
+  const registrationCodesRoute = location.pathname === "/admin/registration-codes";
+  if (persistenceStatus === "initializing" && !registrationCodesRoute)
     return <main className="app-main">{uiText("Loading your workspace…", "Đang tải không gian làm việc…")}</main>;
-  if (persistenceStatus === "blocked")
-    return <main className="app-main" role="alert"><section className="card" style={{ maxWidth: 680, margin: "48px auto", padding: 24 }}><h1>{uiText("Workspace data unavailable", "Không thể tải dữ liệu không gian làm việc")}</h1><p>{persistenceError?.message || uiText("Your workspace could not be loaded. Please retry.", "Không thể tải không gian làm việc. Vui lòng thử lại.")}</p><button className="button primary" type="button" onClick={retryWorkspaceLoad}>{uiText("Retry", "Thử lại")}</button></section></main>;
+  if (persistenceStatus === "blocked") {
+    const authRequired = persistenceError?.code === "AUTH_REQUIRED";
+    return <main className="app-main" role="alert"><section className="card" style={{ maxWidth: 680, margin: "48px auto", padding: 24 }}><h1>{authRequired ? uiText("Sign in again to continue", "Đăng nhập lại để tiếp tục") : uiText("Workspace data unavailable", "Không thể tải dữ liệu không gian làm việc")}</h1><p>{persistenceError?.message || uiText("Your workspace could not be loaded. Please retry.", "Không thể tải không gian làm việc. Vui lòng thử lại.")}</p><button className="button primary" type="button" onClick={authRequired ? signOut : retryWorkspaceLoad}>{authRequired ? uiText("Sign in again", "Đăng nhập lại") : uiText("Retry", "Thử lại")}</button></section></main>;
+  }
   if (!state.authenticated) return <Navigate to="/login" replace />;
   if (!knownRoles.includes(role)) return <Navigate to="/login" replace />;
   if (role !== "Student" && studentOnlyRoute)
@@ -513,7 +516,7 @@ export function AuthLayout({ children, title, subtitle }) {
       <div className="auth-panel">
         <div className="auth-copy">
           <Logo tone="auto" className="auth-lockup" />
-          <span className="eyebrow">PLAVSKY DEMO</span>
+          <span className="eyebrow">PLAVSKY</span>
           <h1>
             {vi ? "Học tập rõ ràng." : "Learn with clarity."}
             <br />

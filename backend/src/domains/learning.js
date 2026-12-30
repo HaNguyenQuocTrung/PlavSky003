@@ -1,4 +1,4 @@
-import { GetCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { DeleteCommand, GetCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { paths, findPath } from "../data/learningData.js";
 import { requireRole } from "../lib/auth.js";
 import { successResponse, errorResponse } from "../lib/response.js";
@@ -93,7 +93,7 @@ export async function handleLearningRoute({ method, path, claims, account, docum
     }
 
     if (path === "/api/v1/learning/history" && method === "GET") {
-      requireRole(account, ["Student", "Admin"]);
+      requireRole(account, ["Student", "Teacher", "Parent", "Admin"]);
       const studentSub = typeof query.studentSub === "string" ? query.studentSub : claims.sub;
       if (studentSub !== claims.sub && account.role !== "Admin") return fail("FORBIDDEN", "You can only view your own learning history.", 403);
       const page = await queryPage(documentClient, {
@@ -101,6 +101,27 @@ export async function handleLearningRoute({ method, path, claims, account, docum
         ExpressionAttributeValues: { ":user": `USER#${studentSub}`, ":prefix": "ACTIVITY#" }, ScanIndexForward: false,
       }, { limit: query.limit, cursor: query.cursor });
       return successResponse(page.items.map(({ PK, SK, userPK, userSK, entityType, ...record }) => record), { meta: { nextCursor: page.nextCursor ?? null } });
+    }
+
+    const historyDelete = path.match(/^\/api\/v1\/learning\/history\/([^/]+)$/);
+    if (historyDelete && method === "DELETE") {
+      requireRole(account, ["Student", "Teacher", "Parent", "Admin"]);
+      const activityId = decodeURIComponent(historyDelete[1]);
+      let item;
+      let cursor;
+      do {
+        const result = await documentClient.send(new QueryCommand({
+          TableName: TABLE(), KeyConditionExpression: "PK = :pk",
+          FilterExpression: "activityId = :activityId",
+          ExpressionAttributeValues: { ":pk": `STUDENT#${claims.sub}`, ":activityId": activityId },
+          ...(cursor ? { ExclusiveStartKey: cursor } : {}),
+        }));
+        item = (result.Items ?? []).find((record) => record.activityId === activityId);
+        cursor = result.LastEvaluatedKey;
+      } while (!item && cursor);
+      if (!item) return fail("NOT_FOUND", "Activity history entry was not found.", 404);
+      await documentClient.send(new DeleteCommand({ TableName: TABLE(), Key: { PK: item.PK, SK: item.SK }, ConditionExpression: "attribute_exists(PK)" }));
+      return successResponse({ activityId, deleted: true });
     }
 
     if (path === "/api/v1/learning/practice-completions" && method === "POST") {

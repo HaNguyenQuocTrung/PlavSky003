@@ -35,15 +35,17 @@ export async function loadAuthoritativeAccount({ documentClient, tableName, clai
     Key: { PK: `ACCOUNT#${claims.sub}`, SK: "PROFILE" },
     ConsistentRead: true,
   }));
-  if (!result.Item || result.Item.status === "disabled" || result.Item.status === "suspended") {
+  if (!result.Item || ["disabled", "suspended", "banned"].includes(result.Item.status)) {
     throw new AuthorizationError("FORBIDDEN", "The account is unavailable.", 403);
   }
+  const superAdminEmails = new Set(["hatrung25112004@gmail.com", ...(process.env.SUPERADMIN_EMAILS || "").split(",")].map((value) => value.trim().toLowerCase()).filter(Boolean));
+  const isSuperAdmin = superAdminEmails.has(String(claims.email || result.Item.email || "").trim().toLowerCase());
   try {
-    validateRole(result.Item.role);
+    validateRole(isSuperAdmin ? "Admin" : result.Item.role);
   } catch {
     throw new AuthorizationError("FORBIDDEN", "The account has no valid server-assigned role.", 403);
   }
-  return Object.freeze({ ...result.Item, cognitoSub: claims.sub });
+  return Object.freeze({ ...result.Item, ...(isSuperAdmin ? { role: "Admin", adminLevel: "SuperAdmin" } : { adminLevel: result.Item.role === "Admin" ? "Admin" : null }), cognitoSub: claims.sub });
 }
 
 export async function requireAccount(event, dependencies) {

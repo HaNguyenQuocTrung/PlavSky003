@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDemo } from "../context/DemoContext";
-import { useGoals } from "../context/GoalsContext";
 import { useSettings } from "../context/SettingsContext";
 import { useAuth } from "../context/AuthContext";
 
@@ -20,8 +19,7 @@ function DemoLabel({ label }) {
 }
 
 export function SettingsDrawer({ open, onClose }) {
-  const { state, resetDemoWorkspace, logout } = useDemo();
-  const { clearGoals } = useGoals();
+  const { state, logout } = useDemo();
   const { preferences, setLanguage, setTheme, storageError, t } = useSettings();
   const { signOut } = useAuth();
   const navigate = useNavigate();
@@ -34,7 +32,6 @@ export function SettingsDrawer({ open, onClose }) {
   const [twoStepEnabled, setTwoStepEnabled] = useState(false);
   const [authenticator, setAuthenticator] = useState(null);
   const [backupCodes, setBackupCodes] = useState([]);
-  const [resetConfirm, setResetConfirm] = useState(false);
   const [sessionStartedAt] = useState(() => new Date());
   const saveLanguage = (language) => { setLanguage(language); setPreferenceMessage(language === "VI" ? "Đã lưu cài đặt." : "Settings saved."); };
   const saveTheme = (theme) => { setTheme(theme); setPreferenceMessage(preferences.language === "VI" ? "Đã lưu cài đặt." : "Settings saved."); };
@@ -94,7 +91,7 @@ export function SettingsDrawer({ open, onClose }) {
   const previewPasswordChange = (event) => {
     event.preventDefault();
     if (!passwords.current) return setPasswordMessage(t("passwordEnterCurrent"));
-    if (passwords.next.length < 12) return setPasswordMessage(t("passwordLength"));
+    if (passwords.next.length < 8) return setPasswordMessage(t("passwordLength"));
     if (!/[a-z]/.test(passwords.next) || !/[A-Z]/.test(passwords.next) || !/\d/.test(passwords.next))
       return setPasswordMessage(t("passwordComplexity"));
     if (passwords.next !== passwords.confirm) return setPasswordMessage(t("passwordMismatch"));
@@ -113,14 +110,6 @@ export function SettingsDrawer({ open, onClose }) {
       setAuthenticator(null);
       setBackupCodes([]);
     }
-  };
-  const confirmReset = async () => {
-    try { await signOut(); } catch { /* The local demo workspace can still be reset. */ }
-    clearGoals();
-    resetDemoWorkspace();
-    setResetConfirm(false);
-    onClose();
-    navigate("/login", { replace: true });
   };
   const handleSignOut = async () => {
     try { await signOut(); } catch { /* Clear the local workspace even if the provider is unreachable. */ }
@@ -169,10 +158,10 @@ export function SettingsDrawer({ open, onClose }) {
 
           <section className="settings-section">
             <div className="settings-section-heading"><div><h3>{t("changePassword")}</h3><p>{t("passwordDescription")}</p></div><DemoLabel label={t("demoPreview")} /></div>
-            <form className="settings-form" onSubmit={previewPasswordChange}>
+            <form className="settings-form" onSubmit={previewPasswordChange} noValidate>
               <label>{t("currentPassword")}<input ref={firstFieldRef} type="password" autoComplete="current-password" value={passwords.current} onChange={(event) => updatePassword("current", event.target.value)} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd} onKeyDown={onImeKeyDown} /></label>
-              <label>{t("newPassword")}<input type="password" autoComplete="new-password" value={passwords.next} onChange={(event) => updatePassword("next", event.target.value)} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd} onKeyDown={onImeKeyDown} /></label>
-              <label>{t("confirmPassword")}<input type="password" autoComplete="new-password" value={passwords.confirm} onChange={(event) => updatePassword("confirm", event.target.value)} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd} onKeyDown={onImeKeyDown} /></label>
+              <label>{t("newPassword")}<input type="password" autoComplete="new-password" minLength={8} value={passwords.next} onChange={(event) => updatePassword("next", event.target.value)} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd} onKeyDown={onImeKeyDown} /></label>
+              <label>{t("confirmPassword")}<input type="password" autoComplete="new-password" minLength={8} value={passwords.confirm} onChange={(event) => updatePassword("confirm", event.target.value)} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd} onKeyDown={onImeKeyDown} /></label>
               <button className="settings-primary" type="submit">{t("previewPasswordButton")}</button>
               {passwordMessage && <p className="settings-feedback" role="status" aria-live="polite">{passwordMessage}</p>}
             </form>
@@ -191,10 +180,6 @@ export function SettingsDrawer({ open, onClose }) {
             <div className="settings-actions"><button type="button" className="settings-secondary" onClick={handleSignOut}>{t("signOut")}</button></div>
           </section>
 
-          <section className="settings-section settings-danger-zone">
-            <div className="settings-section-heading"><div><h3>{t("resetWorkspace")}</h3><p>{t("resetDescription")}</p></div></div>
-            {!resetConfirm ? <button type="button" className="settings-danger-button" onClick={() => setResetConfirm(true)}>{t("resetButton")}</button> : <div className="settings-reset-confirm"><strong>{t("resetQuestion")}</strong><p>{t("resetExplanation")}</p><div><button type="button" className="settings-secondary" onClick={() => setResetConfirm(false)}>{t("cancel")}</button><button type="button" className="settings-danger-button" onClick={confirmReset}>{t("confirmReset")}</button></div></div>}
-          </section>
           {storageError && <p className="settings-feedback" role="status">{t("preferenceStorageError")}</p>}
         </div>
         <footer className="settings-footer"><span>PlavSky · {t("demoWorkspace")}</span><button type="button" className="settings-secondary" onClick={onClose}>{t("done")}</button></footer>

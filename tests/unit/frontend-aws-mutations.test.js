@@ -7,7 +7,7 @@ import { apiClient } from "../../src/services/apiClient.js";
 afterEach(() => vi.restoreAllMocks());
 
 describe("AWS Parent onboarding and specialized workspace mutations", () => {
-  it("activates Parent role before optionally requesting a Student connection", async () => {
+  it("activates Parent without a Student ID and then optionally requests a connection", async () => {
     const post = vi.spyOn(apiClient, "post").mockResolvedValue({ data: { role: "Parent" } });
     await expect(activateParentAccount(apiClient, " ppse123456 ")).resolves.toEqual({ role: "Parent", connectionError: null });
     expect(post.mock.calls).toEqual([
@@ -15,9 +15,13 @@ describe("AWS Parent onboarding and specialized workspace mutations", () => {
       ["/api/v1/parent/connections/request", { studentId: "PPSE123456" }],
     ]);
     post.mockClear();
-    await activateParentAccount(apiClient);
+    await expect(activateParentAccount(apiClient)).resolves.toEqual({ role: "Parent", connectionError: null });
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith("/api/v1/users/me/activate-parent", {});
+
+    post.mockClear();
+    await activateParentAccount(apiClient, "   ");
+    expect(post).toHaveBeenCalledTimes(1);
 
     post.mockReset().mockResolvedValueOnce({ data: { role: "Parent" } }).mockRejectedValueOnce(new Error("Student not found"));
     await expect(activateParentAccount(apiClient, "PPSE999999")).resolves.toMatchObject({ role: "Parent", connectionError: "Student not found" });

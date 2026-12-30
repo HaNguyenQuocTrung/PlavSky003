@@ -9,7 +9,12 @@ export class ApiError extends Error {
   constructor(code, message, status = 0, details = null) { super(message); this.name = "ApiError"; this.code = code; this.status = status; this.details = details; }
 }
 
-export function createApiClient({ baseUrl = appConfig.apiBaseUrl, fetchImpl = (...args) => fetch(...args), getSession = () => sessionProvider(), refreshSession = () => refreshHandler?.(), timeoutMs = 15000 } = {}) {
+export function createApiClient({ baseUrl = appConfig.apiBaseUrl, fetchImpl = (...args) => fetch(...args), getSession = () => sessionProvider(), refreshSession, timeoutMs = 15000 } = {}) {
+  let refreshInFlight = null;
+  const refreshOnce = () => {
+    if (!refreshInFlight) refreshInFlight = Promise.resolve().then(() => refreshSession ? refreshSession() : refreshHandler?.()).finally(() => { refreshInFlight = null; });
+    return refreshInFlight;
+  };
   async function request(path, options = {}, retry = true) {
     const { signal, timeout = timeoutMs, headers = {}, ...rest } = options;
     const controller = new AbortController();
@@ -25,8 +30,8 @@ export function createApiClient({ baseUrl = appConfig.apiBaseUrl, fetchImpl = (.
       });
       let payload = null;
       try { payload = await response.json(); } catch { payload = null; }
-      if (response.status === 401 && retry && refreshHandler) {
-        const refreshed = await refreshSession();
+      if (response.status === 401 && retry && (refreshSession || refreshHandler)) {
+        const refreshed = await refreshOnce();
         if (refreshed) return request(path, options, false);
       }
       if (!response.ok) {
